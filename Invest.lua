@@ -252,30 +252,82 @@ local function Remember(g, it, result, detail)
 	end
 end
 
--- Advies voor een vakje: nil, of { each, key, factor, fromAH, total, why }.
-function ns.InvestAdvice(g, today)
+-- Advies voor een vakje: { each, key, factor, fromAH, total, why }, of nil + reden
+-- (geen reden = niet in de lijst of niet op Forever).
+-- quiet = voor de markering op het vakje: niets bijhouden als "tooltip bekeken".
+function ns.InvestAdvice(g, today, quiet)
 	if not (g and g.itemID) or not IsForever() then return nil end
 	local it = Find(g)
 	if not it then return nil end
+	local function No(result, detail)
+		if not quiet then Remember(g, it, result, detail) end
+		return nil, result .. (detail and (", " .. detail) or "")
+	end
 	local each, key = Target(it, today or Today())
-	if not each then Remember(g, it, "list expired"); return nil end
+	if not each then return No("list expired") end
 	local ah = ns.AHPrice and ns.AHPrice(g.link)
 	local now = ah or g.price or 0
-	if now <= 0 then Remember(g, it, "no price", "no AH price and no vendor price"); return nil end
+	if now <= 0 then return No("no price", "no AH price and no vendor price") end
 	local f = each / now
 	local detail = ("target %d (%s), now %d (%s), %.2fx"):format(each, key, now, ah and "AH" or "vendor", f)
-	if ah and ns.DB then local r = Store(it, g.itemID); if r then r.ah[Today()] = ah; KeepDays(r.ah) end end
-	if f < MIN_FACTOR then Remember(g, it, "sell now", detail); return nil end
-	Remember(g, it, "keep", detail)
+	if not quiet and ah and ns.DB then local r = Store(it, g.itemID); if r then r.ah[Today()] = ah; KeepDays(r.ah) end end
+	if f < MIN_FACTOR then return No("sell now", detail) end
+	if not quiet then Remember(g, it, "keep", detail) end
 	return { each = each, key = key, factor = f, fromAH = ah ~= nil, count = g.count or 1,
-		total = each * (g.count or 1) * (1 - AH_CUT), why = it.why }
+		total = each * (g.count or 1) * (1 - AH_CUT), why = it.why, name = it.name }, detail
+end
+
+---------------------------------------------------------------------------
+-- Markering op de vakjes: vaste groene rand bij "Keep it!" (zelfde vorm als de oranje
+-- rand van quest-restjes in QuestItems.lua, maar het icoon wordt niet grijs).
+---------------------------------------------------------------------------
+local function Rings(b)
+	if b.cfbInvest then return b.cfbInvest end
+	local p = {}
+	-- twee lagen over elkaar: één laag was in het spel te zwak
+	for i, sub in ipairs({ 4, 5 }) do
+		local t = b:CreateTexture(nil, "OVERLAY", nil, sub)
+		t:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+		t:SetBlendMode("ADD")
+		t:SetVertexColor(0.1, 1, 0.1)
+		t:SetPoint("CENTER")
+		t:SetSize(ns.TILE * 1.85, ns.TILE * 1.85)
+		t:Hide()
+		p[i] = t
+	end
+	b.cfbInvest = p
+	return p
+end
+
+local marked = {} -- itemID -> stond de rand aan (alleen veranderingen in de log)
+
+-- Aangeroepen voor elk vakje in het tassenvenster (BagWindow.lua, SetupItemButton), na QuestMark.
+function ns.InvestMark(b, g)
+	local a, reason = ns.InvestAdvice(g, nil, true)
+	local show = a ~= nil
+	if show and (b.questKind == "start" or (b.cfbQuest and b.cfbQuest.border:IsShown())) then
+		show, reason = false, "quest mark goes first"
+	end
+	if reason and marked[g.itemID] ~= show then
+		marked[g.itemID] = show
+		ns.Note("invest", ("green glow %s: item %s, %s"):format(show and "on" or "off", tostring(g.itemID), reason))
+	end
+	b.investKeep = show
+	if not show and not b.cfbInvest then return end
+	for _, t in ipairs(Rings(b)) do t:SetShown(show) end
 end
 
 ns.OnEvent("PLAYER_LOGIN", "invest", function()
 	C_Timer.After(20, function() ns.Try("invest check", CheckIDs); ns.Try("invest prices", DailyPrices) end)
 end)
 -- Na een AH-bezoek heeft Auctionator nieuwe prijzen gescand.
-ns.OnEvent("AUCTION_HOUSE_CLOSED", "invest", function() C_Timer.After(2, function() ns.Try("invest prices", DailyPrices) end) end)
+ns.OnEvent("AUCTION_HOUSE_CLOSED", "invest", function()
+	C_Timer.After(2, function()
+		ns.Try("invest prices", DailyPrices)
+		-- groene randen meteen bij de nieuwe prijzen
+		if ns.main and ns.main:IsShown() and ns.Refresh then pcall(ns.Refresh) end
+	end)
+end)
 
 -- Regel(s) onder de AH/vendor-regel (Data.lua, HookAHTooltip).
 function ns.InvestLine(tt, g)

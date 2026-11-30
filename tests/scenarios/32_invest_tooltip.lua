@@ -24,6 +24,27 @@ local tt = { AddLine = function(_, l) lines[#lines + 1] = l end }
 local function Tip(id) lines = {}; NS.InvestLine(tt, Tile(id).group); return table.concat(lines, " | ") end
 local fire = Tile(7068).group
 
+-- 0. Groene rand op het vakje (alleen zolang er nog een verkoopmoment komt); telt niet als "bekeken"
+if os.date("%Y%m%d") + 0 <= 20270131 then
+  check(Tile(7068).investKeep == true and Tile(7068).cfbInvest[1].shown and Tile(7068).cfbInvest[2].shown, "groene rand op Elemental Fire")
+  check(not Tile(2589).investKeep, "geen groene rand op Linen Cloth")
+  local inv0 = CarefreeBagDB.invest
+  check(not (inv0 and inv0.items and inv0.items[7068] and inv0.items[7068].hover), "markering schrijft geen tooltip-uitkomst")
+  -- AH al hoog: de rand gaat weer uit
+  Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 20000 end } } }
+  NS.Refresh(); RunTimers()
+  check(Tile(7068).investKeep == false and not Tile(7068).cfbInvest[1].shown, "AH al 2g: groene rand uit")
+  Auctionator = nil
+  NS.Refresh(); RunTimers()
+  local on, off = 0, 0
+  for _, l in ipairs(CarefreeBagDB.events or {}) do
+    if l:find("green glow on: item 7068", 1, true) then on = on + 1 end
+    if l:find("green glow off: item 7068, sell now", 1, true) then off = off + 1 end
+  end
+  check(on >= 1 and off == 1, "log: rand aan en uit, met reden")
+  fire = Tile(7068).group
+end
+
 -- 1. Geen Auctionator: vergelijken met de vendor (4s), voor de piek van 8-10 dec (2.5g)
 local a = NS.InvestAdvice(fire, 20261201)
 check(a and a.each == 25000 and a.key == "dec" and not a.fromAH and math.abs(a.factor - 62.5) < 0.01, "vendor: 2.5g / 4s = 62.5x, moment dec")

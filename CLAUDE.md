@@ -19,7 +19,7 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `Blizzard.lua` | Tassen openen/vervangen (bindings, hooks), aan/uit, andere tassen-addons herkennen. |
 | `Chores.lua` | Stapels samenvoegen, Auto Sell bij de vendor, clams openen. |
 | `Stock.lua` | "Keep N" per item (`ch.stock[itemID]`): Shift + muiswiel, vendor koopt bij, bank vult aan/neemt de rest (0 = alles naar de bank), "Running low", lijstje bij het AH. |
-| `Invest.lua` | "Keep it!" in de tooltip (alleen Forever): lijst met verwachte prijzen per moment (`MOMENTS`, `ITEMS`), factor t.o.v. AH/vendor, `ns.InvestAdvice`/`ns.InvestLine`. |
+| `Invest.lua` | "Keep it!" in de tooltip + vaste groene rand op het vakje (`ns.InvestMark`; quest-markering gaat voor), alleen Forever: lijst met verwachte prijzen per moment (`MOMENTS`, `ITEMS`), factor t.o.v. AH/vendor, `ns.InvestAdvice`/`ns.InvestLine`. |
 | `Mail.lua` | Post naar alts per groep (vraag Ja/Overslaan, of "zonder vragen"). |
 | `BlizzBagBar.lua` | WoW's eigen tassenbalk: vulbalk op de rugzakknop, andere tasvakjes + sleutelring verbergen zolang CFB dicht is (per karakter), eenmalige vraag. |
 | `QuestItems.lua` | Questlog uitlezen (geen database), `ns.QuestState` per tasvak, tooltip, markering op de vakjes, altijd houden (`ch.questKeep`), herinner me volgend level (`ch.questSnooze[itemID] = level`). Geen Alt-klik meer. |

@@ -935,6 +935,7 @@ local function SetupItemButton(b, g)
 	end
 	-- quest-items: "!" + blauwe gloed (start een quest), "?" (niet in je questlog). QuestItems.lua.
 	if ns.QuestMark then pcall(ns.QuestMark, b, g) end
+	if ns.InvestMark then ns.Try("invest mark", ns.InvestMark, b, g) end -- groene rand bij "Keep it!" (Invest.lua)
 	pcall(b.UpdateJunkItem, b, info.quality, info.hasNoValue)
 	pcall(b.UpdateCooldown, b, info.iconFileID)
 	local match = ns.searchText == "" or (g.name or ""):lower():find(ns.searchText, 1, true) ~= nil
