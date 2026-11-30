@@ -1,0 +1,59 @@
+local function check(c, msg) if not c then error("MISLUKT: " .. msg, 2) end print("ok  " .. msg) end
+-- "Keep it!" (issue #27): items die naar verwachting veel meer waard worden. Alleen op Forever.
+-- Doelprijs (lijst) / prijs nu (Auctionator, anders vendor) >= 1.5 = advies, met je stapel.
+ITEMS = {
+  [7068] = { name = "Elemental Fire", quality = 1, stack = 10, bind = 0, icon = 1, class = 7, price = 400 },
+  [2589] = { name = "Linen Cloth", quality = 1, stack = 20, bind = 0, icon = 4, class = 7, price = 2 },
+  [99001] = { name = "Pyrite", quality = 1, stack = 20, bind = 0, icon = 2, class = 7, price = 100 },
+}
+BAGS[0] = { n = 16, [1] = { itemID = 7068, count = 10 }, [2] = { itemID = 7068, count = 10 }, [3] = { itemID = 2589, count = 5 },
+  [4] = { itemID = 99001, count = 3 } }
+LOADED_ADDONS = {}
+function GetBuildInfo() return "11.0.0", "1", "", 16001 end
+local NS = {}
+LoadAddon(NS)
+local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
+CarefreeBagDB = { lang = "en", autoBags = false, autoSellAsked = true, autoSell = false }
+E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN")
+SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED"); RunTimers()
+local function Tile(id) for _, f in ipairs(ALLFRAMES) do if f.isCarefreeItem and f.shown and f.group and f.group.itemID == id then return f end end end
+local lines
+local tt = { AddLine = function(_, l) lines[#lines + 1] = l end }
+local function Tip(id) lines = {}; NS.InvestLine(tt, Tile(id).group); return table.concat(lines, " | ") end
+local fire = Tile(7068).group
+
+-- 1. Geen Auctionator: vergelijken met de vendor (4s), voor de piek van 8-10 dec (2.5g)
+local a = NS.InvestAdvice(fire, 20261201)
+check(a and a.each == 25000 and a.key == "dec" and not a.fromAH and math.abs(a.factor - 62.5) < 0.01, "vendor: 2.5g / 4s = 62.5x, moment dec")
+check(math.abs(a.total - 25000 * 20 * 0.95) < 0.5, "stapel van 20 na 5% AH-kosten")
+-- 2. Na 10 dec: het volgende moment (2g)
+a = NS.InvestAdvice(fire, 20261211)
+check(a and a.each == 20000 and a.key == "jan", "na 10 dec: eind dec - jan, 2g")
+-- 3. Na januari: niets meer
+check(NS.InvestAdvice(fire, 20270201) == nil, "na 31 jan 2027: geen advies")
+-- 4. Met AH-prijs: 30s nu = 8.3x
+Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function(c, link) if link:find("Elemental Fire") then return 3000 end end } } }
+a = NS.InvestAdvice(fire, 20261201)
+check(a and a.fromAH and math.abs(a.factor - 25000 / 3000) < 0.01, "AH 30s: factor 8.3x")
+-- 5. AH al hoog (2g): 2.5g / 2g = 1.25 < 1.5 = geen advies
+Auctionator.API.v1.GetAuctionPriceByItemLink = function(c, link) if link:find("Elemental Fire") then return 20000 end end
+check(NS.InvestAdvice(fire, 20261201) == nil, "AH al 2g: onder 1.5x, geen 'Keep it'")
+Auctionator = nil
+-- 6. Item niet in de lijst
+check(NS.InvestAdvice(Tile(2589).group, 20261201) == nil, "Linen Cloth: niet in de lijst")
+-- 7. Nieuw Forever-item zonder ID: op naam herkend, ID in de log
+a = NS.InvestAdvice(Tile(99001).group, 20261201)
+check(a and a.each == 15000 and a.key == "jan", "Pyrite op naam herkend, hoogste moment dat nog komt = jan (1.5g)")
+local found = false
+for _, l in ipairs(CarefreeBagDB.events or {}) do if l:find("Pyrite is item 99001", 1, true) then found = true end end
+check(found, "ID van Pyrite in DB.events")
+-- 8. Tooltipregel en Shift
+local s = Tip(7068)
+if os.date("%Y%m%d") + 0 <= 20270131 then
+  check(s:find("Keep it! Could be", 1, true) and s:find("Your 20 =", 1, true) and s:find("Hold Shift for more", 1, true), "tooltip: Keep it + stapel + Shift-hint: " .. s)
+  SHIFT = true; s = Tip(7068); SHIFT = false
+  check(s:find("not a promise", 1, true) and s:find("Fire Protection", 1, true) and not s:find("Hold Shift", 1, true), "Shift: voorbehoud + reden")
+end
+-- 9. Niet op andere WoW-versies
+function GetBuildInfo() return "1.15.8", "1", "", 11508 end
+check(NS.InvestAdvice(fire, 20261201) == nil, "Classic Era: geen advies")

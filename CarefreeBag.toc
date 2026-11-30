@@ -25,6 +25,7 @@ BankPanel.lua
 Blizzard.lua
 Chores.lua
 Stock.lua
+Invest.lua
 Mail.lua
 Loot.lua
 BagSwap.lua

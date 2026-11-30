@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0
+### ✨ New
+- 💎 **"Keep it!" tip for materials that will rise in price (WoW Forever).** Hover an item like Elemental Fire, Black Lotus or Rugged Hide and CarefreeBag tells you what it could be worth around the raid launch (Dec 8-10) or in late December and January, how many times more that is than today's AH price (or the vendor price) and what your stack could bring. Hold Shift for why. It is an estimate, not a promise. The tip disappears when the AH price has already gone up, and after January.
+
 ## 1.14.1
 ### 🔧 Fixes
 - 🧃 **Never buys more than your number.** Some drinks are only sold per 5. With 19 of 20 you no longer end up with 24: CarefreeBag only buys what fits.

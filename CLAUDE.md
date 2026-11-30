@@ -15,6 +15,7 @@ antwoorden met emoji). Code-commentaar is Nederlands, teksten in het spel zijn E
 | `Blizzard.lua` | Tassen openen/vervangen (bindings, hooks), aan/uit, andere tassen-addons herkennen. |
 | `Chores.lua` | Stapels samenvoegen, Auto Sell bij de vendor, clams openen. |
 | `Stock.lua` | "Keep N" per item (`ch.stock[itemID]`): Shift + muiswiel, vendor koopt bij, bank vult aan/neemt de rest (0 = alles naar de bank), "Running low", lijstje bij het AH. |
+| `Invest.lua` | "Keep it!" in de tooltip (alleen Forever): lijst met verwachte prijzen per moment (`MOMENTS`, `ITEMS`), factor t.o.v. AH/vendor, `ns.InvestAdvice`/`ns.InvestLine`. |
 | `Mail.lua` | Post naar alts per groep (vraag Ja/Overslaan, of "zonder vragen"). |
 | `BlizzBagBar.lua` | WoW's eigen tassenbalk: vulbalk op de rugzakknop, andere tasvakjes + sleutelring verbergen zolang CFB dicht is (per karakter), eenmalige vraag. |
 | `QuestItems.lua` | Questlog uitlezen (geen database), `ns.QuestState` per tasvak, tooltip, markering op de vakjes, altijd houden (`ch.questKeep`), herinner me volgend level (`ch.questSnooze[itemID] = level`). Geen Alt-klik meer. |
@@ -103,6 +104,7 @@ Standaard WoW-manier: elk bestand begint met `local ADDON, ns = ...` (de addon-t
 - Pushen naar `main` brengt niets uit: dat gebeurt pas met een release-tag.
 
 ## Stand van zaken (bijwerken na elke sessie)
+- **1.15.0 gebouwd (2026-11-30, cloud, nog niet uitgebracht, nog niet in het spel getest): issue #27 "Keep it!"** (Johans interview 2026-11-30). `Invest.lua`: regel onder de AH/vendor-regel (Data.lua `HookAHTooltip`), alleen interface 16001, alle spelers. Doelprijs uit Johans lijst = hoogste moment dat nog komt (dec t/m 10-12-2026, jan t/m 31-01-2027, daarna weg); factor = doel / Auctionator-prijs, anders vendorprijs; pas vanaf 1.5x; stapel × doel na 5%. Shift = "Estimate…, not a promise." + reden (8 algemene redenen, `WHY`, zodat het in 8 talen kan). Alleen tooltip: Auto Sell/Bags full ongewijzigd (Johans keuze). Item-ID's van de klassieke items uit trainingsdata (Huge Venom Sac 19441 online bevestigd); Pyrite, Pristine Leather, Pristine Hide, Frilled Lichen zonder ID: herkend op Engelse naam, `ns.Note("invest", "<naam> is item <id> …")` → ID uit `DB.events` in `ITEMS` zetten. Ook een verkeerd ID valt zo terug op naam (en logt het echte ID). Test 32. **Haast:** de piek is 8-10 dec, dus vóór ~6 dec uitbrengen (CurseForge keurt handmatig goed).
 - **2026-11-29:** issues #22-#25 gesloten (Johan: afronden). **Open: #26** (Uldaman: rechtsklik op items om te combineren doet niets). Johans eis: een item aanklikken werkt gewoon, niet alleen deze twee.
   - Log 27-11 21:01 (rond 1.14.1): `blocked: UseContainerItem()` na RightButton op item 7741 en 7740, niet wachtend op doel, geen clam. Het weghalen van `self.count` uit PreClick was dus niet genoeg.
   - Blizzards code (Gethe/wow-ui-source, branch `forever` = gametype camelot, `Mainline/ContainerFrame.lua`): in het rechtsklikpad geen veld gezien dat CFB op de knop schrijft (`GetBagID` leest `self.bagID`, die zet CFB niet). Oorzaak **niet** gevonden; niet blind repareren.
