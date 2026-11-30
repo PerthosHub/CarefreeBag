@@ -9,6 +9,8 @@ ITEMS = {
 BAGS[0] = { n = 16, [1] = { itemID = 7068, count = 10 }, [2] = { itemID = 7068, count = 10 }, [3] = { itemID = 2589, count = 5 },
   [4] = { itemID = 99001, count = 3 } }
 LOADED_ADDONS = {}
+-- bestaat in het spel: alleen de items hierboven en Black Lotus (de rest van de lijst "bestaat niet")
+C_Item.GetItemInfoInstant = function(id) if ITEMS[id] or id == 13468 then return id end end
 function GetBuildInfo() return "11.0.0", "1", "", 16001 end
 local NS = {}
 LoadAddon(NS)
@@ -57,3 +59,20 @@ end
 -- 9. Niet op andere WoW-versies
 function GetBuildInfo() return "1.15.8", "1", "", 11508 end
 check(NS.InvestAdvice(fire, 20261201) == nil, "Classic Era: geen advies")
+-- 10. Logs om van te leren (DB.invest + DB.events)
+function GetBuildInfo() return "11.0.0", "1", "", 16001 end
+local inv = CarefreeBagDB.invest
+check(inv and inv.items[7068] and inv.items[7068].hover and inv.items[7068].vendor == 400, "DB.invest: laatste tooltip-uitkomst + vendorprijs van Elemental Fire")
+check(inv.items[99001] and inv.items[99001].name == "Pyrite", "DB.invest: Pyrite onder zijn echte ID")
+local function Ev(pat) for _, l in ipairs(CarefreeBagDB.events or {}) do if l:find(pat, 1, true) then return l end end end
+check(Ev("Elemental Fire (7068): keep") and Ev("Elemental Fire (7068): sell now"), "events: keep en sell now (één keer per uitkomst)")
+-- Dagelijkse AH-prijzen per ID (Auctionator) en ID-controle na inloggen
+Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() end,
+  GetAuctionPriceByItemID = function(c, id) if id == 13468 then return 220000 end end } } }
+E("PLAYER_LOGIN"); RunTimers(); RunTimers()
+local today = tonumber(os.date("%Y%m%d"))
+check(inv.items[13468] and inv.items[13468].ah[today] == 220000, "Black Lotus: AH-prijs van vandaag bewaard")
+check(Ev("AH prices today: 1 of"), "events: hoeveel items een AH-prijs hadden")
+check(Ev("item 12811 (Righteous Orb) does not exist"), "events: ID dat niet in het spel bestaat")
+check(Ev("Frilled Lichen: no item ID in the list yet"), "events: items zonder ID genoemd")
+Auctionator = nil

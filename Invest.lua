@@ -137,21 +137,145 @@ local function Factor(f)
 	return (("%.1f"):format(f):gsub("%.0$", "")) .. "x"
 end
 
+---------------------------------------------------------------------------
+-- Leren van echte gegevens: alles in DB.invest (SavedVariables), zodat we na een paar weken
+-- de voorspelling kunnen vergelijken met wat er in het spel gebeurde.
+--   DB.invest.items[sleutel] = { name, id, ah = { [jjjjmmdd] = AH-prijs }, vendor, hover = { datum, uitkomst } }
+--   sleutel = itemID, of "naam" voor items uit de lijst zonder ID.
+-- Problemen (ID bestaat niet, naam klopt niet, geen prijs) ook als ns.Note("invest", ...) in DB.events.
+---------------------------------------------------------------------------
+local MAX_DAYS = 90 -- per item hooguit zoveel dagen AH-prijs bewaren
+
+local function Store(it, itemID)
+	if not ns.DB then return nil end
+	ns.DB.invest = ns.DB.invest or {}
+	local inv = ns.DB.invest
+	inv.items = inv.items or {}
+	local key = itemID or it.id or it.name
+	local r = inv.items[key]
+	if not r then r = { name = it.name, id = itemID or it.id, ah = {} }; inv.items[key] = r end
+	r.ah = r.ah or {}
+	return r
+end
+
+local function KeepDays(days)
+	local list = {}
+	for d in pairs(days) do list[#list + 1] = d end
+	if #list <= MAX_DAYS then return end
+	table.sort(list)
+	for i = 1, #list - MAX_DAYS do days[list[i]] = nil end
+end
+
+-- AH-prijs van vandaag per item uit de lijst (Auctionator per itemID). Bij inloggen en AH dicht.
+local function DailyPrices()
+	if not IsForever() or not ns.DB then return end
+	local api = Auctionator and Auctionator.API and Auctionator.API.v1
+	local byIDFn = api and api.GetAuctionPriceByItemID
+	local today, n, priced = Today(), 0, 0
+	for _, it in ipairs(ITEMS) do
+		if it.id then
+			n = n + 1
+			local price
+			if byIDFn then
+				local ok, p = pcall(byIDFn, "CarefreeBag", it.id)
+				if ok and type(p) == "number" and p > 0 then price = p end
+			end
+			if price then
+				priced = priced + 1
+				local r = Store(it)
+				if r then r.ah[today] = price; KeepDays(r.ah) end
+			end
+		end
+	end
+	local inv = ns.DB.invest or {}
+	ns.DB.invest = inv
+	if inv.lastDay ~= today or inv.lastPriced ~= priced then
+		inv.lastDay, inv.lastPriced = today, priced
+		if not api then
+			ns.Note("invest", "no Auctionator: no AH prices for the list")
+		else
+			ns.Note("invest", ("AH prices today: %d of %d items with ID%s"):format(priced, n, byIDFn and "" or " (Auctionator has no price-by-ID)"))
+		end
+	end
+end
+
+-- Bestaan de ID's uit de lijst in dit spel, en heten ze zoals in de lijst? (Engelse client)
+local checked
+local function CheckIDs(retry)
+	if not IsForever() or (checked and not retry) then return end
+	checked = true
+	if not retry and ns.DB then
+		-- één keer per dag per versie, anders loopt DB.events vol bij elke login
+		ns.DB.invest = ns.DB.invest or {}
+		local stamp = Today() .. " " .. tostring(ns.VERSION)
+		if ns.DB.invest.idCheck == stamp then return end
+		ns.DB.invest.idCheck = stamp
+	end
+	local english = not GetLocale or GetLocale() == "enUS" or GetLocale() == "enGB"
+	local waiting = 0
+	for _, it in ipairs(ITEMS) do
+		if not it.id then
+			if not retry then ns.Note("invest", ("%s: no item ID in the list yet (found by name when you see it)"):format(it.name)) end
+		else
+			local exists = true
+			if C_Item and C_Item.GetItemInfoInstant then exists = C_Item.GetItemInfoInstant(it.id) ~= nil
+			elseif GetItemInfoInstant then exists = GetItemInfoInstant(it.id) ~= nil end
+			if not exists then
+				if not retry then ns.Note("invest", ("item %d (%s) does not exist in this game"):format(it.id, it.name)) end
+			else
+				local name = GetItemInfo and GetItemInfo(it.id)
+				if not name then
+					waiting = waiting + 1
+					if not retry and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, it.id) end
+					if retry then ns.Note("invest", ("item %d (%s): no item info from the game"):format(it.id, it.name)) end
+				elseif english and name ~= it.name then
+					ns.Note("invest", ("item %d is \"%s\" in the game, the list says \"%s\""):format(it.id, name, it.name))
+				end
+			end
+		end
+	end
+	if waiting > 0 and not retry then C_Timer.After(30, function() ns.Try("invest check", CheckIDs, true) end) end
+end
+
+-- Wat de tooltip besliste, één keer per item per sessie in de log, en altijd de laatste keer in DB.invest.
+local told = {}
+local function Remember(g, it, result, detail)
+	local r = Store(it, g.itemID)
+	if r then
+		r.vendor = g.price
+		r.hover = { day = Today(), result = result, detail = detail }
+	end
+	local line = ("%s (%s): %s%s"):format(it.name, tostring(g.itemID), result, detail and (", " .. detail) or "")
+	if told[g.itemID] ~= result then
+		told[g.itemID] = result
+		ns.Note("invest", line)
+	end
+end
+
 -- Advies voor een vakje: nil, of { each, key, factor, fromAH, total, why }.
 function ns.InvestAdvice(g, today)
 	if not (g and g.itemID) or not IsForever() then return nil end
 	local it = Find(g)
 	if not it then return nil end
 	local each, key = Target(it, today or Today())
-	if not each then return nil end
+	if not each then Remember(g, it, "list expired"); return nil end
 	local ah = ns.AHPrice and ns.AHPrice(g.link)
 	local now = ah or g.price or 0
-	if now <= 0 then return nil end
+	if now <= 0 then Remember(g, it, "no price", "no AH price and no vendor price"); return nil end
 	local f = each / now
-	if f < MIN_FACTOR then return nil end
+	local detail = ("target %d (%s), now %d (%s), %.2fx"):format(each, key, now, ah and "AH" or "vendor", f)
+	if ah and ns.DB then local r = Store(it, g.itemID); if r then r.ah[Today()] = ah; KeepDays(r.ah) end end
+	if f < MIN_FACTOR then Remember(g, it, "sell now", detail); return nil end
+	Remember(g, it, "keep", detail)
 	return { each = each, key = key, factor = f, fromAH = ah ~= nil, count = g.count or 1,
 		total = each * (g.count or 1) * (1 - AH_CUT), why = it.why }
 end
+
+ns.OnEvent("PLAYER_LOGIN", "invest", function()
+	C_Timer.After(20, function() ns.Try("invest check", CheckIDs); ns.Try("invest prices", DailyPrices) end)
+end)
+-- Na een AH-bezoek heeft Auctionator nieuwe prijzen gescand.
+ns.OnEvent("AUCTION_HOUSE_CLOSED", "invest", function() C_Timer.After(2, function() ns.Try("invest prices", DailyPrices) end) end)
 
 -- Regel(s) onder de AH/vendor-regel (Data.lua, HookAHTooltip).
 function ns.InvestLine(tt, g)
