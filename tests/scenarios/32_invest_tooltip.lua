@@ -43,7 +43,7 @@ check(NS.InvestAdvice(fire, 20261201) == nil, "AH al 2g: onder 1.5x, geen 'Keep 
 Auctionator = nil
 -- 6. Item niet in de lijst
 check(NS.InvestAdvice(Tile(2589).group, 20261201) == nil, "Linen Cloth: niet in de lijst")
--- 7. Nieuw Forever-item zonder ID: op naam herkend, ID in de log
+-- 7. Ander ID dan in de lijst: op naam herkend, echte ID in de log
 a = NS.InvestAdvice(Tile(99001).group, 20261201)
 check(a and a.each == 15000 and a.key == "jan", "Pyrite op naam herkend, hoogste moment dat nog komt = jan (1.5g)")
 local found = false
@@ -74,5 +74,5 @@ local today = tonumber(os.date("%Y%m%d"))
 check(inv.items[13468] and inv.items[13468].ah[today] == 220000, "Black Lotus: AH-prijs van vandaag bewaard")
 check(Ev("AH prices today: 1 of"), "events: hoeveel items een AH-prijs hadden")
 check(Ev("item 12811 (Righteous Orb) does not exist"), "events: ID dat niet in het spel bestaat")
-check(Ev("Frilled Lichen: no item ID in the list yet"), "events: items zonder ID genoemd")
+check(Ev("item 249399 (Frilled Lichen) does not exist"), "events: ook de nieuwe Forever-ID's worden gecontroleerd")
 Auctionator = nil
