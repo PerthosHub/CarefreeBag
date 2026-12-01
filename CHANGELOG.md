@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.2
+### 🔧 Fixes
+- 🙈 **No auction price on soulbound gear.** Auctionator still showed its auction price on soulbound gear. In your CarefreeBag bags that line is now hidden.
+
 ## 1.15.1
 ### 🔧 Fixes
 - 🔒 **No sell advice on items you can't auction.** Soulbound, account bound and quest items no longer show a sell tip, "Keep it!" or the green glow.

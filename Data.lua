@@ -147,7 +147,7 @@ local function HookAuctionatorTips()
 end
 ns.OnEvent("PLAYER_LOGIN", "auctionator tips", HookAuctionatorTips)
 
-local AddOwnerLines -- vooruit:"waar heb je dit nog meer" (zie Overzicht van je karakters)
+local AddOwnerLines -- vooruit: "waar heb je dit nog meer" (zie Overzicht van je karakters)
 local ahHooked
 function ns.HookAHTooltip()
 	if ahHooked then return end
