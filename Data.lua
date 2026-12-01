@@ -418,12 +418,35 @@ ns.OnEvent("PLAYER_LOGIN", "own entries", function()
 	C_Timer.After(10, function() ns.Try("own entries", ns.NoteOwnEntries) end)
 end)
 
+-- Oude kopie van een karakter: opgeslagen als "Naam-" (zonder realm, zie Core.lua), terwijl
+-- "Naam-Realm" minstens even nieuwe tassen en bank heeft (#30). Alleen niet meer tonen,
+-- niets wissen. Heeft de kopie iets nieuwers, dan blijft hij zichtbaar.
+local staleNoted = {}
+function ns.StaleKey(key)
+	if key == ns.charKey or key:sub(-1) ~= "-" then return false end
+	local old = ns.DB.chars[key]
+	local s = old and old.snap
+	if not s then return false end
+	for other, ch in pairs(ns.DB.chars) do
+		local o = ch.snap
+		if o and not ch.legacy and #other > #key and other:sub(1, #key) == key
+			and (o.bagsTime or 0) >= (s.bagsTime or 0) and (o.bankTime or 0) >= (s.bankTime or 0) then
+			if not staleNoted[key] then
+				staleNoted[key] = true
+				ns.Note("owners", ("old copy not shown: '%s' (newer: '%s')"):format(key, other))
+			end
+			return true
+		end
+	end
+	return false
+end
+
 -- Waar heb je dit item nog meer? Voor de tooltip.
 local function BuildOwnerIndex()
 	ownerIndex = {}
 	for key, ch in pairs(ns.DB.chars or {}) do
 		local s = ch.snap
-		if s then
+		if s and not ns.StaleKey(key) then
 			for _, part in ipairs({ "bags", "bank" }) do
 				for _, r in ipairs(s[part] or {}) do
 					local list = ownerIndex[r.id]
@@ -454,16 +477,26 @@ AddOwnerLines = function(tt)
 		if row.key ~= ns.charKey or row.bank > 0 then other = true end
 	end
 	if not other then return end
-	tt:AddLine(" ")
-	tt:AddLine("|cff66ccffCarefreeBag:|r")
 	NoteSameName(id, list)
 	table.sort(list, function(a, b) return (a.key == ns.charKey) and b.key ~= ns.charKey or ((a.key == ns.charKey) == (b.key == ns.charKey) and a.name < b.name) end)
-	for i, row in ipairs(list) do
-		if i > 8 then break end
-		local parts = {}
-		if row.bags > 0 then parts[#parts + 1] = T("Bags") .. " " .. row.bags end
-		if row.bank > 0 then parts[#parts + 1] = T("Bank") .. " " .. row.bank end
-		tt:AddDoubleLine(row.name, table.concat(parts, ", "), 1, 0.82, 0, 1, 1, 1)
+	-- Subtiel (#30): korte grijze regels. Je eigen tassen zie je al, dus van jezelf alleen de bank.
+	local shown = 0
+	for _, row in ipairs(list) do
+		local text
+		if row.key == ns.charKey then
+			if row.bank > 0 then text = T("+%d in bank"):format(row.bank) end
+		elseif row.bags > 0 and row.bank > 0 then
+			text = T("+%d on %s (%d in bank)"):format(row.bags + row.bank, row.name, row.bank)
+		elseif row.bank > 0 then
+			text = T("+%d on %s (bank)"):format(row.bank, row.name)
+		elseif row.bags > 0 then
+			text = T("+%d on %s"):format(row.bags, row.name)
+		end
+		if text then
+			tt:AddLine(text, 0.6, 0.6, 0.6)
+			shown = shown + 1
+			if shown >= 8 then break end
+		end
 	end
 	tt:Show()
 end

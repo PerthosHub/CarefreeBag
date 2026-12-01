@@ -45,7 +45,7 @@ end
 local function ViewChars()
 	local list = {}
 	for key, ch in pairs(ns.DB.chars or {}) do
-		if not ch.legacy and (key == ns.charKey or ch.snap) then
+		if not ch.legacy and (key == ns.charKey or ch.snap) and not ns.StaleKey(key) then
 			list[#list + 1] = { key = key, name = (ch.snap and ch.snap.name) or MyFullName() or key }
 		end
 	end

@@ -116,5 +116,5 @@ GameTooltip.GetOwner = function() return nil end
 GameTooltip.AddLine = function(_, t) lines[#lines+1] = t end
 GameTooltip.AddDoubleLine = function(_, a, b) lines[#lines+1] = a .. " = " .. b end
 POSTCALL(GameTooltip)
-check(table.concat(lines, "|"):find("Thrall Frostwolf = Bags 5, Bank 27"), "tooltip: " .. table.concat(lines, " | "))
+check(table.concat(lines, "|"):find("+32 on Thrall Frostwolf (27 in bank)", 1, true), "tooltip: " .. table.concat(lines, " | "))
 print("lastError:", CarefreeBagDB.lastError)

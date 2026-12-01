@@ -4,6 +4,10 @@ local _, ns = ...
 ns.L = ns.L or {}
 
 ns.L.nl = {
+	["+%d in bank"] = "+%d in bank",
+	["+%d on %s"] = "+%d op %s",
+	["+%d on %s (bank)"] = "+%d op %s (bank)",
+	["+%d on %s (%d in bank)"] = "+%d op %s (%d in bank)",
 	["around Dec 8-10"] = "rond 8-10 dec",
 	["in late Dec - Jan"] = "eind dec - jan",
 	["Needed for Fire Protection Potions for the new raids."] = "Nodig voor Fire Protection Potions voor de nieuwe raids.",
@@ -385,6 +389,10 @@ ns.L.nl = {
 }
 
 ns.L.de = {
+	["+%d in bank"] = "+%d in der Bank",
+	["+%d on %s"] = "+%d auf %s",
+	["+%d on %s (bank)"] = "+%d auf %s (Bank)",
+	["+%d on %s (%d in bank)"] = "+%d auf %s (%d in der Bank)",
 	["around Dec 8-10"] = "um den 8.-10. Dez.",
 	["in late Dec - Jan"] = "Ende Dez. - Jan.",
 	["Needed for Fire Protection Potions for the new raids."] = "Benötigt für Feuerschutztränke für die neuen Schlachtzüge.",
@@ -767,6 +775,10 @@ ns.L.de = {
 }
 
 ns.L.fr = {
+	["+%d in bank"] = "+%d en banque",
+	["+%d on %s"] = "+%d sur %s",
+	["+%d on %s (bank)"] = "+%d sur %s (banque)",
+	["+%d on %s (%d in bank)"] = "+%d sur %s (%d en banque)",
 	["around Dec 8-10"] = "vers le 8-10 déc.",
 	["in late Dec - Jan"] = "fin déc. - janv.",
 	["Needed for Fire Protection Potions for the new raids."] = "Nécessaire aux potions de protection contre le feu pour les nouveaux raids.",
@@ -1149,6 +1161,10 @@ ns.L.fr = {
 }
 
 ns.L.es = {
+	["+%d in bank"] = "+%d en el banco",
+	["+%d on %s"] = "+%d en %s",
+	["+%d on %s (bank)"] = "+%d en %s (banco)",
+	["+%d on %s (%d in bank)"] = "+%d en %s (%d en el banco)",
 	["around Dec 8-10"] = "hacia el 8-10 dic.",
 	["in late Dec - Jan"] = "finales de dic. - ene.",
 	["Needed for Fire Protection Potions for the new raids."] = "Necesario para pociones de protección contra el fuego para las nuevas bandas.",
@@ -1531,6 +1547,10 @@ ns.L.es = {
 }
 
 ns.L.pt = {
+	["+%d in bank"] = "+%d no banco",
+	["+%d on %s"] = "+%d em %s",
+	["+%d on %s (bank)"] = "+%d em %s (banco)",
+	["+%d on %s (%d in bank)"] = "+%d em %s (%d no banco)",
 	["around Dec 8-10"] = "por volta de 8-10 dez.",
 	["in late Dec - Jan"] = "fim de dez. - jan.",
 	["Needed for Fire Protection Potions for the new raids."] = "Necessário para poções de proteção contra fogo para as novas raides.",
@@ -1913,6 +1933,10 @@ ns.L.pt = {
 }
 
 ns.L.it = {
+	["+%d in bank"] = "+%d in banca",
+	["+%d on %s"] = "+%d su %s",
+	["+%d on %s (bank)"] = "+%d su %s (banca)",
+	["+%d on %s (%d in bank)"] = "+%d su %s (%d in banca)",
 	["around Dec 8-10"] = "verso l'8-10 dic.",
 	["in late Dec - Jan"] = "fine dic. - gen.",
 	["Needed for Fire Protection Potions for the new raids."] = "Serve per le pozioni di protezione dal fuoco per le nuove incursioni.",
@@ -2295,6 +2319,10 @@ ns.L.it = {
 }
 
 ns.L.ru = {
+	["+%d in bank"] = "+%d в банке",
+	["+%d on %s"] = "+%d у %s",
+	["+%d on %s (bank)"] = "+%d у %s (банк)",
+	["+%d on %s (%d in bank)"] = "+%d у %s (%d в банке)",
 	["around Dec 8-10"] = "около 8-10 дек.",
 	["in late Dec - Jan"] = "конец дек. - янв.",
 	["Needed for Fire Protection Potions for the new raids."] = "Нужно для зелий защиты от огня для новых рейдов.",

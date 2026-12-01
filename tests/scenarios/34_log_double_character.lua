@@ -41,10 +41,23 @@ local data = { id = 118 }
 POSTCALL(GameTooltip, data)
 NOW = NOW + 60
 POSTCALL(GameTooltip, data)
-check(Count("item 118 shows the same name twice") == 1, "log: tooltip met dubbele naam, één keer per item")
+check(Count("shows the same name twice") == 0, "tooltip: oude kopie telt niet mee, dus geen dubbele naam")
 
 -- tweede gedeeld item bij dezelfde twee sleutels: geen extra regel
 GameTooltip.GetItem = function() return "Mana Potion", "|cff|Hitem:119|h[Mana Potion]|h|r" end
 NOW = NOW + 60
 POSTCALL(GameTooltip, data)
-check(Count("shows the same name twice") == 1, "log: per paar sleutels maar één voorbeeld")
+check(Count("shows the same name twice") == 0, "tooltip: ook bij het tweede item geen dubbele naam")
+
+-- #30: de oude kopie "Thrall-" is ouder dan "Thrall-Firemaw" en wordt niet meer getoond, wel bewaard
+check(NS.StaleKey("Thrall-") == true, "oude kopie wordt niet getoond")
+check(NS.StaleKey("Thrall-Firemaw") == false, "sleutel met realm blijft zichtbaar")
+check(CarefreeBagDB.chars["Thrall-"] ~= nil, "oude kopie niet gewist")
+check(Count("old copy not shown: 'Thrall-'") == 1, "log: oude kopie verborgen, één keer")
+
+-- heeft de kopie iets nieuwers (bank), dan blijft hij zichtbaar
+CarefreeBagDB.chars["Thrall-"].snap.bankTime = 3000
+check(NS.StaleKey("Thrall-") == false, "kopie met nieuwere bank blijft zichtbaar")
+-- alleen een sleutel zonder realm (ander karakter, zelfde voornaam): altijd zichtbaar
+CarefreeBagDB.chars["Thrall Stormrage-"] = Entry(1, 10)
+check(NS.StaleKey("Thrall Stormrage-") == false, "karakter met alleen 'Naam-' blijft zichtbaar")
