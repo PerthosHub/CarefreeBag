@@ -749,8 +749,9 @@ Evaluate = function()
 		if junk then
 			used[junk.e.bag .. ":" .. junk.e.slot] = true
 			offers[#offers + 1] = { loot = l, junk = junk }
-			ns.Note("bags full", ("offer: destroy %s (%d copper) for %s (%s)"):format(tostring(junk.e.itemID), junk.value or 0,
-				Short(l.link), l.quest and "quest" or (math.floor(l.value or 0) .. " copper")))
+			ns.Note("bags full", ("offer: destroy %s (%d copper%s) for %s (%s)"):format(tostring(junk.e.itemID), junk.value or 0,
+				junk.noAH and (", no AH price: " .. junk.noAH) or "",
+				Short(l.link), l.quest and "quest" or (math.floor(l.value or 0) .. " copper" .. (l.noAH and (", no AH price: " .. l.noAH) or ""))))
 		else
 			ns.Note("bags full", "no offer for " .. Short(l.link) .. ": nothing cheaper to destroy")
 		end

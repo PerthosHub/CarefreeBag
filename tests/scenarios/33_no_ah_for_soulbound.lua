@@ -37,7 +37,7 @@ local function Tip(id)
   return table.concat(lines, " | ")
 end
 local s = Tip(9000)
-check(s:find("CarefreeBag", 1, true), "niet-gebonden BoE: verkoopadvies: " .. s)
+check(s:find("Sell", 1, true),"niet-gebonden BoE: verkoopadvies: " .. s)
 s = Tip(9001)
 check(not s:find("Sell", 1, true), "soulbound ring: geen verkoopregel: " .. s)
 s = Tip(7068)
