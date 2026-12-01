@@ -374,14 +374,16 @@ local function SnapText(key)
 		ch.legacy and ", legacy" or "", key == ns.charKey and ", current" or "")
 end
 
-local sameNoted = {} -- itemID: al in de log deze sessie
+-- Per paar sleutels één voorbeelditem per sessie: anders duwt elk gedeeld item andere meldingen uit de log.
+local sameNoted = {}
 local function NoteSameName(id, list)
-	if sameNoted[id] then return end
 	local byName = {}
 	for _, row in ipairs(list) do
 		local first = byName[row.name]
 		if first then
-			sameNoted[id] = true
+			local pair = first.key < row.key and (first.key .. "|" .. row.key) or (row.key .. "|" .. first.key)
+			if sameNoted[pair] then return end
+			sameNoted[pair] = true
 			local function Row(r) return ("%s bags %d bank %d"):format(SnapText(r.key), r.bags, r.bank) end
 			ns.Note("owners", ("item %s shows the same name twice: %s; %s"):format(tostring(id), Row(first), Row(row)))
 			return
@@ -403,8 +405,10 @@ function ns.NoteOwnEntries()
 	table.sort(keys)
 	local realm = GetRealmName and GetRealmName() or ""
 	local sig = table.concat(keys, "|") .. " > " .. tostring(ns.charKey) .. " > " .. realm
-	if ns.DB.dupSeen == sig then return end
-	ns.DB.dupSeen = sig
+	-- per karakter onthouden, anders komt de regel bij elke wissel tussen twee karakters terug
+	if type(ns.DB.dupSeen) ~= "table" then ns.DB.dupSeen = {} end
+	if ns.DB.dupSeen[ns.charKey] == sig then return end
+	ns.DB.dupSeen[ns.charKey] = sig
 	local parts = {}
 	for i, key in ipairs(keys) do parts[i] = SnapText(key) end
 	ns.Note("owners", ("this character is saved %d times (realm from WoW: '%s', last known: '%s'): %s"):format(
