@@ -365,6 +365,55 @@ function ns.ScheduleSnap()
 	end)
 end
 
+-- Logging voor #30 (twee regels met dezelfde naam in de tooltip). Verandert niets aan de gegevens.
+local function When(t) return (t and date) and date("%d-%m %H:%M", t) or "never" end
+local function SnapText(key)
+	local ch = ns.DB.chars[key] or {}
+	local s = ch.snap or {}
+	return ("'%s' (bags %s, bank %s%s%s)"):format(key, When(s.bagsTime), When(s.bankTime),
+		ch.legacy and ", legacy" or "", key == ns.charKey and ", current" or "")
+end
+
+local sameNoted = {} -- itemID: al in de log deze sessie
+local function NoteSameName(id, list)
+	if sameNoted[id] then return end
+	local byName = {}
+	for _, row in ipairs(list) do
+		local first = byName[row.name]
+		if first then
+			sameNoted[id] = true
+			local function Row(r) return ("%s bags %d bank %d"):format(SnapText(r.key), r.bags, r.bank) end
+			ns.Note("owners", ("item %s shows the same name twice: %s; %s"):format(tostring(id), Row(first), Row(row)))
+			return
+		end
+		byName[row.name] = row
+	end
+end
+
+-- Staat dit karakter vaker in de gegevens (bijv. ook als "Naam-" zonder realm)?
+-- Alleen in de log als dat verandert (DB.dupSeen), niet bij elke login.
+function ns.NoteOwnEntries()
+	if not CharEntry() then return end
+	local pre = MyFullName() .. "-"
+	local keys = {}
+	for key in pairs(ns.DB.chars) do
+		if key:sub(1, #pre) == pre then keys[#keys + 1] = key end
+	end
+	if #keys < 2 then return end
+	table.sort(keys)
+	local realm = GetRealmName and GetRealmName() or ""
+	local sig = table.concat(keys, "|") .. " > " .. tostring(ns.charKey) .. " > " .. realm
+	if ns.DB.dupSeen == sig then return end
+	ns.DB.dupSeen = sig
+	local parts = {}
+	for i, key in ipairs(keys) do parts[i] = SnapText(key) end
+	ns.Note("owners", ("this character is saved %d times (realm from WoW: '%s', last known: '%s'): %s"):format(
+		#keys, realm, tostring(ns.DB.lastRealm), table.concat(parts, "; ")))
+end
+ns.OnEvent("PLAYER_LOGIN", "own entries", function()
+	C_Timer.After(10, function() ns.Try("own entries", ns.NoteOwnEntries) end)
+end)
+
 -- Waar heb je dit item nog meer? Voor de tooltip.
 local function BuildOwnerIndex()
 	ownerIndex = {}
@@ -403,7 +452,8 @@ AddOwnerLines = function(tt)
 	if not other then return end
 	tt:AddLine(" ")
 	tt:AddLine("|cff66ccffCarefreeBag:|r")
-	table.sort(list, function(a, b) return (a.key == ns.charKey) and b.key ~= ns.charKey or ((a.key == ns.charKey) == (b.key == ns.charKey) and a.name < b.name) end)
+	NoteSameName(id, list)
+	table.sort(list,function(a, b) return (a.key == ns.charKey) and b.key ~= ns.charKey or ((a.key == ns.charKey) == (b.key == ns.charKey) and a.name < b.name) end)
 	for i, row in ipairs(list) do
 		if i > 8 then break end
 		local parts = {}
