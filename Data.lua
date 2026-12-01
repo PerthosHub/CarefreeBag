@@ -110,7 +110,44 @@ local function AddAHLines(tt, g)
 		tt:AddLine("|cff66ccffCarefreeBag:|r |cffffd100" .. T("Sell to a %s for the best price"):format(vendorWord) .. "|r")
 	end
 end
-local AddOwnerLines -- vooruit: "waar heb je dit nog meer" (zie Overzicht van je karakters)
+-- Auctionator kijkt voor zijn "Auction"-regel alleen naar het soort item (BoE = te veilen),
+-- niet of dit exemplaar al soulbound is. In onze tas slaan we zijn AH-regels dan over; op
+-- andere plekken en bij andere items blijft Auctionator gewoon zichzelf. Hernoemt Auctionator
+-- deze functies, dan doen we niets (en staat de regel er weer).
+local AUCTION_TIPS = { "AddAuctionTip", "AddAuctionMeanTip", "AddAuctionAgeTip" }
+local hidden = {} -- itemID: al in de log
+local function HideForTile(tt)
+	local owner = tt and tt.GetOwner and tt:GetOwner()
+	local g = owner and owner.isCarefreeItem and owner.group
+	local reason = g and ns.NoAH(g.rep or g)
+	if reason and g.itemID and not hidden[g.itemID] then
+		hidden[g.itemID] = true
+		ns.Note("ah", ("Auctionator price hidden: item %s, %s"):format(tostring(g.itemID), reason))
+	end
+	return reason ~= nil
+end
+
+local auctionatorHooked
+local function HookAuctionatorTips()
+	local tips = Auctionator and Auctionator.Tooltip
+	if auctionatorHooked or not Auctionator then return end
+	auctionatorHooked = true
+	for _, name in ipairs(AUCTION_TIPS) do
+		local original = tips and tips[name]
+		if type(original) == "function" then
+			tips[name] = function(tt, ...)
+				local ok, hide = pcall(HideForTile, tt)
+				if ok and hide then return end
+				return original(tt, ...)
+			end
+		elseif name == "AddAuctionTip" then
+			ns.Note("ah", "Auctionator has no AddAuctionTip: its price stays on soulbound items")
+		end
+	end
+end
+ns.OnEvent("PLAYER_LOGIN", "auctionator tips", HookAuctionatorTips)
+
+local AddOwnerLines -- vooruit:"waar heb je dit nog meer" (zie Overzicht van je karakters)
 local ahHooked
 function ns.HookAHTooltip()
 	if ahHooked then return end

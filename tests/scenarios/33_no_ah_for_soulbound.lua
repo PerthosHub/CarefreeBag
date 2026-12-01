@@ -10,7 +10,10 @@ BAGS[0] = { n = 16, [1] = { itemID = 7068, count = 10, bound = true }, [2] = { i
   [3] = { itemID = 9001, count = 1, bound = true } }
 LOADED_ADDONS = {}
 function GetBuildInfo() return "11.0.0", "1", "", 16001 end
-Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 3000 end } } }
+SHOWN = {} -- wat Auctionators eigen tooltipfuncties zouden tonen
+local function Tipper(what) return function(_, price) SHOWN[#SHOWN + 1] = what .. " " .. tostring(price) end end
+Auctionator = { API = { v1 = { GetAuctionPriceByItemLink = function() return 3000 end } },
+  Tooltip = { AddAuctionTip = Tipper("auction"), AddAuctionMeanTip = Tipper("mean"), AddAuctionAgeTip = Tipper("age") } }
 local NS = {}
 LoadAddon(NS)
 local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
@@ -52,3 +55,15 @@ check(L:find("can't be auctioned", 1, true), "prijsregel: niet te veilen: " .. L
 
 local function Ev(pat) for _, l in ipairs(CarefreeBagDB.events or {}) do if l:find(pat, 1, true) then return true end end end
 check(Ev("no sell advice: item 9001, bound"), "log: waarom er geen regel was")
+
+-- 5. Auctionators eigen AH-regels: weg op een gebonden item in onze tas, verder gewoon
+local function Auc(owner)
+  SHOWN = {}
+  local tip = { GetOwner = function() return owner end }
+  for _, f in ipairs({ "AddAuctionTip", "AddAuctionMeanTip", "AddAuctionAgeTip" }) do Auctionator.Tooltip[f](tip, 3000) end
+  return table.concat(SHOWN, ",")
+end
+check(Auc(Tile(9001)) == "", "soulbound in onze tas: geen Auctionator-prijs")
+check(Auc(Tile(9000)) == "auction 3000,mean 3000,age 3000", "niet-gebonden BoE: Auctionator ongewijzigd")
+check(Auc({}) == "auction 3000,mean 3000,age 3000" and Auc(nil) == "auction 3000,mean 3000,age 3000", "andere vensters: Auctionator ongewijzigd")
+check(Ev("Auctionator price hidden: item 9001, bound"), "log: Auctionator-prijs verborgen, met reden")
