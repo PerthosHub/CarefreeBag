@@ -263,6 +263,8 @@ function ns.InvestAdvice(g, today, quiet)
 		if not quiet then Remember(g, it, result, detail) end
 		return nil, result .. (detail and (", " .. detail) or "")
 	end
+	local noAH = ns.NoAH(g.rep or g) -- soulbound e.d.: niet te veilen, dus ook niet bewaren om te verkopen
+	if noAH then return No("can't be auctioned", noAH) end
 	local each, key = Target(it, today or Today())
 	if not each then return No("list expired") end
 	local ah = ns.AHPrice and ns.AHPrice(g.link)

@@ -67,10 +67,32 @@ local VENDOR_ICON = "|TInterface\\GossipFrame\\VendorGossipIcon:14:14|t"
 -- Het woord ernaast in de kleur van het icoon (bruine geldbuidel, gouden AH-hamer).
 local AH_COLOR, VENDOR_COLOR = "|cffffcc33", "|cffd9a066"
 
+-- Kan dit niet op het AH? Geeft de reden (voor de log), anders nil. e = tasvak of loot:
+-- bound, quest, bindType (1 = bij oppakken, 4 = quest, 7-9 = account/warband). Een BoE die
+-- nog niet gebonden is, kan gewoon op het AH.
+function ns.NoAH(e)
+	if not e then return nil end
+	if e.bound then return "bound" end
+	if e.quest or e.bindType == 4 then return "quest item" end
+	if e.bindType == 1 then return "binds on pickup" end
+	if e.bindType == 7 or e.bindType == 8 or e.bindType == 9 then return "account bound" end
+	return nil
+end
+
+local noAdvice = {} -- itemID: al in de log dat er daarom geen verkoopregel was
+
 local function AddAHLines(tt, g)
 	if not g then return end
 	local each = ns.AHPrice(g.link)
 	if not each then return end
+	local reason = ns.NoAH(g.rep or g)
+	if reason then
+		if g.itemID and not noAdvice[g.itemID] then
+			noAdvice[g.itemID] = true
+			ns.Note("ah", ("no sell advice: item %s, %s"):format(tostring(g.itemID), reason))
+		end
+		return
+	end
 	local money = function(m) return GetMoneyString and GetMoneyString(math.floor(m), true) or tostring(math.floor(m)) end
 	local net = each * g.count * (1 - AH_CUT)
 	local vendor = g.value or 0

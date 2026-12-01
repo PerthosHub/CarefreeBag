@@ -1060,8 +1060,8 @@ local function GroupItems(items)
 		g.value = g.value + (e.price or 0) * e.count
 		local c = CatByKey(sec)
 		if c and c.mailTo and c.mailTo ~= "" then
-			-- AH-waarde van de hele stapel; geen AH-prijs bekend = vendorprijs.
-			g.ahValue = g.ahValue + (AHPrice(e.link) or e.price or 0) * e.count
+			-- AH-waarde van de hele stapel; niet te veilen of geen AH-prijs bekend = vendorprijs.
+			g.ahValue = g.ahValue + ((not ns.NoAH(e) and AHPrice(e.link)) or e.price or 0) * e.count
 		end
 		-- Het vakje wijst naar de grootste stapel: dan werkt Shift-klik (splitsen) altijd zoals in
 		-- WoW zelf, ook als WoW de Shift bij de eerste klik vanuit een ander venster niet doorgeeft.

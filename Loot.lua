@@ -54,9 +54,9 @@ local function Info(x)
 end
 
 -- Wat is één stuk waard? De vendorprijs, of het AH (na 5% kosten) als dat meer geeft.
--- Zonder Auctionator (of zonder AH-prijs) is het gewoon de vendorprijs.
-local function Each(link, vendor)
-	local v, ah = vendor or 0, AHPrice(link)
+-- Zonder Auctionator (of zonder AH-prijs), of niet te veilen (noAH), is het gewoon de vendorprijs.
+local function Each(link, vendor, noAH)
+	local v, ah = vendor or 0, not noAH and AHPrice(link)
 	if ah and math.floor(ah * (1 - AH_CUT)) > v then return math.floor(ah * (1 - AH_CUT)), true end
 	return v, false
 end
@@ -81,10 +81,11 @@ local function Cheapest(items, lootItem, lootIDs, used)
 			and not state.skipItems[e.itemID] and not state.skipGroups[sec]
 			-- ligt hetzelfde item ook in de loot? Dan die stapel houden: daar past die loot op
 			and not lootIDs[e.itemID] then
-			local each, ah = Each(e.link, e.price)
+			local noAH = ns.NoAH(e)
+			local each, ah = Each(e.link, e.price, noAH)
 			if each > 0 then
 				local v = each * e.count
-				if not best or v < best.value then best = { e = e, value = v, ah = ah, sec = sec } end
+				if not best or v < best.value then best = { e = e, value = v, ah = ah, sec = sec, noAH = noAH } end
 			end
 		end
 	end
@@ -140,9 +141,10 @@ local function LootList(items, free)
 			local r = id and Info(id)
 			qty = (qty and qty > 0) and qty or 1
 			if id and not locked and not state.left[i .. link] and not Fits(items, free, id, qty, r and r[18]) then
-				local each, ah = Each(link, r and r[12])
+				local noAH = ns.NoAH({ quest = isQuest, bindType = r and r[15] })
+				local each, ah = Each(link, r and r[12], noAH)
 				list[#list + 1] = { slot = i, link = link, icon = icon, count = qty, value = isQuest and QUEST_VALUE or each * qty,
-					price = each * qty, ah = ah, quest = isQuest, id = id, reagent = r and r[18] }
+					price = each * qty, ah = ah, quest = isQuest, id = id, reagent = r and r[18], noAH = noAH }
 			end
 		end
 	end
@@ -164,11 +166,16 @@ end
 
 function ns.PriceLines(...)
 	local lines = { "|cff66ccffCarefreeBag:|r" }
-	for _, link in ipairs({ ... }) do
+	-- elk argument: een link, of { link = ..., noAH = reden } als het niet te veilen is
+	for _, x in ipairs({ ... }) do
+		local link, noAH = x, nil
+		if type(x) == "table" then link, noAH = x.link, x.noAH end
 		local kind, age = ns.AHInfo(link)
 		if kind == "none" then
 			lines[#lines + 1] = T("Auctionator is not installed: vendor prices are used.")
 			break
+		elseif noAH then
+			lines[#lines + 1] = T("%s: can't be auctioned, vendor price is used."):format(link)
 		elseif kind == "noprice" then
 			lines[#lines + 1] = T("%s: no AH price in Auctionator yet, vendor price is used."):format(link)
 		else
@@ -438,7 +445,7 @@ local function Tip(row, link)
 	GameTooltip:AddLine(" ")
 	local smart = Smart(o)
 	GameTooltip:AddLine(Verdict(o), smart and 0.2 or 1, smart and 1 or 0.35, smart and 0.2 or 0.35, true)
-	for _, l in ipairs(ns.PriceLines(o.junk.e.link, o.loot.link)) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
+	for _, l in ipairs(ns.PriceLines({ link = o.junk.e.link, noAH = o.junk.noAH }, { link = o.loot.link, noAH = o.loot.noAH })) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
 	GameTooltip:Show()
 end
 
