@@ -457,7 +457,7 @@ AddOwnerLines = function(tt)
 	tt:AddLine(" ")
 	tt:AddLine("|cff66ccffCarefreeBag:|r")
 	NoteSameName(id, list)
-	table.sort(list,function(a, b) return (a.key == ns.charKey) and b.key ~= ns.charKey or ((a.key == ns.charKey) == (b.key == ns.charKey) and a.name < b.name) end)
+	table.sort(list, function(a, b) return (a.key == ns.charKey) and b.key ~= ns.charKey or ((a.key == ns.charKey) == (b.key == ns.charKey) and a.name < b.name) end)
 	for i, row in ipairs(list) do
 		if i > 8 then break end
 		local parts = {}
