@@ -4,6 +4,7 @@
 ### 🔧 Fixes
 - 🧹 **No more double lines.** When an item is also on another character, an old saved copy of your own character could show up as a second line with the same name. It is hidden now.
 - 🩶 **Quieter tooltip.** The "where else do I have this" lines are short and grey now, like "+4 in bank" or "+5 on Name (bank)".
+- 🎮 **Gamepad bag button.** When you turn your gamepad on or off, CarefreeBag picks up your bag button again, so it keeps opening and closing your bags.
 
 ## 1.15.2
 ### 🔧 Fixes

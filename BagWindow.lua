@@ -48,7 +48,7 @@ function ns.NewWindow(name, title, w, h)
 	local okC, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
 	if okC then
 		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
-		close:SetScript("OnClick", function() f:Hide() end)
+		close:SetScript("OnClick", function() f.why = "X button"; f:Hide() end)
 	end
 	if UISpecialFrames then tinsert(UISpecialFrames, name) end
 	f:Hide()

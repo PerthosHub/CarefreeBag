@@ -31,6 +31,7 @@ local function OpenMain(frame)
 	if not ns.main:IsShown() then
 		openedAt = t
 		openedBy = nil
+		ns.main.why = "opened by " .. (frame and frame.GetName and frame:GetName() or "WoW")
 		ShowMain()
 	end
 	if frame and frame.GetName and openedAt == t then openedBy = frame:GetName() end
@@ -43,6 +44,7 @@ local function OnToggle()
 	-- Eén toetsdruk kan meerdere Blizzard-functies aanroepen: maar één keer wisselen.
 	if t == openedAt or t == lastToggle then return end
 	lastToggle = t
+	ns.main.why = "WoW bag toggle"
 	if ns.main:IsShown() then
 		ns.main:Hide()
 	else
@@ -64,6 +66,7 @@ local function OnCloseAll(frame)
 	local name = frame and frame.GetName and frame:GetName()
 	if not frame or (openedBy and name == openedBy) then
 		openedBy = nil
+		ns.main.why = "closed by " .. (name or "WoW")
 		ns.main:Hide()
 	end
 end
@@ -75,6 +78,7 @@ local toggleBtn;  toggleBtn, ns.binding, ns.bindPending = nil, false, false
 local function ToggleFromKey()
 	local t = GetTime()
 	lastToggle = t
+	ns.main.why = "bag key"
 	if ns.main:IsShown() then
 		ns.main:Hide()
 	else
@@ -118,6 +122,55 @@ function ns.HookBags()
 	if OpenAllBags then hooksecurefunc("OpenAllBags", OnOpenAll) end
 	if OpenBackpack then hooksecurefunc("OpenBackpack", function() OnOpenAll(nil) end) end
 	if CloseAllBags then hooksecurefunc("CloseAllBags", OnCloseAll) end
+	ns.main:HookScript("OnShow", function(self) ns.NotePad("open", self) end)
+	ns.main:HookScript("OnHide", function(self) ns.NotePad("close", self) end)
+	ns.NotePadState()
+end
+
+---------------------------------------------------------------------------
+-- Gamepad (#29): alleen loggen, niets nabouwen. Bij een melding "lukt niet met de controller"
+-- zien we in DB.events of de gamepad aan stond, of ConsolePort geladen is, welke knoppen de tas
+-- openen en hoe het venster open/dicht ging (zonder reden = Escape/menu of iets anders).
+---------------------------------------------------------------------------
+
+local function IsLoaded(name)
+	if C_AddOns and C_AddOns.IsAddOnLoaded then
+		local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
+		return ok and loaded
+	end
+	return IsAddOnLoaded and IsAddOnLoaded(name)
+end
+
+local function PadOn()
+	if C_GamePad and C_GamePad.IsEnabled then
+		local ok, on = pcall(C_GamePad.IsEnabled)
+		if ok then return on and true or false end
+	end
+	return false
+end
+
+local function UsesPad() return PadOn() or IsLoaded("ConsolePort") end
+
+function ns.NotePadState()
+	if not UsesPad() then return end
+	local keys = {}
+	for _, action in ipairs({ "OPENALLBAGS", "TOGGLEBACKPACK" }) do
+		for _, k in ipairs({ GetBindingKey(action) }) do
+			if k:find("PAD", 1, true) then keys[#keys + 1] = k end
+		end
+	end
+	local state = ("gamepad %s, ConsolePort %s, pad buttons for bags: %s"):format(PadOn() and "on" or "off",
+		IsLoaded("ConsolePort") and "loaded" or "no", #keys > 0 and table.concat(keys, ", ") or "none")
+	if state ~= ns.DB.lastPad then
+		ns.DB.lastPad = state
+		ns.Note("pad", state)
+	end
+end
+
+function ns.NotePad(what, frame)
+	local why = frame.why
+	frame.why = nil
+	if UsesPad() then ns.Note("pad", what .. ": " .. (why or "other (Escape/menu?)")) end
 end
 
 ---------------------------------------------------------------------------
@@ -191,14 +244,6 @@ end
 local OTHER_BAGS = { "Baganator", "Bagnon", "AdiBags", "ArkInventory", "BetterBags", "Combuctor", "GudaBags",
 	"OneBag3", "Inventorian", "LiteBag", "BagDaddy", "BazBags", "Bagforge", "HardcoreBags", "BlockBags", "MyBags", "Sorted" }
 
-local function IsLoaded(name)
-	if C_AddOns and C_AddOns.IsAddOnLoaded then
-		local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
-		return ok and loaded
-	end
-	return IsAddOnLoaded and IsAddOnLoaded(name)
-end
-
 -- Hoeveel andere tassen-addons staan aan (voor de gebruiksstatistieken, Stats.lua)?
 function ns.OtherBagsLoaded()
 	local n = 0
@@ -243,6 +288,11 @@ end
 
 ns.OnEvent("UPDATE_BINDINGS", "keys", function()
 	if not ns.binding then C_Timer.After(0.1, ns.BindKeys) end
+end)
+-- Gamepad aan/uit: knoppen opnieuw koppelen en de stand loggen.
+ns.OnEvent("GAME_PAD_ACTIVE_CHANGED", "keys", function()
+	if not ns.binding then C_Timer.After(0.1, ns.BindKeys) end
+	C_Timer.After(0.2, ns.NotePadState)
 end)
 ns.OnEvent("PLAYER_REGEN_ENABLED", "keys", function()
 	if ns.bindPending then ns.bindPending = false; ns.BindKeys() end
