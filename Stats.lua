@@ -136,12 +136,15 @@ local OPTION_NAMES = {
 }
 local function Overview()
 	local withOpts, on, groups, other, f = 0, {}, 0, 0, {}
+	local pad, cport = 0, 0
 	for _, r in pairs(ns.DB.collected or {}) do
 		if r.opts then
 			withOpts = withOpts + 1
 			for _, o in ipairs(OPTION_NAMES) do if r.opts[o[1]] == "1" then on[o[1]] = (on[o[1]] or 0) + 1 end end
 			groups = groups + (tonumber(r.opts.g) or 0)
 			if (tonumber(r.opts.ob) or 0) > 0 then other = other + 1 end
+			if r.opts.gp == "1" or r.opts.cp == "1" then pad = pad + 1 end
+			if r.opts.cp == "1" then cport = cport + 1 end
 		end
 		for k, v in pairs(r.f or {}) do f[k] = (f[k] or 0) + v end
 	end
@@ -161,6 +164,8 @@ local function Overview()
 		T("Features used: bags full panel %d (picked up %d, left all %d), Auto Sell %d (%s), CFB mail %d, Bank & alts %d, searches %d, items dragged %d, bags swapped %d"):format(
 			f.ls or 0, f.lp or 0, f.ll or 0, f.sl or 0, tostring(money), f.cm or 0, f.bk or 0, f.sr or 0, f.dr or 0, f.sw or 0),
 		T("Groups per player: %.1f on average, other bag addon: %d players"):format(groups / withOpts, other),
+		T("Gamepad: %d players (ConsolePort %d), bags opened %d, closed with bag button %d, X %d, other window %d, Escape/menu %d"):format(
+			pad, cport, f.po or 0, f.pk or 0, f.px or 0, f.pw or 0, f.pe or 0),
 	}
 end
 
@@ -559,7 +564,17 @@ function ns.StatsPending()
 		or next(s.f or {}) ~= nil
 end
 
-local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw" }
+local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "po", "pk", "px", "pw", "pe" }
+
+-- Gamepad (#29): gp = gamepad aan, cp = ConsolePort geladen, pb = controllerknoppen voor de tassen.
+local function PadFields()
+	local on, cp, n = false, false, 0
+	if ns.PadState then
+		local ok, a, b, c = pcall(ns.PadState)
+		if ok then on, cp, n = a, b, c end
+	end
+	return ("gp=%s|cp=%s|pb=%d"):format(on and "1" or "0", cp and "1" or "0", n or 0)
+end
 
 -- Welke opties aan staan (1/0) en hoeveel eigen groepen, en andere tassen-addons.
 local function OptionsLine(seq)
@@ -571,7 +586,7 @@ local function OptionsLine(seq)
 	return table.concat({ "O", seq, "as=" .. b(db.autoSell), "ab=" .. b(db.autoBags), "lp=" .. b(db.lootPanel ~= false),
 		"oc=" .. b(db.autoOpenClams), "ms=" .. b(db.mailSubject ~= false), "bf=" .. b(db.bagFill),
 		"hb=" .. b(ch and ch.hideBagSlots), "mq=" .. b(db.mailAlwaysAuto), "en=" .. b(db.enabled),
-		"g=" .. #((ch and ch.cats) or {}), "ob=" .. nOther }, "|")
+		"g=" .. #((ch and ch.cats) or {}), "ob=" .. nOther, PadFields() }, "|")
 end
 
 local function CharCount()

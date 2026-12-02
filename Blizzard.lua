@@ -151,14 +151,24 @@ end
 
 local function UsesPad() return PadOn() or IsLoaded("ConsolePort") end
 
-function ns.NotePadState()
-	if not UsesPad() then return end
+local function PadKeys()
 	local keys = {}
 	for _, action in ipairs({ "OPENALLBAGS", "TOGGLEBACKPACK" }) do
 		for _, k in ipairs({ GetBindingKey(action) }) do
 			if k:find("PAD", 1, true) then keys[#keys + 1] = k end
 		end
 	end
+	return keys
+end
+
+-- Voor de gebruiksstatistieken (Stats.lua): gamepad aan, ConsolePort geladen, aantal controllerknoppen voor de tassen.
+function ns.PadState()
+	return PadOn(), IsLoaded("ConsolePort") and true or false, #PadKeys()
+end
+
+function ns.NotePadState()
+	if not UsesPad() then return end
+	local keys = PadKeys()
 	local state = ("gamepad %s, ConsolePort %s, pad buttons for bags: %s"):format(PadOn() and "on" or "off",
 		IsLoaded("ConsolePort") and "loaded" or "no", #keys > 0 and table.concat(keys, ", ") or "none")
 	if state ~= ns.DB.lastPad then
@@ -170,7 +180,15 @@ end
 function ns.NotePad(what, frame)
 	local why = frame.why
 	frame.why = nil
-	if UsesPad() then ns.Note("pad", what .. ": " .. (why or "other (Escape/menu?)")) end
+	if not UsesPad() then return end
+	ns.Note("pad", what .. ": " .. (why or "other (Escape/menu?)"))
+	-- Tellers voor de statistieken: po = open, pk = dicht met de tasknop, px = kruisje,
+	-- pw = door een ander venster, pe = anders (Escape/menu).
+	local key = "po"
+	if what == "close" then
+		key = (why == "bag key" or why == "WoW bag toggle") and "pk" or why == "X button" and "px" or why and "pw" or "pe"
+	end
+	if ns.StatsCount then ns.StatsCount(key) end
 end
 
 ---------------------------------------------------------------------------

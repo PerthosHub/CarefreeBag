@@ -39,3 +39,14 @@ check(Count("pad: gamepad on") == 1, "stand niet veranderd: niet nog een keer")
 C_GamePad = { IsEnabled = function() return false end }
 NOW = NOW + 20; PressKey("PADBACK"); RunTimers()
 check(Count("pad: open") == 2, "gamepad uit: open niet gelogd")
+
+-- tellers voor de statistieken (alleen met toestemming; geen nieuwe vraag)
+local counted = {}
+NS.StatsCount = function(k) counted[k] = (counted[k] or 0) + 1 end
+C_GamePad = { IsEnabled = function() return true end }
+NOW = NOW + 20; PressKey("PADBACK"); RunTimers() -- dicht (stond open)
+NOW = NOW + 20; PressKey("PADBACK"); RunTimers() -- open
+main.why = "X button"; main:Hide()
+check(counted.pk == 1 and counted.po == 1 and counted.px == 1, "tellers: tasknop, open, kruisje")
+local on, cp, n = NS.PadState()
+check(on == true and cp == false and n == 1, "stand voor de statistieken")
