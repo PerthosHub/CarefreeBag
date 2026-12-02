@@ -70,6 +70,13 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
+- **🖥️ EERST op de desktop: cloudwerk van 2026-12-02 nakijken** (Johans wens; daarna dit blok weghalen):
+  1. Commits `48594c0` en `e977721` (gamepad-logging, statistieken, versie 1.15.3) doorlezen: klopt het, geen onnodige complexiteit?
+  2. In het spel met 1.15.3: tas open/dicht zoals altijd, geen nieuwe meldingen/vragen, instellingen behouden, `/cfb stats` toont de regel "Gamepad: ...".
+  3. Is de release `v1.15.3` gemaakt en staat "Success" in het log?
+  4. Die twee commits hebben `Co-Authored-By: Claude` (cloud volgt jouw pc-instelling niet) en auteur "Claude". Beslissen: instelling in de repo zetten?
+  5. Cloudomgeving "ClaudeCloud" mag nu `www.curseforge.com` en `addons.wago.io` (werkte niet door Cloudflare): laten staan of weghalen?
+  6. Bericht aan de gebruiker in issue #29 plakken op CurseForge.
 - **Open na 2026-12-01:** #31 (restock-regel korter), #28, #29, #26.
   - #29 (2026-12-02): gebruiker vraagt gamepad-ondersteuning, "tas sluiten is lastig". Versie/ConsolePort/wat precies: Johan vraagt het na. Johans keuze: alleen logging + WoW's eigen gamepad-stand, niets nabouwen. In 1.15.3: `ns.NotePadState`/`ns.NotePad` (Blizzard.lua) loggen alleen met gamepad of ConsolePort: `DB.events` "pad: gamepad on/off, ConsolePort ..., pad buttons for bags: ..." en "pad: open/close: <reden>" (zonder reden = Escape/menu). Bij `GAME_PAD_ACTIVE_CHANGED` knoppen opnieuw koppelen. Statistieken (alleen bij "Help improve", geen nieuwe vraag, Johans keuze): O-regel `gp`/`cp`/`pb`, F-regel `po/pk/px/pw/pe`, regel "Gamepad: ..." in `/cfb stats`. Bericht aan de gebruiker staat in #29 (Johan plakt het thuis). CurseForge-reacties zijn niet te lezen vanuit de cloud (Cloudflare).
   - #30: log (2026-12-01) bevestigt het: item 279960 stond onder "Naam-" (oud, bags 21-11) en "Naam-Realm". Op `main` (nog niet uitgebracht): `ns.StaleKey` (Data.lua) verbergt een "Naam-"-kopie die niet nieuwer is dan een "Naam-Realm"-sleutel (tooltip + bankpaneel), niets gewist; tooltip is nu subtiel en grijs ("+4 in bank", "+5 on Naam (bank)"). Log: `DB.events` "owners: old copy not shown". Johan: werkt in het spel (2026-12-01), #30 gesloten. In 1.15.3.
