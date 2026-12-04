@@ -165,6 +165,17 @@ local job -- { itemID, link, slots, kind, c, steps, put, old } of { off = true, 
 -- Een tasvak dat jij zelf leeg hebt gemaakt, vullen we niet vanzelf (tot er weer een tas in zit).
 -- Wisselen voor een betere tas mag daar wel gewoon.
 local lastEquipped, emptiedByYou = nil, {}
+-- Tassen die deze sessie niet vanzelf aan wilden (WoW weigerde, of jij zei Nee tegen binden):
+-- niet steeds opnieuw proberen, dan krijgt de volgende tas zijn beurt. Rechtsklik werkt nog wel.
+local skipAuto = {}
+
+-- WoW vraagt "Bind to you?" bij een BoE-tas (EQUIP_BIND_CONFIRM). Staat dat venster open?
+local BIND_POPUPS = { "EQUIP_BIND", "EQUIP_BIND_REFUNDABLE", "EQUIP_BIND_TRADEABLE" }
+local function BindAsked()
+	if not StaticPopup_Visible then return false end
+	for _, w in ipairs(BIND_POPUPS) do if StaticPopup_Visible(w) then return true end end
+	return false
+end
 
 local function IsNormalBag(bag)
 	if bag == REAGENT_BAG then return false end
@@ -224,10 +235,15 @@ end
 
 local Step -- vooruit
 
-local function Finish(ok, msg)
+-- skip = deze tas deze sessie niet meer vanzelf proberen (reden staat in de log)
+local function Finish(ok, msg, skip)
 	local j = job
 	job = nil
 	ns.bagSwapDone = GetTime()
+	if skip and j and j.itemID then
+		skipAuto[j.itemID] = true
+		Log("bag swap: " .. j.itemID .. " not tried again automatically (" .. skip .. ")")
+	end
 	if ok and ns.StatsCount then ns.StatsCount("sw") end -- gebruiksstatistieken (Stats.lua)
 	if ns.RememberBags then ns.RememberBags() end
 	if msg then
@@ -238,7 +254,8 @@ local function Finish(ok, msg)
 	if ns.Refresh then ns.Refresh() end
 	if ns.ScheduleRestack then ns.ScheduleRestack() end
 	-- Het tas-event van deze wissel viel tijdens het wisselen: nog een keer kijken (2e tas tegelijk gekregen).
-	if ok and ns.ScheduleBagCheck then ns.ScheduleBagCheck(0.5) end
+	-- Na een overgeslagen tas ook: dan is de volgende tas aan de beurt.
+	if (ok or skip) and ns.ScheduleBagCheck then ns.ScheduleBagCheck(0.5) end
 end
 
 local function Again(delay) C_Timer.After(delay or 0.3, function() if job then Step() end end) end
@@ -316,10 +333,17 @@ end
 Step = function()
 	local j = job
 	if not j then return end
+	-- WoW vraagt of de BoE-tas aan je gebonden mag worden: wachten op jouw antwoord (telt niet mee).
+	if j.askBind and BindAsked() then return Again(0.5) end
 	j.steps = j.steps + 1
 	-- noodrem; een grote volle tas leeghalen kost veel stappen
 	if j.steps > 200 then return Finish(false, T("Not enough room to swap bags.")) end
 	if InCombatLockdown() then return Finish(false, T("Bag swap stopped: you entered combat.")) end
+	-- De tas ligt na het aandoen nog op de cursor (en WoW vraagt niets): niet gelukt, terug naar zijn vakje.
+	if j.put and not j.off and CursorHasItem() then
+		ClearCursor()
+		Log("bag swap: bag still on the cursor, put back")
+	end
 	if CursorHasItem() then return Again() end -- jij hebt iets vast: even wachten
 	local s = SlotInfo(j.c)
 	if j.off then return StepOff(j, s) end
@@ -333,7 +357,10 @@ Step = function()
 	j.bag, j.slot = bag, slot
 	local info = C_Container.GetContainerItemInfo(bag, slot)
 	if info and info.isLocked then return Again() end
-	if j.put then return Finish(false, T("Not enough room to swap bags.")) end -- WoW wilde niet
+	if j.put then
+		if j.askBind then return Finish(false, nil, "you said no to binding") end
+		return Finish(false, T("Not enough room to swap bags."), "WoW did not take it") -- WoW wilde niet
+	end
 
 	-- 1. De nieuwe tas zit in de tas die eruit moet: eerst daar weg.
 	if bag == j.c then
@@ -367,9 +394,9 @@ Step = function()
 	Log("bag swap: " .. j.itemID .. " -> bag slot " .. j.c .. (s.itemID and (" (was " .. s.itemID .. ")") or ""))
 	C_Container.PickupContainerItem(bag, slot)
 	local inv = s.inv or InvID(j.c)
+	j.put = true -- vóór PutItemInBag: de bind-vraag (event) kan meteen komen
 	if PutItemInBag and inv then pcall(PutItemInBag, inv) end
-	if CursorHasItem() then ClearCursor() end -- niet gelukt: terug naar zijn vakje
-	j.put = true
+	-- Bleef de tas op de cursor? Dan ruimt de volgende stap op, tenzij WoW eerst "Bind to you?" vraagt.
 	Again(0.4)
 end
 
@@ -548,7 +575,7 @@ local function BestMove()
 	local slots = BagSlots()
 	local cands = {}
 	for _, e in ipairs(Scan()) do
-		if not e.key and not (e.info and e.info.isLocked) then
+		if not e.key and not (e.info and e.info.isLocked) and not skipAuto[e.itemID] then
 			local cand = Candidate(e)
 			if cand and not MeantToGo(e) then cands[#cands + 1] = cand end
 		end
@@ -618,6 +645,19 @@ end
 
 ns.OnEvent("BAG_UPDATE_DELAYED", "bag check", function() ns.ScheduleBagCheck() end)
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", "bag check", function() ns.ScheduleBagCheck() end) -- tas-info binnen
+-- WoW vraagt "Bind to you?" voor de tas die we aandoen: jij beslist, wij wachten.
+for _, ev in ipairs({ "EQUIP_BIND_CONFIRM", "EQUIP_BIND_REFUNDABLE_CONFIRM", "EQUIP_BIND_TRADEABLE_CONFIRM" }) do
+	ns.OnEvent(ev, "bag swap", function()
+		if job and not job.off and job.put and not job.askBind then
+			job.askBind = true
+			Log("bag swap: WoW asks to bind " .. tostring(job.itemID) .. " (" .. ev .. "), waiting for your answer")
+		end
+	end)
+end
+-- Waarom WoW een tas niet aannam: de foutmelding in de log (alleen tijdens het wisselen).
+ns.OnEvent("UI_ERROR_MESSAGE", "bag swap", function(_, _, msg)
+	if job then Log("bag swap: WoW says: " .. tostring(msg)) end
+end)
 for _, ev in ipairs({ "BANKFRAME_CLOSED", "MERCHANT_CLOSED", "MAIL_CLOSED", "LOOT_CLOSED", "PLAYER_REGEN_ENABLED" }) do
 	ns.OnEvent(ev, "bag check", function() ns.ScheduleBagCheck(1.5) end)
 end
