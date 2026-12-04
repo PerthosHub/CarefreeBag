@@ -4,6 +4,9 @@
 ### ✨ New
 - 🖥️ **Works with Offhand.** Playing on two screens with the Offhand addon? CarefreeBag works fine with it: your bags open and close as usual.
 
+### 🔧 Fixes
+- 👜 **New bags from the Auction House go on again.** A bag that binds when you equip it now waits for WoW's "Bind to you?" question, instead of quietly stopping. Say no, and the next bag gets its turn.
+
 ## 1.15.3
 ### 🔧 Fixes
 - 🧹 **No more double lines.** When an item is also on another character, an old saved copy of your own character could show up as a second line with the same name. It is hidden now.
