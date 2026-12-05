@@ -44,6 +44,35 @@ ns.OnEvent("PLAYER_LOGIN", "login", function()
 	C_Timer.After(3, function() Try("snapshot", SnapBags) end)
 end)
 
+-- Waar zit de "taint"? (Johan 2026-12-05: questitem pas na /reload weer te gebruiken.) Op het
+-- moment van de blokkade: welke velden van het aangeklikte vakje en welke WoW-globals zijn door
+-- CFB aangeraakt. Onze eigen namen tellen niet mee, die horen zo.
+local function TaintedByUs(t, own)
+	local list = {}
+	for k in pairs(t) do
+		if type(k) == "string" and not (own and (k:find("^Carefree") or k:find("^SLASH_CAREFREE"))) then
+			local secure, by = issecurevariable(t, k)
+			if not secure and by == ADDON then list[#list + 1] = k end
+		end
+	end
+	table.sort(list)
+	local more = #list - 25
+	if more > 0 then
+		for i = #list, 26, -1 do list[i] = nil end
+		list[#list + 1] = "+" .. more .. " more"
+	end
+	return #list > 0 and table.concat(list, ", ") or "none"
+end
+
+local lastTaint
+local function NoteTaint(frame)
+	if not issecurevariable then return end
+	local line = "slot fields: " .. (frame and TaintedByUs(frame) or "no click") .. " | globals: " .. TaintedByUs(_G, true)
+	if line == lastTaint then return end
+	lastTaint = line
+	ns.Note("taint", line)
+end
+
 -- WoW blokkeerde iets van ons: onthouden voor /cfb error (Chores.lua en Mail.lua reageren er zelf op).
 local function Blocked(event, addon, what)
 	if addon ~= ADDON then return end
@@ -64,6 +93,7 @@ local function Blocked(event, addon, what)
 		ns.Note("blocked", ("%s, no click on a CFB slot in the last 15 s, waiting for a target: %s, clam tried: %s"):format(
 			tostring(what), targeting, ns.ClamTriedRecently and ns.ClamTriedRecently() and "yes" or "no"))
 	end
+	ns.Try("taint log", NoteTaint, c and now - c.t < 15 and c.frame or nil)
 end
 ns.OnEvent("ADDON_ACTION_BLOCKED", "blocked", Blocked)
 ns.OnEvent("ADDON_ACTION_FORBIDDEN", "blocked", Blocked)

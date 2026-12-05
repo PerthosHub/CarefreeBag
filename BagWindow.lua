@@ -367,7 +367,7 @@ local function NewItemButton(i)
 		-- Onthouden voor de log als WoW daarna iets blokkeert (Start.lua, Blocked).
 		-- Geen velden op de knop zelf zetten tijdens de klik: dat kan WoW als "taint" zien.
 		local g = self.group
-		ns.lastClick = { id = g and g.itemID, bag = g and g.rep and g.rep.bag, slot = g and g.rep and g.rep.slot,
+		ns.lastClick = { frame = self, id = g and g.itemID, bag = g and g.rep and g.rep.bag, slot = g and g.rep and g.rep.slot,
 			button = tostring(button), shift = IsShiftKeyDown and IsShiftKeyDown() or false, t = GetTime() }
 		-- Oppakken (klik zonder iets aan de muis) bij de bank: de rest volgt als het in de bank landt.
 		if button == "LeftButton" and not CursorHasItem() and ns.BankPickup then
