@@ -25,4 +25,9 @@ COMBAT = nil
 BAGS[1] = { n = 6 }
 E("BAG_UPDATE_DELAYED")
 check(buttons() == made + 6, "tas erbij: 6 vakjes extra (" .. buttons() .. ")")
-check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))
+-- sleutelring (nummer per versie) telt mee
+rawset(_G, "KEYRING_CONTAINER", 6)
+BAGS[6] = { n = 12 }
+E("PLAYER_REGEN_DISABLED")
+check(buttons() == made + 18, "sleutelring erbij: 12 vakjes extra, ook bij het begin van een gevecht (" .. buttons() .. ")")
+check(CarefreeBagDB.lastError == nil,"geen fout: " .. tostring(CarefreeBagDB.lastError))

@@ -1410,7 +1410,9 @@ end
 local function WarmButtons()
 	if not ns.main or InCombatLockdown() then return end
 	local slots = 10 -- wat speling
-	local bags = { -2 } -- sleutelring
+	-- sleutelring: het nummer verschilt per versie (Forever: 6), dus vragen aan het spel
+	local keys = KEYRING_CONTAINER or (Enum and Enum.BagIndex and Enum.BagIndex.Keyring)
+	local bags = { keys }
 	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do bags[#bags + 1] = bag end
 	for _, bag in ipairs(bags) do
 		local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
