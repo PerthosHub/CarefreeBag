@@ -46,11 +46,18 @@ end)
 
 -- Waar zit de "taint"? (Johan 2026-12-05: questitem pas na /reload weer te gebruiken.) Op het
 -- moment van de blokkade: welke velden van het aangeklikte vakje en welke WoW-globals zijn door
--- CFB aangeraakt. Onze eigen namen tellen niet mee, die horen zo.
-local function TaintedByUs(t, own)
+-- CFB aangeraakt. Onze eigen namen en velden tellen niet mee, die horen zo.
+-- (UISpecialFrames, dus Escape, is een bekende route die hier niet in staat; zie ook taint.log.)
+local OWN_FIELDS = { count = true, group = true, isCarefreeItem = true, multi = true, newGlow = true,
+	newPulse = true, overlay = true, splitCatch = true, swapMark = true, watch = true,
+	cfbInvest = true, cfbQuest = true, questKind = true, investKeep = true, stockText = true }
+local function Own(k)
+	return OWN_FIELDS[k] or k:find("^Carefree") or k:find("^CAREFREE") or k:find("^SLASH_CAREFREE")
+end
+local function TaintedByUs(t)
 	local list = {}
 	for k in pairs(t) do
-		if type(k) == "string" and not (own and (k:find("^Carefree") or k:find("^SLASH_CAREFREE"))) then
+		if type(k) == "string" and not Own(k) then
 			local secure, by = issecurevariable(t, k)
 			if not secure and by == ADDON then list[#list + 1] = k end
 		end
@@ -64,12 +71,20 @@ local function TaintedByUs(t, own)
 	return #list > 0 and table.concat(list, ", ") or "none"
 end
 
-local lastTaint
+-- Blizzard-tabellen die bij een klik op een tasvak meedoen.
+local BLIZZ = { "StackSplitFrame", "MerchantFrame", "BankFrame", "StaticPopupDialogs" }
+local lastScan
 local function NoteTaint(frame)
 	if not issecurevariable then return end
-	local line = "slot fields: " .. (frame and TaintedByUs(frame) or "no click") .. " | globals: " .. TaintedByUs(_G, true)
-	if line == lastTaint then return end
-	lastTaint = line
+	-- hooguit eens per minuut: heel _G aflopen geeft anders een hapering bij elke blokkade
+	if lastScan and GetTime() - lastScan < 60 then return end
+	lastScan = GetTime()
+	local line = "slot fields: " .. (frame and TaintedByUs(frame) or "no click") .. " | globals: " .. TaintedByUs(_G)
+	for _, name in ipairs(BLIZZ) do
+		local t = _G[name]
+		local found = type(t) == "table" and TaintedByUs(t)
+		if found and found ~= "none" then line = line .. " | " .. name .. ": " .. found end
+	end
 	ns.Note("taint", line)
 end
 

@@ -44,12 +44,20 @@ check(#OPENED == 2, "lootvenster dicht: clam alsnog geopend")
 NOW = NOW + 60
 -- bij een blokkade wordt genoteerd welke WoW-globals door CFB zijn aangeraakt
 rawset(_G, "StackSplitFrame", {})
-rawset(_G, "issecurevariable", function(_, k) if k == "StackSplitFrame" then return false, "CarefreeBag" end return true end)
+rawset(_G, "CarefreeBagOwnThing", {}) -- eigen naam: hoort niet in de lijst
+local DIRTY = { StackSplitFrame = true, CarefreeBagOwnThing = true, group = true, bagID = true }
+rawset(_G, "issecurevariable", function(_, k) if DIRTY[k] then return false, "CarefreeBag" end return true end)
 E("ADDON_ACTION_FORBIDDEN", "CarefreeBag", "UseContainerItem()")
 check(not NS.clamBlocked, "blokkade zonder clam-poging: clams niet stilgelegd")
 local ev0 = table.concat(CarefreeBagDB.events or {}, "\n")
 check(ev0:find("blocked: UseContainerItem%(%), no click on a CFB slot") and ev0:find("clam tried: no"), "blokkade genoteerd met wat eraan voorafging:\n" .. ev0)
 check(table.concat(CarefreeBagDB.events, "\n"):find("taint: slot fields: no click | globals: StackSplitFrame", 1, true), "besmette globals genoteerd")
+-- na een klik op een vakje: alleen velden die niet van onszelf horen te zijn
+NOW = NOW + 61
+NS.lastClick = { frame = { group = 1, bagID = 0 }, id = 2589, bag = 0, slot = 1, button = "RightButton", t = NOW }
+E("ADDON_ACTION_FORBIDDEN", "CarefreeBag", "UseContainerItem()")
+check(table.concat(CarefreeBagDB.events, "\n"):find("taint: slot fields: bagID | globals: StackSplitFrame", 1, true), "vreemd veld op het vakje genoteerd")
+NS.lastClick = nil
 CarefreeBagDB.lastError = nil
 
 -- Clam die niet opengaat (blijft liggen): 2 pogingen, dan overslaan
