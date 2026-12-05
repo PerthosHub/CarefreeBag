@@ -167,7 +167,13 @@ local job -- { itemID, link, slots, kind, c, steps, put, old } of { off = true, 
 local lastEquipped, emptiedByYou = nil, {}
 -- Tassen die deze sessie niet vanzelf aan wilden (WoW weigerde, of jij zei Nee tegen binden):
 -- niet steeds opnieuw proberen, dan krijgt de volgende tas zijn beurt. Rechtsklik werkt nog wel.
-local skipAuto = {}
+local skipAuto, refused = {}, {}
+
+-- Houdt de cursor onze tas vast (en niet iets wat jij zelf oppakte)?
+local function CursorHoldsBag(j)
+	local kind, id = GetCursorInfo()
+	return kind == "item" and id == j.itemID
+end
 
 -- WoW vraagt "Bind to you?" bij een BoE-tas (EQUIP_BIND_CONFIRM). Staat dat venster open?
 local BIND_POPUPS = { "EQUIP_BIND", "EQUIP_BIND_REFUNDABLE", "EQUIP_BIND_TRADEABLE" }
@@ -334,13 +340,18 @@ Step = function()
 	local j = job
 	if not j then return end
 	-- WoW vraagt of de BoE-tas aan je gebonden mag worden: wachten op jouw antwoord (telt niet mee).
-	if j.askBind and BindAsked() then return Again(0.5) end
+	-- Ook als we het venster niet herkennen (andere naam): zolang de tas nog op de cursor hangt. Max. 2 minuten.
+	if j.askBind then
+		j.askSince = j.askSince or GetTime()
+		if (BindAsked() or CursorHoldsBag(j)) and GetTime() - j.askSince < 120 then return Again(0.5) end
+	end
 	j.steps = j.steps + 1
 	-- noodrem; een grote volle tas leeghalen kost veel stappen
 	if j.steps > 200 then return Finish(false, T("Not enough room to swap bags.")) end
 	if InCombatLockdown() then return Finish(false, T("Bag swap stopped: you entered combat.")) end
-	-- De tas ligt na het aandoen nog op de cursor (en WoW vraagt niets): niet gelukt, terug naar zijn vakje.
-	if j.put and not j.off and CursorHasItem() then
+	-- Onze tas ligt na het aandoen nog op de cursor: niet gelukt, terug naar zijn vakje.
+	-- Alleen onze tas: wat jij zelf net vastpakt laten we met rust.
+	if j.put and not j.off and CursorHoldsBag(j) then
 		ClearCursor()
 		Log("bag swap: bag still on the cursor, put back")
 	end
@@ -359,7 +370,9 @@ Step = function()
 	if info and info.isLocked then return Again() end
 	if j.put then
 		if j.askBind then return Finish(false, nil, "you said no to binding") end
-		return Finish(false, T("Not enough room to swap bags."), "WoW did not take it") -- WoW wilde niet
+		-- WoW wilde niet. Eén keer kan toeval zijn (slot, timing): pas na twee keer overslaan.
+		refused[j.itemID] = (refused[j.itemID] or 0) + 1
+		return Finish(false, T("Not enough room to swap bags."), refused[j.itemID] >= 2 and "WoW did not take it twice" or nil)
 	end
 
 	-- 1. De nieuwe tas zit in de tas die eruit moet: eerst daar weg.

@@ -30,7 +30,8 @@ local function DoPut(c, cur, from)
 end
 -- Zoals WoW: een BoE-tas aandoen = eerst de vraag; de tas blijft "hangen" tot je antwoordt.
 local PENDING, POPUP = nil, false
-function StaticPopup_Visible(w) return POPUP and w == "EQUIP_BIND" end
+local OTHER_NAME = false -- venster onder een naam die CFB niet kent
+function StaticPopup_Visible(w) return POPUP and not OTHER_NAME and w == "EQUIP_BIND" end
 function PutItemInBag(inv)
   local c = inv - 30
   if not CURSOR or not CURSOR_FROM or CURSOR_FROM[1] == c then return end
@@ -56,6 +57,7 @@ ITEMS = {
   [4245] = Bag("Runecloth Bag", 14, 2), -- BoE, van het AH
   [4246] = Bag("Mageweave Bag", 12, 0), -- geen binding
   [4247] = Bag("Big BoE Bag", 16, 2),
+  [4249] = Bag("Huge BoE Bag", 18, 2),
 }
 for c = 1, 4 do EQUIP[c] = 4241; BAGS[c] = { n = 6 } end
 BAGS[0] = { n = 16, [1] = { itemID = 4245, count = 1 }, [2] = { itemID = 4246, count = 1 } }
@@ -92,3 +94,13 @@ check(not NS.BagSwapBusy(), "wissel gestopt")
 check(not Said("Not enough room"), "geen onterechte melding 'Not enough room'")
 E("BAG_UPDATE_DELAYED")
 check(not POPUP, "na Nee niet opnieuw gevraagd")
+
+-- 5. Vraagvenster onder een andere naam: toch wachten zolang onze tas op de cursor hangt.
+OTHER_NAME = true
+BAGS[0][6] = { itemID = 4249, count = 1 }
+E("BAG_UPDATE_DELAYED")
+check(POPUP and PENDING and PENDING.cur.itemID == 4249, "nieuwe BoE-tas: vraag (andere naam)")
+E("BAG_UPDATE_DELAYED")
+check(POPUP and NS.BagSwapBusy(), "niet geannuleerd: CFB wacht nog")
+EquipPendingItem(); E("BAG_UPDATE_DELAYED")
+check(Equipped(4249), "na Ja: Huge BoE Bag is aan")
