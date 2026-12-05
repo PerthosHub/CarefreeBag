@@ -303,11 +303,15 @@ local function Reorder(b)
 	return true
 end
 
+local madeInCombat = {} -- vakjes die toch in een gevecht gemaakt zijn (voor de log)
 local function NewItemButton(i)
 	local b = CreateFrame("ItemButton", "CarefreeBagItem" .. i, ns.main.content, "ContainerFrameItemButtonTemplate")
+	if InCombatLockdown() then
+		madeInCombat[b] = true
+		ns.Note("buttons", "item button made during combat")
+	end
 	b:SetSize(ns.TILE, ns.TILE)
 	b.isCarefreeItem = true
-	HookAHTooltip()
 	-- Volgorde aanpassen: sleep een item op een ander item in dezelfde groep (gouden rand =
 	-- hier komt het, de rest schuift op).
 	b.swapMark = b:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -367,7 +371,7 @@ local function NewItemButton(i)
 		-- Onthouden voor de log als WoW daarna iets blokkeert (Start.lua, Blocked).
 		-- Geen velden op de knop zelf zetten tijdens de klik: dat kan WoW als "taint" zien.
 		local g = self.group
-		ns.lastClick = { frame = self, id = g and g.itemID, bag = g and g.rep and g.rep.bag, slot = g and g.rep and g.rep.slot,
+		ns.lastClick = { frame = self, combatMade = madeInCombat[self], id = g and g.itemID, bag = g and g.rep and g.rep.bag, slot = g and g.rep and g.rep.slot,
 			button = tostring(button), shift = IsShiftKeyDown and IsShiftKeyDown() or false, t = GetTime() }
 		-- Oppakken (klik zonder iets aan de muis) bij de bank: de rest volgt als het in de bank landt.
 		if button == "LeftButton" and not CursorHasItem() and ns.BankPickup then
@@ -449,6 +453,7 @@ local function NewItemButton(i)
 end
 
 local function GetItemButton()
+	HookAHTooltip() -- pas bij het eerste gebruik (niet bij het klaarzetten), na de tooltips van andere addons
 	usedItems = usedItems + 1
 	local b = itemPool[usedItems]
 	if not b then
@@ -1399,6 +1404,31 @@ ns.SavePos = function()
 end
 
 
+-- Alle vakjes vooraf maken, buiten gevecht. Vakjes die pas in een gevecht ontstaan (tas voor het
+-- eerst geopend tijdens combat) gaven daarna "UseContainerItem geblokkeerd" bij quest-items, tot
+-- /reload (Johans log 2026-12-05, 20:01 en 20:20). Opnieuw kijken als je tassen veranderen.
+local function WarmButtons()
+	if not ns.main or InCombatLockdown() then return end
+	local slots = 10 -- wat speling
+	local bags = { -2 } -- sleutelring
+	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do bags[#bags + 1] = bag end
+	for _, bag in ipairs(bags) do
+		local ok, n = pcall(C_Container.GetContainerNumSlots, bag)
+		if ok and n and n > 0 then
+			slots = slots + n
+			BagParent(bag)
+		end
+	end
+	for i = #itemPool + 1, slots do
+		local b = NewItemButton(i)
+		b:Hide()
+		itemPool[i] = b
+	end
+end
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED" }) do
+	ns.OnEvent(ev, "item buttons", WarmButtons)
+end
+
 function ns.BuildMain()
 	ns.main = ns.NewWindow("CarefreeBagFrame", "CarefreeBag", 438, 300)
 	ns.main:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); ns.SavePos() end)
@@ -1560,6 +1590,7 @@ function ns.BuildMain()
 	ns.main.money = ns.main:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ns.main.money:SetJustifyH("RIGHT")
 	ns.main.money:SetPoint("RIGHT", ns.main, "BOTTOMRIGHT", -ns.PAD - 4, ns.PAD - 2 + ns.TILE / 2)
+	ns.Try("item buttons", WarmButtons)
 end
 
 ---------------------------------------------------------------------------

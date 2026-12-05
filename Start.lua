@@ -101,9 +101,9 @@ local function Blocked(event, addon, what)
 	local c, now = ns.lastClick, GetTime()
 	local targeting = SpellIsTargeting and SpellIsTargeting() and "yes" or "no"
 	if c and now - c.t < 15 then
-		ns.Note("blocked", ("%s after a %s%s on item %s at %d:%d, %.1f s before, waiting for a target: %s, clam tried: %s"):format(
+		ns.Note("blocked", ("%s after a %s%s on item %s at %d:%d, %.1f s before, waiting for a target: %s, clam tried: %s, button made in combat: %s"):format(
 			tostring(what), c.button, c.shift and "+shift" or "", tostring(c.id), c.bag or -9, c.slot or -9, now - c.t,
-			targeting, ns.ClamTriedRecently and ns.ClamTriedRecently() and "yes" or "no"))
+			targeting, ns.ClamTriedRecently and ns.ClamTriedRecently() and "yes" or "no", c.combatMade and "yes" or "no"))
 	else
 		ns.Note("blocked", ("%s, no click on a CFB slot in the last 15 s, waiting for a target: %s, clam tried: %s"):format(
 			tostring(what), targeting, ns.ClamTriedRecently and ns.ClamTriedRecently() and "yes" or "no"))

@@ -5,6 +5,7 @@
 - 🖥️ **Works with Offhand.** Playing on two screens with the Offhand addon? CarefreeBag works fine with it: your bags open and close as usual.
 
 ### 🔧 Fixes
+- 📜 **Quest items after a fight.** Opening your bags for the first time during combat could stop some quest items from working until you reloaded. That should be fixed now.
 - 👜 **New bags from the Auction House go on again.** A bag that binds when you equip it now waits for WoW's "Bind to you?" question, instead of quietly stopping. Say no, and the next bag gets its turn.
 
 ## 1.15.3
