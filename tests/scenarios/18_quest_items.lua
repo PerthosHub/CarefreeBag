@@ -78,6 +78,11 @@ check(SEL == 0, "gekozen quest in het questlog teruggezet")
 local t = Tip(5000)
 check(t:find("For the quest", 1, true) and t:find("[12] Candles for Bob", 1, true), "tooltip: questnaam met level")
 check(t:find("Progress: 3/8", 1, true), "tooltip: voortgang 3/8")
+-- kleur zoals Blizzards questlog: level zegt geel, Blizzard zegt groen (1) = groen
+GetQuestDifficultyColor = function() return { r = 1, g = 0.82, b = 0 } end
+C_PlayerInfo = { GetContentDifficultyQuestForPlayer = function(id) return id == 100 and 1 or nil end }
+check(Tip(5000):find("|cff3fbf3f[12] Candles for Bob", 1, true), "tooltip: questkleur van Blizzard (groen), niet levelkleur")
+GetQuestDifficultyColor, C_PlayerInfo = nil, nil
 -- voortgang verandert vlak na het uitlezen: toch bijgewerkt
 QLOG[2].obj[1] = "Kobold Candle: 4/8"
 QE("UNIT_QUEST_LOG_CHANGED", "target")

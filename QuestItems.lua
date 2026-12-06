@@ -310,11 +310,33 @@ end
 
 local BLUE = "|cff66ccff"
 
+-- Kleur zoals Blizzards questlog (Johan 2026-12-06: [44] groen bij Blizzard, geel bij ons): per quest
+-- GetDifficultyColor(C_PlayerInfo.GetContentDifficultyQuestForPlayer(id)), 0 grijs t/m 4 rood.
+-- Ontbreekt dat, dan de oude levelkleur. Verschil met de levelkleur = één logregel per quest.
+local DIFF = { [0] = { r = 0.5, g = 0.5, b = 0.5 }, [1] = { r = 0.25, g = 0.75, b = 0.25 }, [2] = { r = 1, g = 0.82, b = 0 },
+	[3] = { r = 1, g = 0.5, b = 0.25 }, [4] = { r = 1, g = 0.1, b = 0.1 } }
+local colorLogged = {}
+local function QuestColor(q, level)
+	local lc = level and level > 0 and Try(GetQuestDifficultyColor, level)
+	if type(lc) ~= "table" or not lc.r then lc = nil end
+	local PI = rawget(_G, "C_PlayerInfo")
+	local d = q.questID and PI and Try(PI.GetContentDifficultyQuestForPlayer, q.questID)
+	if type(d) ~= "number" then return lc end
+	local c = Try(rawget(_G, "GetDifficultyColor"), d)
+	if type(c) ~= "table" or not c.r then c = DIFF[d] end
+	if not c then return lc end
+	if lc and not colorLogged[q.questID] and math.abs(c.r - lc.r) + math.abs(c.g - lc.g) + math.abs(c.b - lc.b) > 0.05 then
+		colorLogged[q.questID] = true
+		Log(("questkleur %s [%s]: Blizzard %d, level gaf %.2f/%.2f/%.2f"):format(q.title or "?", tostring(level), d, lc.r, lc.g, lc.b))
+	end
+	return c
+end
+
 local function QuestLabel(q)
 	local name = q.title or "?"
 	local level = tonumber(q.level)
 	local text = level and level > 0 and ("[" .. level .. "] " .. name) or name
-	local c = level and level > 0 and Try(GetQuestDifficultyColor, level)
+	local c = QuestColor(q, level)
 	if type(c) == "table" and c.r then
 		local f = math.floor
 		return ("|cff%02x%02x%02x%s|r"):format(f(c.r * 255), f(c.g * 255), f(c.b * 255), text)
