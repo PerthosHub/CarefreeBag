@@ -20,7 +20,7 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `Chores.lua` | Stapels samenvoegen, Auto Sell bij de vendor, clams openen. |
 | `Stock.lua` | "Keep N" per item (`ch.stock[itemID]`): Shift + muiswiel, vendor koopt bij, bank vult aan/neemt de rest (0 = alles naar de bank), "Running low", lijstje bij het AH. |
 | `Invest.lua` | "Keep it!" in de tooltip + vaste groene rand op het vakje (`ns.InvestMark`; quest-markering gaat voor), alleen Forever: lijst met verwachte prijzen per moment (`MOMENTS`, `ITEMS`), factor t.o.v. AH/vendor, `ns.InvestAdvice`/`ns.InvestLine`. |
-| `Mail.lua` | Post naar alts per groep (vraag Ja/Overslaan, of "zonder vragen"). |
+| `Mail.lua` | Post naar alts per groep (vraag Ja/Overslaan, of "zonder vragen"). Rechtsklik bij mail of trade = alle stapels van het vakje (`MailAttachRest`, `TradeAddRest`). |
 | `BlizzBagBar.lua` | WoW's eigen tassenbalk: vulbalk op de rugzakknop, andere tasvakjes + sleutelring verbergen zolang CFB dicht is (per karakter), eenmalige vraag. |
 | `QuestItems.lua` | Questlog uitlezen (geen database), `ns.QuestState` per tasvak, tooltip, markering op de vakjes, altijd houden (`ch.questKeep`), herinner me volgend level (`ch.questSnooze[itemID] = level`). Geen Alt-klik meer. |
 | `QuestStart.lua` | Venstertje "Quest found" met beveiligde knop (item gebruiken) bij loot die een quest start. |
@@ -70,7 +70,7 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **Volgende release 1.15.4** (op `main`, `VERSION` nog 1.15.3): changelog klaar met Offhand + tassen-fix. Uitbrengen: Johan beslist.
+- **1.15.4 uitgebracht (2026-12-07):** Offhand, tassen-fix, en rechtsklik bij traden = alle stapels (max 6; verzoek gebruiker Fenz, gamepad aan). **Nog niet in het spel getest:** trade met 3× 20 (Johan), en bij Fenz met controller. Log "trade: ..." in `DB.log`, teller `tr` in `/cfb stats`. Slepen blijft 1 stapel (Johans keuze).
 - **Tassen + bind-vraag (2026-12-04, Johan: werkt in het spel):** BoE-tas van het AH aandoen → WoW vraagt "Bind to you?" (`EQUIP_BIND_CONFIRM`); onze `ClearCursor()` direct na `PutItemInBag` annuleerde dat. Nu wacht BagSwap.lua op het antwoord (`job.askBind`); Nee of geweigerd = die tas deze sessie niet meer vanzelf (`skipAuto`), dan de volgende. Log: "bag swap: WoW asks to bind ...", "WoW says: ...", "not tried again automatically (...)". Test 36.
 - **Nieuw: #32** vaste groep "To Bank" (aan/uit, net als Auto Sell/Quest) + schakelaar "automatisch naar de bank". Johan heeft nu een eigen groep `tobank`: bij het bouwen overzetten zonder iets te resetten; verplaatslogica van "Keep 0" (Stock.lua) hergebruiken.
 - **🖥️ Cloudwerk van 2026-12-02 nakijken** (Johans wens; daarna weghalen): commits `48594c0`/`e977721` (gamepad-logging, stats) doorlezen; in het spel `/cfb stats` toont "Gamepad: ..."; release `v1.15.3` "Success"?; cloudomgeving "ClaudeCloud" (curseforge/wago toegestaan) laten of weghalen; bericht uit #29 op CurseForge plakken. (Claude-attributie: opgelost in `ab7b12f`.)

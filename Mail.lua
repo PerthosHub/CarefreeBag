@@ -332,6 +332,75 @@ function ns.MailAttachRest(g, bag, slot)
 	end)
 end
 
+-- Rechtsklik op een item terwijl je met een speler handelt: zelfde als bij de mail, alle
+-- stapels van dit vakje erbij. Het trade-venster heeft 6 vakjes (het 7e wordt niet geruild).
+-- Minder geven = de stapel splitsen (dan heeft elke stapel een eigen vakje).
+local function FreeTradeSlots()
+	local free = {}
+	for i = 1, (MAX_TRADABLE_ITEMS or 6) do
+		local ok, name = pcall(GetTradePlayerItemInfo, i)
+		if ok and (not name or name == "") then free[#free + 1] = i end
+	end
+	return free
+end
+
+local function InTrade(itemID)
+	if not GetTradePlayerItemLink then return false end
+	for i = 1, (MAX_TRADABLE_ITEMS or 6) do
+		local ok, link = pcall(GetTradePlayerItemLink, i)
+		if ok and link and tonumber(link:match("item:(%d+)")) == itemID then return true end
+	end
+	return false
+end
+
+function ns.TradeAddRest(g, bag, slot)
+	if not (TradeFrame and TradeFrame:IsShown() and ClickTradeButton and GetTradePlayerItemInfo) then return end
+	if (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) then return end
+	if not g or not g.slots or #g.slots < 2 then return end
+	local rest = {}
+	for _, e in ipairs(g.slots) do
+		if not (e.bag == bag and e.slot == slot) then rest[#rest + 1] = { bag = e.bag, slot = e.slot, itemID = e.itemID } end
+	end
+	local id = rest[1] and rest[1].itemID
+	local pad = ns.PadState and ns.PadState() and " (gamepad on)" or ""
+	-- Even wachten tot WoW zijn eigen stapel heeft toegevoegd.
+	C_Timer.After(0.2, function()
+		if not TradeFrame:IsShown() or CursorHasItem() then
+			Log("trade: rest of " .. tostring(id) .. " not added: " .. (CursorHasItem() and "item on cursor" or "trade closed") .. pad)
+			return
+		end
+		-- Zette WoW de eerste niet in het venster (soulbound, vol), dan wij de rest ook niet.
+		local first = C_Container.GetContainerItemInfo(bag, slot)
+		if not ((first and first.itemID == id and first.isLocked) or InTrade(id)) then
+			Log("trade: right-click on " .. tostring(id) .. ": WoW did not add it, rest not added" .. pad)
+			return
+		end
+		local free, n, left = FreeTradeSlots(), 0, 0
+		-- Stapel op slot maar nog niet zichtbaar in het venster (lag): het eerste vrije vakje is van WoW.
+		if not InTrade(id) then table.remove(free, 1) end
+		for _, it in ipairs(rest) do
+			local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
+			if info and info.itemID == it.itemID and not info.isLocked then
+				if n >= #free then
+					left = left + 1
+				else
+					C_Container.PickupContainerItem(it.bag, it.slot)
+					ClickTradeButton(free[n + 1])
+					if CursorHasItem() then
+						ClearCursor()
+						Log("trade: WoW refused a stack from " .. it.bag .. ":" .. it.slot)
+					else
+						n = n + 1
+					end
+				end
+			end
+		end
+		if n > 0 and ns.StatsCount then ns.StatsCount("tr") end
+		Log("trade: right-click added " .. n .. " more stack(s) of " .. tostring(id)
+			.. (left > 0 and (", " .. left .. " did not fit") or "") .. pad)
+	end)
+end
+
 ns.UpdateMailPanel = function()
 	if not ns.mailPanel or not ns.mailPanel:IsShown() or ns.mailPanel.reporting then return end
 	ns.mailPanel.emptyHidden = nil

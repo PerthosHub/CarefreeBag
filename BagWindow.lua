@@ -366,7 +366,7 @@ local function NewItemButton(i)
 	end)
 	b:HookScript("OnLeave", function(self) self.swapMark:Hide(); self.watch:Hide() end)
 	-- Rechtsklik op een tas: slim wisselen als alle tasvakken vol zijn (BagSwap.lua).
-	-- Rechtsklik bij de mailbox: alle stapels van dit vakje in de mail (Mail.lua).
+	-- Rechtsklik bij de mailbox of tijdens traden: alle stapels van dit vakje erin (Mail.lua).
 	b:HookScript("PreClick", function(self, button)
 		-- Onthouden voor de log als WoW daarna iets blokkeert (Start.lua, Blocked).
 		-- Geen velden op de knop zelf zetten tijdens de klik: dat kan WoW als "taint" zien.
@@ -380,6 +380,7 @@ local function NewItemButton(i)
 		if button ~= "RightButton" then return end
 		if ns.BagRightClick then pcall(ns.BagRightClick, self:GetBagID(), self:GetID()) end
 		if ns.MailAttachRest then pcall(ns.MailAttachRest, self.group, self:GetBagID(), self:GetID()) end
+		if ns.TradeAddRest then pcall(ns.TradeAddRest, self.group, self:GetBagID(), self:GetID()) end
 	end)
 	-- Slepen = ook oppakken.
 	b:HookScript("OnDragStart", function(self)

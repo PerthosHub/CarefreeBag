@@ -2,6 +2,7 @@
 
 ## 1.15.4
 ### ✨ New
+- 🤝 **Trade a whole pile at once.** Right-click an item while trading and all its stacks go in, like at the mailbox (up to the 6 trade slots). Want to give less? Split the stack first.
 - 🖥️ **Works with Offhand.** Playing on two screens with the Offhand addon? CarefreeBag works fine with it: your bags open and close as usual.
 
 ### 🔧 Fixes
