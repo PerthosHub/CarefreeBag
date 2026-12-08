@@ -4,6 +4,7 @@
 ### ✨ New
 - 🧱 **Every stack its own slot.** Turn off "Show stacks together" in Advanced settings, and each stack of an item gets its own slot, also in the bank panel. Half stacks are still merged in your bags. You choose this per character.
 
+## 1.16.2
 ### 🔧 Fixes
 - ✂️ **Split stacks wait for you.** Split a stack at the mailbox, bank, trade or Auction House, and it stays split until you open your bags again with nothing else open. No more surprise merging while you are still busy.
 
