@@ -326,7 +326,11 @@ local function BankStep()
 				if e.itemID == id and not e.key and (not src or e.count < src.count) then src = e end
 			end
 			local spot = src and ns.BankSpot(id)
-			if not spot and src then job.full[id] = true end -- bank vol: niet blijven proberen
+			if not spot and src then
+				-- bankstapel nog op slot (net iets op gelegd)? Even wachten, dat is geen "vol"
+				for _, s in ipairs(BankStacks(id)) do if s.locked then again(); return end end
+				job.full[id] = true -- bank vol: niet blijven proberen
+			end
 			if spot then
 				if job.before[id] == nil then job.before[id] = n end
 				if tb[id] then job.tb[id] = true end
@@ -378,7 +382,8 @@ local function BankStart()
 	if busy then
 		Why("waiting: " .. busy)
 		waits = waits + 1
-		if waits <= 10 then C_Timer.After(1, function() ns.Try("keep bank", BankStart) end) end
+		if waits <= 10 then C_Timer.After(1, function() ns.Try("keep bank", BankStart) end)
+		else Why("gave up: " .. busy) end
 		return
 	end
 	waits = 0
@@ -428,7 +433,7 @@ end
 ---------------------------------------------------------------------------
 
 ns.OnEvent("MERCHANT_SHOW", "keep", function() C_Timer.After(0.3, function() ns.Try("keep buy", BuyUp) end) end)
-ns.OnEvent("BANKFRAME_OPENED", "keep", function() C_Timer.After(0.5, function() ns.Try("keep bank", BankStart) end) end)
+ns.OnEvent("BANKFRAME_OPENED", "keep", function() waits = 0; C_Timer.After(0.5, function() ns.Try("keep bank", BankStart) end) end)
 ns.OnEvent("BAG_UPDATE_DELAYED", "keep", function() if next(ns.Stock()) then CheckLow() end end)
 ns.OnEvent("AUCTION_HOUSE_SHOW", "keep", AtAuctionHouse)
 ns.OnEvent("AUCTION_SHOW", "keep", AtAuctionHouse) -- Classic-AH
