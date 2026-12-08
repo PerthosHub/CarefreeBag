@@ -514,6 +514,7 @@ function ns.SectionOf(e)
 	if key == "other" then return "other" end                 -- zelf naar Overig gesleept: nooit automatisch
 	if key == "quest" and ns.On("quest") then return "quest" end -- zelf naar Quest gesleept
 	if key == "boe" and ns.On("boe") then return "boe" end       -- zelf naar BoE gesleept
+	if key == "toBank" and ns.On("toBank") then return "toBank" end -- zelf naar To Bank gesleept (#32)
 	if key and CatByKey(key) then return key end
 	if ns.On("quest") and ns.DB.questAuto and e.quest then return "quest" end
 	if ns.On("grey") and ns.DB.greyAuto and e.quality == 0 then return "grey" end

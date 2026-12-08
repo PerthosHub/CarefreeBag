@@ -134,7 +134,7 @@ local OPTION_NAMES = {
 	{ "as", "Auto Sell" }, { "ab", "Equip better bags automatically" }, { "lp", "Bags full: offer to make room" },
 	{ "oc", "Open clams automatically" }, { "ms", "Fill in the mail subject" }, { "bf", "Fill bar on the backpack" },
 	{ "hb", "Hide the other bag slots" }, { "mq", "Always mail without asking" },
-	{ "sa", "Every stack its own slot" },
+	{ "sa", "Every stack its own slot" }, { "tb", "To Bank" },
 }
 local function Overview()
 	local withOpts, on, groups, other, f = 0, {}, 0, 0, {}
@@ -568,7 +568,7 @@ function ns.StatsPending()
 		or next(s.f or {}) ~= nil
 end
 
-local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "mo", "mr" }
+local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "mo", "mr", "tm" }
 
 -- Gamepad (#29): gp = gamepad aan, cp = ConsolePort geladen, pb = controllerknoppen voor de tassen.
 local function PadFields()
@@ -590,7 +590,7 @@ local function OptionsLine(seq)
 	return table.concat({ "O", seq, "as=" .. b(db.autoSell), "ab=" .. b(db.autoBags), "lp=" .. b(db.lootPanel ~= false),
 		"oc=" .. b(db.autoOpenClams), "ms=" .. b(db.mailSubject ~= false), "bf=" .. b(db.bagFill),
 		"hb=" .. b(ch and ch.hideBagSlots), "mq=" .. b(db.mailAlwaysAuto), "en=" .. b(db.enabled),
-		"sa=" .. b(ch and ch.stacksApart),
+		"sa=" .. b(ch and ch.stacksApart), "tb=" .. b(ns.On("toBank") and ns.BankAuto()),
 		"g=" .. #((ch and ch.cats) or {}), "ob=" .. nOther, PadFields() }, "|")
 end
 

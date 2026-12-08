@@ -63,11 +63,11 @@ local rows = {}
 for _, f in ipairs(ALLFRAMES) do if f.key and f.fixedName and f.shown then rows[#rows+1] = f end end
 table.sort(rows, function(a, b) return a.index < b.index end)
 local keys = {}; for _, r in ipairs(rows) do keys[#keys+1] = r.key end
-check(table.concat(keys, ",") == "consum,prof,gear,quest,keys,boe,grey,other", "lijst: " .. table.concat(keys, ","))
-local greyRow = rows[7]
+check(table.concat(keys, ",") == "consum,prof,gear,quest,keys,toBank,boe,grey,other", "lijst: " .. table.concat(keys, ","))
+local greyRow = rows[8]
 check(greyRow.fixedName:IsShown() and not greyRow.name:IsShown() and not greyRow.del:IsShown(), "vaste groep: blauwe naam, niet te wijzigen of verwijderen")
 greyRow.up:Fire("OnClick")
-check(CFC().order[6] == "grey", "vaste groep omhoog verplaatst")
+check(CFC().order[7] == "grey", "vaste groep omhoog verplaatst")
 -- vaste groep uit/aan
 local gr; for _, f in ipairs(ALLFRAMES) do if f.key == "grey" and f.onCb then gr = f end end
 check(gr and gr.onCb:IsShown(), "Auto Sell heeft een aan/uit-vinkje")

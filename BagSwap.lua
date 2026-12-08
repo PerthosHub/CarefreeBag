@@ -574,11 +574,11 @@ local function NoticeRemoved()
 	ns.RememberBags()
 end
 
--- Tassen in een groep met post (naar een alt) of in Auto Sell: die wil je kwijt, niet aandoen.
+-- Tassen in een groep met post (naar een alt), in Auto Sell of To Bank: die wil je kwijt, niet aandoen.
 local function MeantToGo(e)
 	if ns.Hidden and ns.Hidden()[e.itemID] then return true end
 	local key = ns.SectionOf and ns.SectionOf(e)
-	if key == "grey" then return true end
+	if key == "grey" or key == "toBank" then return true end
 	if key == "boe" then return (ns.DB.boeMail or "") ~= "" end
 	local cat = key and ns.CatByKey and ns.CatByKey(key)
 	return cat and (cat.mailTo or "") ~= "" or false

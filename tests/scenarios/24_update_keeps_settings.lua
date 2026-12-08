@@ -28,9 +28,11 @@ local function SAVED()
     cats = { { key = "consum", preset = "consum" }, { key = "prof", preset = "prof" }, { key = "gear", preset = "gear" } },
     chars = {
       [ME] = {
-        assign = { [2589] = "drinks", [4599] = "drinks" }, hidden = { [1234] = true }, seen = {}, manual = {},
-        cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage" } },
-        order = { "drinks", "craft", "quest", "other" }, collapsed = { craft = true },
+        assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank" }, hidden = { [1234] = true }, seen = {}, manual = {},
+        -- eigen groep "To Bank" van vóór de vaste groep (#32): blijft, behalve bij de maker
+        cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage" }, { key = "tobank", name = "To Bank" } },
+        order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
+        bankAutoOff = true,
         hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 },
         miniOpen = true, miniRecent = { 2589, 4599 }, stacksApart = true,
@@ -57,7 +59,11 @@ local function KeptAll(NS, label)
   check(not db.chars["Thrall Frostwolf-"], label .. ": geen nieuwe sleutel zonder realm (" .. keys() .. ")")
   local ch = db.chars[ME]
   check(ch.assign[2589] == "drinks" and ch.assign[4599] == "drinks", label .. ": geleerde items blijven in hun groep")
-  check(#ch.cats == 2 and ch.cats[1].key == "drinks" and ch.cats[2].mailTo == "Thrall Stormrage", label .. ": eigen groepen + mail blijven")
+  check(#ch.cats == 3 and ch.cats[1].key == "drinks" and ch.cats[2].mailTo == "Thrall Stormrage", label .. ": eigen groepen + mail blijven")
+  check(ch.cats[3].key == "tobank" and ch.assign[118] == "tobank" and ch.order[3] == "tobank" and ch.keepGroups.tobank,
+    label .. ": eigen groep 'To Bank' van een speler blijft een eigen groep (#32)")
+  check(ch.bankAutoOff == true and NS.BankAuto() == false, label .. ": To Bank 'Move automatically' uit blijft uit")
+  check(db.fixedOn.toBank == false, label .. ": vaste groep To Bank staat uit (nieuw, standaard uit)")
   check(ch.order[1] == "drinks" and ch.collapsed.craft, label .. ": volgorde en ingeklapt blijven")
   check(ch.hidden[1234] and ch.keep[4599] and ch.panelSide == "left", label .. ": verborgen/bewaard/paneelkant blijven")
   check(ch.hideBagSlots == true and not asked("CAREFREEBAG_BAGBAR"), label .. ": tassenbalk-vraag niet opnieuw")
@@ -121,3 +127,32 @@ CarefreeBagDB.chars["Thrall Frostwolf-"].hideBagSlots = false
 REALM = "Some Realm 1 PvE"
 NS = Load()
 check(NS.charKey == ME and not CarefreeBagDB.chars["Thrall Frostwolf-"] and CarefreeBagDB.chars[ME].hideBagSlots == false, "daarna met realm: verhuisd naar de echte sleutel (" .. keys() .. ")")
+
+-- 6. De maker (Johan) had een eigen groep "To Bank": die wordt de vaste groep To Bank (#32).
+-- Eerst zonder realm (sleutel niet zeker): nog niets omzetten.
+local function LoadAsMaker()
+  local NS = {}; CFB_NS = NS
+  POPUPS = {}
+  LoadAddon(NS)
+  NS.STATS_COLLECTORS[NS.NameHash("Thrall Frostwolf")] = true
+  DRIVER:Fire("OnEvent", "ADDON_LOADED", "CarefreeBag"); DRIVER:Fire("OnEvent", "PLAYER_LOGIN"); RunTimers()
+  return NS
+end
+CarefreeBagDB = SAVED(); CarefreeBagDB.lastRealm = "Some Realm 1 PvE"
+REALM = ""
+NS = LoadAsMaker()
+ch = CarefreeBagDB.chars[ME]
+check(#ch.cats == 3 and ch.assign[118] == "tobank" and not ch.toBankDone, "maker zonder realm: nog niets omgezet")
+REALM = "Some Realm 1 PvE"
+NS = LoadAsMaker()
+ch = CarefreeBagDB.chars[ME]
+check(#ch.cats == 2 and ch.cats[1].key == "drinks" and ch.cats[2].key == "craft", "maker: eigen groep To Bank weg, andere groepen blijven")
+check(ch.assign[118] == "toBank" and ch.assign[2589] == "drinks", "maker: items van To Bank staan in de vaste groep")
+check(ch.order[3] == "toBank" and ch.order[1] == "drinks", "maker: zelfde plek in de volgorde")
+check(ch.keepGroups.toBank and ch.keepGroups.tobank == nil, "maker: 'Always keep' gaat mee")
+check(CarefreeBagDB.fixedOn.toBank == true and ch.bankAutoOff == true, "maker: vaste groep aan, eigen schakelaar blijft")
+check(NS.SectionOf({ itemID = 118, classID = 0, subclassID = 1, quality = 1 }) == "toBank", "maker: potion staat in To Bank")
+check(table.concat(CarefreeBagDB.events or {}, "\n"):find("is now the fixed group To Bank (1 items)", 1, true), "maker: omzetting staat in de events")
+local n = 0; for _, k in ipairs(NS.FixOrder()) do if k == "toBank" then n = n + 1 end end
+check(n == 1, "maker: To Bank één keer in de volgorde")
+check(CarefreeBagDB.chars[ALT].cats and #CarefreeBagDB.chars[ALT].cats == 0, "maker: ander karakter niet aangeraakt")

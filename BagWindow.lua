@@ -724,6 +724,8 @@ local function DropOn(sectionKey)
 	-- Uit je tassen: terug naar zijn eigen vakje. Van ergens anders: in een vrij vakje leggen.
 	if not (outside and StoreCursorItem()) then ClearCursor() end
 	CheckSplit()
+	-- Bij open bank naar To Bank gesleept: meteen wegzetten (#32)
+	if sectionKey == "toBank" and ns.bankOpen and ns.BankMoveSoon then ns.BankMoveSoon("dropped") end
 	-- Niet opnieuw sorteren (Johan, 2026-11-21): het item komt achteraan in de groep waar je
 	-- het losliet, de rest blijft staan. Netjes sorteren gebeurt pas bij het weer openen.
 	-- Stond het deze keer al eerder in die groep, dan ook achteraan (niet op zijn oude plek).
@@ -965,7 +967,7 @@ end
 ns.BLUE = "|cff66ccff"
 
 -- Volgorde van alle groepen (eigen categorieën + vaste groepen), aanpasbaar in de opties.
-ns.FIXED = { quest = true, keys = true, boe = true, grey = true, other = true }
+ns.FIXED = { quest = true, keys = true, toBank = true, boe = true, grey = true, other = true }
 
 function ns.FixOrder()
 	CS().order = CS().order or {}
@@ -982,8 +984,14 @@ function ns.FixOrder()
 			seen[c.key] = true
 		end
 	end
-	for _, k in ipairs({ "quest", "keys", "boe", "grey", "other" }) do
-		if not seen[k] then clean[#clean + 1] = k end
+	for _, k in ipairs({ "quest", "keys", "toBank", "boe", "grey", "other" }) do
+		if not seen[k] then
+			-- nieuwe vaste groep (To Bank, #32): vóór Other, niet helemaal onderaan
+			local pos = #clean + 1
+			for idx, o in ipairs(clean) do if o == "other" then pos = idx end end
+			table.insert(clean, pos, k)
+			seen[k] = true
+		end
 	end
 	CS().order = clean
 	return clean
@@ -998,6 +1006,10 @@ local function FixedSection(key)
 	elseif key == "keys" then
 		return { key = "keys", title = T("Keys"), plus = false, fixed = true,
 			rules = T("Your keyring.") }
+	elseif key == "toBank" then
+		return { key = "toBank", title = T("To Bank") .. (ns.BankAuto() and "" or ("  |cff888888(" .. T("moving is off") .. ")|r")), plus = true, fixed = true,
+			tip = T("Drop an item: it goes here from now on."),
+			rules = T("Goes to the bank when you open the bank.") }
 	elseif key == "boe" then
 		return { key = "boe", title = "BoE", mailTo = (ns.DB.boeMail ~= "" and ns.DB.boeMail or nil), plus = true, fixed = true,
 			tip = T("Drop an item: it goes here from now on."),

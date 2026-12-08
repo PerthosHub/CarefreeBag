@@ -480,7 +480,14 @@ local function NewCatRow()
 	RowName(r)
 	RowMail(r)
 	-- Vinkjes voor vaste groepen (in de kolom van het postadres).
-	r.cb1 = NewCheck(r, "", nil, function() return r.cb1Field and ns.DB[r.cb1Field] end, function(v) if r.cb1Field then ns.DB[r.cb1Field] = v end end)
+	-- spec.get/spec.set: instelling die niet in ns.DB staat (bijv. per karakter, To Bank)
+	r.cb1 = NewCheck(r, "", nil, function()
+		if r.cb1Spec and r.cb1Spec.get then return r.cb1Spec.get() end
+		return r.cb1Field and ns.DB[r.cb1Field]
+	end, function(v)
+		if r.cb1Spec and r.cb1Spec.set then r.cb1Spec.set(v); return end
+		if r.cb1Field then ns.DB[r.cb1Field] = v end
+	end)
 	r.cb1:SetPoint("LEFT", r, "LEFT", 146, 0)
 	r.cb2 = NewCheck(r, "", nil, function() return r.cb2Field and ns.DB[r.cb2Field] end, function(v) if r.cb2Field then ns.DB[r.cb2Field] = v end end)
 	r.cb2:SetPoint("LEFT", r, "LEFT", 226, 0)
@@ -625,6 +632,7 @@ function ns.BuildConfig()
 		keys = T("Your keyring."),
 		boe = T("Unbound BoE items, green and better."),
 		grey = T("Grey items. Sold at a vendor."),
+		toBank = T("Goes to the bank when you open the bank."),
 		other = T("Everything without a group."),
 	}
 
@@ -647,16 +655,20 @@ local FIXED_ROW = {
 	keys = {},
 	boe = { mail = true },
 	grey = { cb1 = { "autoSell", "Sell automatically", "Sell at a vendor." } },
+	-- per karakter (Johans keuze, #32)
+	toBank = { cb1 = { "bankAuto", "Move automatically", "When you open the bank, everything in this group goes into it. Only for this character.",
+		get = function() return ns.BankAuto() end, set = function(v) ns.SetBankAuto(v) end } },
 	other = {},
 }
-local FIXED_NAME = { quest = "Quest", keys = "Keys", boe = "BoE", grey = "Auto Sell", other = "Other" }
+local FIXED_NAME = { quest = "Quest", keys = "Keys", toBank = "To Bank", boe = "BoE", grey = "Auto Sell", other = "Other" }
 
 local function SetupCheck(r, cb, field, spec)
+	r[field == "cb1Field" and "cb1Spec" or "cb2Spec"] = spec
 	if spec then
 		r[field] = spec[1]
 		cb.label:SetText(spec[2] ~= "" and T(spec[2]) or "")
 		cb.tip = T(spec[3])
-		cb:SetChecked(ns.DB[spec[1]] and true or false)
+		if spec.get then cb:SetChecked(spec.get() and true or false) else cb:SetChecked(ns.DB[spec[1]] and true or false) end
 		cb:Show(); cb.label:Show()
 	else
 		r[field] = nil

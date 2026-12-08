@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+### ✨ New
+- 🏦 **To Bank group.** A new fixed group: drop items in it, and they go into the bank by themselves when you open the bank. Turn it on in the options, under the groups.
+- 🔁 **Your choice per character.** Untick "Move automatically" to keep the group without moving anything. Items with "Keep N" keep that many in your bags.
+- 🧱 **Bank full?** CarefreeBag moves what fits and tells you what is still in your bags.
+
 ## 1.17.0
 ### ✨ New
 - 🧱 **Every stack its own slot.** Turn off "Show stacks together" in Advanced settings, and each stack of an item gets its own slot, also in the bank panel. Half stacks are still merged in your bags. You choose this per character.

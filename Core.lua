@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.17.0"
+ns.VERSION = "1.18.0"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -207,6 +207,8 @@ function ns.Defaults()
 	end
 	if ns.DB.showSort == nil then ns.DB.showSort = false end -- sorteerknopjes: standaard uit
 	if not ns.DB.keysOffDone then ns.DB.fixedOn.keys = false; ns.DB.keysOffDone = true end
+	-- To Bank (issue #32): standaard uit (Johans keuze); aanzetten in de opties.
+	if ns.DB.fixedOn.toBank == nil then ns.DB.fixedOn.toBank = false end
 	if ns.DB.enabled == nil then ns.DB.enabled = (ns.DB.replaceBags ~= false) end
 	ns.DB.replaceBags = nil
 	ns.DB.questAuto = true -- quest-items gaan altijd naar Quest (groep uit = naar Overig)
@@ -292,7 +294,7 @@ local function RepairEmptyRealm(full, key)
 		ns.DB.chars[key] = bad
 	else
 		-- wat je tijdens de fout sleepte/bewaarde: erbij, als het nog niet bestond
-		local groups = { grey = true, other = true, quest = true, boe = true, keys = true }
+		local groups = { grey = true, other = true, quest = true, boe = true, keys = true, toBank = true }
 		for _, c in ipairs(good.cats or {}) do groups[c.key] = true end
 		good.assign = good.assign or {}
 		for id, k in pairs(bad.assign or {}) do
@@ -398,6 +400,7 @@ function ns.CharEntry()
 		ch.sort = ch.sort or copy(ns.DB.sort)
 		ch.collapsed = ch.collapsed or copy(ns.DB.collapsed)
 	end
+	if not ch.toBankDone and not ns.viewKey and not ns.charKeyUnsure and ns.StatsIsCollector then ns.ToBankUpgrade(ch) end
 	if not ns.catsNamed then -- kant-en-klare groepen krijgen hun vaste naam in jouw taal
 		ns.catsNamed = true
 		for _, c in ipairs(ch.cats) do
@@ -405,6 +408,40 @@ function ns.CharEntry()
 		end
 	end
 	return ch
+end
+-- Vaste groep To Bank (issue #32). Johan (de maker) had al een eigen groep "To Bank" (sleutel
+-- "tobank"); alleen die zetten we om (Johans keuze: bij andere spelers blijft hun eigen groep staan).
+-- De vaste groep heeft sleutel "toBank": met een hoofdletter, dus nooit gelijk aan een eigen groep
+-- (NewCatKey maakt alleen kleine letters). Eén keer per karakter, alleen met zekere sleutel.
+function ns.ToBankUpgrade(ch)
+	ch.toBankDone = true
+	if not ns.StatsIsCollector() then return end
+	local c, idx
+	for i, x in ipairs(ch.cats or {}) do if x.key == "tobank" then c, idx = x, i end end
+	if not c then return end
+	table.remove(ch.cats, idx)
+	local n = 0
+	for id, k in pairs(ch.assign or {}) do
+		if k == "tobank" then ch.assign[id] = "toBank"; n = n + 1 end
+	end
+	for i, k in ipairs(ch.order or {}) do if k == "tobank" then ch.order[i] = "toBank" end end
+	for _, f in ipairs({ "keepGroups", "sort", "collapsed" }) do
+		if ch[f] and ch[f].tobank ~= nil then ch[f].toBank, ch[f].tobank = ch[f].tobank, nil end
+	end
+	ns.DB.fixedOn.toBank = true
+	ns.Note("to bank", "own group '" .. tostring(c.name) .. "' is now the fixed group To Bank (" .. n .. " items"
+		.. ((c.mailTo or "") ~= "" and ", mail address dropped" or "") .. ")")
+end
+-- Items uit To Bank vanzelf naar de bank? Per karakter, standaard ja (ch.bankAutoOff = true = uit).
+function ns.BankAuto()
+	local ch = ns.CharEntry()
+	return not (ch and ch.bankAutoOff)
+end
+function ns.SetBankAuto(v)
+	local ch = ns.CharEntry()
+	if not ch then return end
+	ch.bankAutoOff = (not v) or nil
+	ns.Log("to bank: move automatically " .. (v and "on" or "off"))
 end
 -- De instellingen van dit karakter (groepen, volgorde, sortering, ingeklapt).
 function ns.CS() return ns.CharEntry() or ns.DB end
@@ -454,7 +491,7 @@ function ns.NewCatKey(name)
 	local base = (name:lower():gsub("[^%w]", "")):sub(1, 12)
 	if base == "" then base = "cat" end
 	local key, n = base, 1
-	while ns.CatByKey(key) or key == "boe" or key == "other" or key == "hidden" or key == "quest" or key == "grey" do
+	while ns.CatByKey(key) or key == "hidden" or (ns.FIXED and ns.FIXED[key]) do
 		n = n + 1
 		key = base .. n
 	end

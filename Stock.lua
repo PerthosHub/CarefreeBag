@@ -15,7 +15,7 @@ local Log, Print, Scan, T = ns.Log, ns.Print, ns.Scan, ns.T
 
 local STEPS = { 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200 }
 local MAX_BUY = 200      -- noodrem: nooit meer dan dit in één keer kopen
-local MAX_BANK_STEPS = 60 -- noodrem voor verplaatsen bij de bank
+local MAX_BANK_STEPS = 150 -- noodrem voor verplaatsen bij de bank (één stapel per stap)
 local COLOR = "|cff66ccff"
 
 -- Instellingen van dit karakter: [itemID] = N.
@@ -248,23 +248,58 @@ local function BankStacks(id)
 	return list
 end
 
-local job -- { steps, before = { [id] = aantal in de tassen bij de start } }
+local job -- { steps, before = { [id] = aantal in de tassen bij de start }, tb = { [id] = true }, full = { [id] = true } }
 
 -- Bezig met verplaatsen bij de bank? Dan wacht het wisselen van tassen (BagSwap.lua).
 function ns.StockBusy() return job ~= nil end
 
+-- Waarom To Bank niets deed: alleen loggen als de reden verandert (geen spam).
+local lastWhy
+local function Why(msg)
+	if msg == lastWhy then return end
+	lastWhy = msg
+	Log("to bank: " .. msg)
+end
+
+-- Hoeveel van elk item wil je in je tassen houden? "Keep N" (ch.stock), plus de vaste groep
+-- To Bank (#32): die items 0, tenzij je er zelf een "Keep N" voor hebt (dan houd je N).
+-- Tweede waarde: welke items uit To Bank komen.
+local function Wants(items)
+	local w, tb = {}, {}
+	for id, n in pairs(ns.Stock()) do w[id] = n end
+	if ns.On("toBank") and ns.BankAuto() then
+		for _, e in ipairs(items) do
+			if not e.key and w[e.itemID] == nil and ns.SectionOf(e) == "toBank" then w[e.itemID] = 0; tb[e.itemID] = true end
+		end
+	end
+	return w, tb
+end
+
 local function Finish()
 	if not job then return end
-	local toBank, fromBank = {}, {}
+	local toBank, fromBank, full = {}, {}, {}
 	local now = Counts()
+	local tbItems, tbKinds = 0, 0
 	for id, before in pairs(job.before) do
 		local d = (now[id] or 0) - before
 		if d < 0 then toBank[#toBank + 1] = ItemName(id) .. " x" .. -d end
 		if d > 0 then fromBank[#fromBank + 1] = ItemName(id) .. " x" .. d end
+		if d < 0 and job.tb[id] then tbItems, tbKinds = tbItems - d, tbKinds + 1 end
 	end
+	for id in pairs(job.full) do
+		if (now[id] or 0) > 0 then full[#full + 1] = ItemName(id) end
+	end
+	table.sort(full)
 	if #toBank > 0 then Print(T("To the bank: %s."):format(table.concat(toBank, ", "))) end
 	if #fromBank > 0 then Print(T("From the bank: %s."):format(table.concat(fromBank, ", "))) end
+	if #full > 0 then Print(T("Bank full, still in your bags: %s."):format(table.concat(full, ", "))) end
 	if #toBank + #fromBank > 0 then Log("keep: bank done in " .. job.steps .. " step(s)") end
+	if job.steps > MAX_BANK_STEPS then Log("keep: stopped after " .. MAX_BANK_STEPS .. " steps") end
+	if tbKinds > 0 then
+		Log(("to bank: moved %d item(s), %d kind(s)"):format(tbItems, tbKinds))
+		if ns.StatsCount then ns.StatsCount("tm") end -- gebruiksstatistieken (Stats.lua)
+	end
+	if #full > 0 then Why("bank full, left in bags: " .. #full .. " kind(s)") elseif tbKinds > 0 then Why("ok") end
 	job = nil
 end
 
@@ -281,17 +316,20 @@ local function BankStep()
 		if e.info.isLocked then again(); return end -- WoW is nog bezig
 		if not e.key then have[e.itemID] = (have[e.itemID] or 0) + (e.count or 1) end
 	end
-	for id, want in pairs(ns.Stock()) do
+	local wants, tb = Wants(items)
+	for id, want in pairs(wants) do
 		local n = have[id] or 0
-		if n > want then
+		if n > want and not job.full[id] then
 			-- te veel: de kleinste stapel eerst naar de bank (past hij niet helemaal, dan splitsen)
 			local surplus, src = n - want, nil
 			for _, e in ipairs(items) do
 				if e.itemID == id and not e.key and (not src or e.count < src.count) then src = e end
 			end
 			local spot = src and ns.BankSpot(id)
+			if not spot and src then job.full[id] = true end -- bank vol: niet blijven proberen
 			if spot then
 				if job.before[id] == nil then job.before[id] = n end
+				if tb[id] then job.tb[id] = true end
 				if src.count <= surplus then C_Container.PickupContainerItem(src.bag, src.slot)
 				else C_Container.SplitContainerItem(src.bag, src.slot, surplus) end
 				C_Container.PickupContainerItem(spot.bag, spot.slot)
@@ -322,11 +360,36 @@ local function BankStep()
 	Finish()
 end
 
+local waits = 0
 local function BankStart()
-	if job or not ns.bankOpen or not ns.DB.enabled or not next(ns.Stock()) then return end
-	if InCombatLockdown and InCombatLockdown() then return end
-	job = { steps = 0, before = {} }
+	if job or not ns.bankOpen or not ns.DB.enabled then return end
+	local w = Wants(Scan())
+	if not next(w) then
+		-- To Bank: waarom er niets gebeurt (alleen bij verandering in de log)
+		if not ns.On("toBank") then Why("group is off")
+		elseif not ns.BankAuto() then Why("moving is off")
+		else Why("nothing in the group") end
+		return
+	end
+	-- Niet tegelijk met tassen wisselen of verkopen: even wachten (hooguit 10 keer).
+	local busy = (InCombatLockdown and InCombatLockdown() and "in combat")
+		or (ns.BagSwapBusy and ns.BagSwapBusy() and "bag swap")
+		or (ns.SellBusy and ns.SellBusy() and "selling")
+	if busy then
+		Why("waiting: " .. busy)
+		waits = waits + 1
+		if waits <= 10 then C_Timer.After(1, function() ns.Try("keep bank", BankStart) end) end
+		return
+	end
+	waits = 0
+	job = { steps = 0, before = {}, tb = {}, full = {} }
 	BankStep()
+end
+
+-- Na het slepen naar To Bank bij open bank (BagWindow.lua): meteen wegzetten.
+function ns.BankMoveSoon(why)
+	Log("to bank: start (" .. tostring(why) .. ")")
+	C_Timer.After(0.3, function() ns.Try("keep bank", BankStart) end)
 end
 
 ---------------------------------------------------------------------------

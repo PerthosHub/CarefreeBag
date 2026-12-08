@@ -30,6 +30,7 @@ local function GroupName(key)
 	if key == "grey" then return "Auto Sell" end
 	if key == "boe" then return "BoE" end
 	if key == "other" then return T("Other") end
+	if key == "toBank" then return T("To Bank") end
 	local c = CatByKey(key)
 	return c and c.name or tostring(key)
 end
