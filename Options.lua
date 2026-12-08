@@ -139,10 +139,31 @@ local function BuildAdvanced()
 	plus:SetPoint("LEFT", minus, "RIGHT", 2, 0)
 	plus:SetScript("OnClick", function() SetCols(ns.DB.maxCols + 1) end)
 
+	-- Aantal vakjes van de kleine tas "Recent loot" (MiniBag.lua)
+	local miniHover = CreateFrame("Frame", nil, adv)
+	miniHover:SetSize(260, 24)
+	miniHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, -30)
+	miniHover:EnableMouse(true)
+	config.miniLabel = miniHover:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	config.miniLabel:SetPoint("LEFT", miniHover, "LEFT", 4, 0)
+	Tooltip(miniHover, T("Recent loot"), T("How many of your newest items the small Recent loot bag shows (3 to 10)."))
+	local function SetMini(n)
+		ns.DB.miniSlots = math.max(3, math.min(10, n))
+		Log("recent loot: " .. ns.DB.miniSlots .. " slots")
+		if ns.MiniRefresh then ns.MiniRefresh() end
+		ns.RefreshConfig()
+	end
+	local mMinus = MakeButton(adv, "-", 24)
+	mMinus:SetPoint("TOPRIGHT", adv, "TOPRIGHT", -32, -30)
+	mMinus:SetScript("OnClick", function() SetMini(ns.MiniSlots() - 1) end)
+	local mPlus = MakeButton(adv, "+", 24)
+	mPlus:SetPoint("LEFT", mMinus, "RIGHT", 2, 0)
+	mPlus:SetScript("OnClick", function() SetMini(ns.MiniSlots() + 1) end)
+
 	-- Items die je bij volle tassen altijd houdt ("Never destroy this item" in het venster Bags full)
 	local keptHover = CreateFrame("Frame", nil, adv)
 	keptHover:SetSize(300, 24)
-	keptHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, -30)
+	keptHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, -60)
 	keptHover:EnableMouse(true)
 	config.keptLabel = keptHover:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	config.keptLabel:SetPoint("LEFT", keptHover, "LEFT", 4, 0)
@@ -150,7 +171,7 @@ local function BuildAdvanced()
 		T("When your bags are full and loot does not fit, CarefreeBag offers to destroy your cheapest item. Items you marked with 'Never destroy this item' are never offered."),
 		T("Clear: all these items can be offered again. Whole groups are set with the 'Always keep' tick per group. Only for this character."))
 	config.keptClear = MakeButton(adv, T("Clear"), 80)
-	config.keptClear:SetPoint("TOPRIGHT", adv, "TOPRIGHT", 0, -30)
+	config.keptClear:SetPoint("TOPRIGHT", adv, "TOPRIGHT", 0, -60)
 	config.keptClear:SetScript("OnClick", function()
 		local k = ns.Kept()
 		for id in pairs(k) do k[id] = nil end
@@ -160,7 +181,7 @@ local function BuildAdvanced()
 	Tooltip(config.keptClear, T("Clear"), T("These items may be destroyed again when your bags are full. Only for this character."))
 
 	-- Vinkjes: dingen die CarefreeBag vanzelf doet (allemaal standaard aan of eenmalig gevraagd)
-	local y = -60
+	local y = -90
 	config.bagsCb = AddCheck(adv, 4, y, T("Equip better bags automatically"),
 		T("A bag with more slots goes on right away (not in combat). Same number of slots: soulbound bags first, BoE bags last, because equipping binds them. Right-click a bag to swap it yourself."),
 		function() return ns.DB.autoBags end, function(v)
@@ -647,6 +668,7 @@ ns.RefreshConfig = function()
 	if not config or not config:IsShown() then return end
 	for _, cb in ipairs(config.checks) do cb:SetChecked(cb.get() and true or false) end
 	config.colsLabel:SetText(T("Bag width: %d columns"):format(ns.DB.maxCols))
+	config.miniLabel:SetText(T("Recent loot: %d slots"):format(ns.MiniSlots()))
 	local nKept = 0
 	for _ in pairs(ns.Kept()) do nKept = nKept + 1 end
 	config.keptLabel:SetText(T("Items kept when bags are full: %d"):format(nKept))

@@ -98,7 +98,7 @@ end
 -- Teller per functie (aangeroepen vanuit Loot/Chores/Mail/BankPanel/BagWindow/BagSwap):
 -- ls/lp/ll = Bags full-paneel getoond/Pick up/Leave all, sl/sg = Auto Sell keer/koper,
 -- cm = mail naar alts via CFB, bk = Bank & alts, sr = zoeken, dr = naar een groep gesleept, sw = tas gewisseld,
--- tr = rechtsklik bij traden die extra stapels toevoegde.
+-- tr = rechtsklik bij traden die extra stapels toevoegde, mo/mr = Recent loot geopend/rechtsklik erin.
 function ns.StatsCount(key, n)
 	if not Sharing() then return end
 	local s = Stats()
@@ -413,6 +413,7 @@ local function DevUpdate()
 			{ ICON .. "INV_Misc_Bag_08", T("Items dragged"), fe.dr },
 			{ ICON .. "INV_Misc_Bag_07", T("Bags swapped"), fe.sw },
 			{ ICON .. "INV_Misc_Coin_01", T("Trade stacks"), fe.tr },
+			{ ICON .. "INV_Misc_Bag_08", T("Recent loot"), fe.mo, T("%d right-clicks"):format(fe.mr or 0) },
 		}
 		local half2 = math.floor((DEV_W - 32) / 2)
 		for i, ft in ipairs(feats) do
@@ -566,7 +567,7 @@ function ns.StatsPending()
 		or next(s.f or {}) ~= nil
 end
 
-local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe" }
+local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "mo", "mr" }
 
 -- Gamepad (#29): gp = gamepad aan, cp = ConsolePort geladen, pb = controllerknoppen voor de tassen.
 local function PadFields()

@@ -33,6 +33,7 @@ BlizzBagBar.lua
 QuestItems.lua
 QuestStart.lua
 QuestReminder.lua
+MiniBag.lua
 Stats.lua
 Options.lua
 Start.lua

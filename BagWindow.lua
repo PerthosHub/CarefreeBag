@@ -1482,6 +1482,20 @@ function ns.BuildMain()
 	ns.main.bankBtn.icon:SetPoint("CENTER", 0, 1)
 	ns.main.bankBtn:SetScript("OnClick", function() ns.ToggleViewer() end)
 	ns.Tooltip(ns.main.bankBtn, T("Bank & alts"), T("See your bank, and the bags and bank of your other characters."))
+	-- Kleine tas met je laatste items aan/uit (MiniBag.lua). Oplichten = staat open.
+	local mb = RedButton(ns.main, "CarefreeBagMiniButton", 24, "128-RedButton", "Interface\\Icons\\INV_Misc_Bag_08")
+	mb:SetPoint("RIGHT", ns.main.bankBtn, "LEFT", -4, 0)
+	mb.icon = mb:CreateTexture(nil, "OVERLAY")
+	mb.icon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+	mb.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	mb.icon:SetSize(15, 15)
+	mb.icon:SetPoint("CENTER", 0, 1)
+	mb:SetScript("OnClick", function() if ns.ToggleMini then ns.ToggleMini("bag button") end end)
+	ns.Tooltip(mb, T("Recent loot"), T("A small bag with the items you got last. Click to show or hide it. Right-click an item there, just like in your bags."))
+	ns.main.miniBtn = mb
+	ns.MiniButtonState = function()
+		if ns.MiniIsOpen and ns.MiniIsOpen() then mb:LockHighlight() else mb:UnlockHighlight() end
+	end
 
 	-- Zoekbalk: typ een naam, alles wat niet past wordt grijs.
 	local okS, sb = pcall(CreateFrame, "EditBox", "CarefreeBagSearch", ns.main, "SearchBoxTemplate")
@@ -1489,7 +1503,7 @@ function ns.BuildMain()
 	sb:SetSize(200, 20)
 	sb:SetAutoFocus(false)
 	sb:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD + 6, -34)
-	sb:SetPoint("RIGHT", ns.main.bankBtn, "LEFT", -8, 0)
+	sb:SetPoint("RIGHT", ns.main.miniBtn, "LEFT", -8, 0)
 	sb:HookScript("OnTextChanged", function(self)
 		local t = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
 		if #t < 2 then t = "" end -- pas zoeken vanaf 2 tekens

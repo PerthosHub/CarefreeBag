@@ -22,6 +22,7 @@ local function SAVED()
     lang = "nl", enabled = true, lastVersion = "1.10.1", autoSell = true, autoSellAsked = true,
     mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, autoBags = false,
     bagFill = true, lootPanel = false, mailSubject = false,
+    miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
     statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
     fixedOn = { boe = false, quest = true, keys = true, grey = true },
     cats = { { key = "consum", preset = "consum" }, { key = "prof", preset = "prof" }, { key = "gear", preset = "gear" } },
@@ -32,6 +33,7 @@ local function SAVED()
         order = { "drinks", "craft", "quest", "other" }, collapsed = { craft = true },
         hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 },
+        miniOpen = true, miniRecent = { 2589, 4599 },
         snap = { name = "Thrall Frostwolf", class = "SHAMAN", bags = {}, bagsTime = 1000, bank = { { id = 2589, n = 20 } }, bankTime = 900 },
       },
       [ALT] = { assign = {}, cats = {}, snap = { name = "Thrall Stormrage", bags = {}, bagsTime = 500 } },
@@ -66,6 +68,8 @@ local function KeptAll(NS, label)
   check(db.showSort == true and db.maxCols == 10 and db.autoBags == false and db.lootPanel == false, label .. ": opties blijven")
   check(db.fixedOn.boe == false and db.fixedOn.keys == true, label .. ": vaste groepen aan/uit blijven")
   check(db.mailSubject == false, label .. ": onderwerp-optie blijft")
+  check(db.miniSlots == 7 and db.miniPos and db.miniPos.x == 100, label .. ": Recent loot: aantal vakjes en plek blijven")
+  check(ch.miniOpen == true and ch.miniRecent and ch.miniRecent[1] == 2589 and ch.miniRecent[2] == 4599, label .. ": Recent loot: open en lijst blijven")
   check(db.statsShare == true and db.statsID == "abc123" and db.statsDevShow == false, label .. ": stats-keuze blijft (geen nieuwe vraag)")
   check(db.collected.x1.opens == 7 and db.statsReceived.packets == 3, label .. ": ontvangen stats blijven")
   check(not asked("CAREFREEBAG_STATS"), label .. ": stats-vraag niet opnieuw")
