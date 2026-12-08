@@ -583,6 +583,7 @@ ns.OnEvent("MAIL_SHOW", "mail", function()
 end)
 
 ns.OnEvent("MAIL_CLOSED", "mail", function()
+	if ns.splitPending then ns.Log("split: MAIL_CLOSED from WoW") end -- hoe laat komt hij (Chores.lua)
 	ns.mailOpen = false
 	if ns.mail.busy then ns.MailStop(T("mailbox closed, stopped.")) end
 	-- Tijdens het verslag blijft het paneel staan (het telt zelf af).

@@ -64,6 +64,24 @@ local function CursorID()
 	if ok and kind == "item" then return id end
 end
 
+-- Uitrusting wisselen: het oude stuk komt in je tas, maar is geen loot (Johan, 2026-12-08).
+-- Bij PLAYER_EQUIPMENT_CHANGED onthouden we wat er uit ging; telt dat item kort daarna mee,
+-- dan niet vooraan zetten. Kwam BAG_UPDATE_DELAYED toch eerst? Dan haalt GearSwap het weer weg.
+local equipped = {}       -- [inventaris-vak] = itemID (wat je aan had)
+local fromGear = {}       -- [itemID] = tot wanneer (GetTime) het niet als loot telt
+local addedAt = {}        -- [itemID] = GetTime() toen het vooraan kwam
+local GEAR_SLOTS = 19     -- 1-19 = uitrusting (tassen 20+ regelt de "bags changed"-basis)
+
+local function InvID(slot)
+	if not GetInventoryItemID then return nil end
+	local ok, id = pcall(GetInventoryItemID, "player", slot)
+	return ok and id or nil
+end
+
+local function SnapGear()
+	for slot = 1, GEAR_SLOTS do equipped[slot] = InvID(slot) end
+end
+
 -- Nieuw item vooraan; hetzelfde item maar één keer in de lijst.
 local function PutFront(list, id)
 	for i = #list, 1, -1 do if list[i] == id then table.remove(list, i) end end
@@ -101,7 +119,16 @@ local function Track()
 			if c > (lastCounts[id] or 0) then new[#new + 1] = id end
 		end
 		table.sort(new) -- vaste volgorde als er meer tegelijk binnenkomt
-		for _, id in ipairs(new) do PutFront(list, id) end
+		local now = GetTime()
+		for _, id in ipairs(new) do
+			if fromGear[id] and fromGear[id] >= now then
+				fromGear[id] = nil
+				Log("recent loot: " .. id .. " came from your gear, not marked new")
+			else
+				PutFront(list, id)
+				addedAt[id] = now
+			end
+		end
 		lastCounts = counts
 	end
 	-- Op = weg uit de lijst (de rest schuift op).
@@ -111,6 +138,25 @@ local function Track()
 	if mini and mini:IsShown() and ns.MiniRefresh then ns.MiniRefresh() end
 end
 ns.MiniTrack = Track -- (tests)
+
+local function GearSwap(slot)
+	slot = tonumber(slot)
+	if not slot or slot < 1 or slot > GEAR_SLOTS then return end
+	local old, new = equipped[slot], InvID(slot)
+	equipped[slot] = new
+	if not old or old == new then return end
+	local now = GetTime()
+	fromGear[old] = now + 3
+	-- Al vooraan gezet (tas-event kwam eerst)? Weer weghalen.
+	local list = Recent()
+	if list and addedAt[old] and now - addedAt[old] <= 2 then
+		for i = #list, 1, -1 do if list[i] == old then table.remove(list, i) end end
+		addedAt[old], fromGear[old] = nil, nil
+		Log("recent loot: " .. old .. " came from your gear, removed again")
+		if mini and mini:IsShown() and ns.MiniRefresh then ns.MiniRefresh() end
+	end
+end
+ns.MiniGearSwap = GearSwap -- (tests)
 
 ---------------------------------------------------------------------------
 -- Vakjes
@@ -406,6 +452,7 @@ end
 ---------------------------------------------------------------------------
 
 ns.OnEvent("PLAYER_LOGIN", "recent loot", function()
+	SnapGear()
 	-- Na de rest van het opstarten (Start.lua bouwt de vensters in zijn eigen PLAYER_LOGIN).
 	C_Timer.After(1, function()
 		ns.Try("recent loot", function()
@@ -417,6 +464,7 @@ ns.OnEvent("PLAYER_LOGIN", "recent loot", function()
 	end)
 end)
 ns.OnEvent("BAG_UPDATE_DELAYED", "recent loot", function() Track() end)
+ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", "recent loot", function(_, slot) GearSwap(slot) end)
 for _, ev in ipairs({ "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
 	ns.OnEvent(ev, "recent loot", function() if mini and mini:IsShown() then ns.MiniRefresh() end end)
 end

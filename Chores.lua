@@ -22,7 +22,11 @@ local sell -- vooruit (auto sell)
 local BLOCKERS = { { "TradeFrame", "trade" }, { "AuctionFrame", "auction house" },
 	{ "AuctionHouseFrame", "auction house" }, { "GuildBankFrame", "guild bank" } }
 function ns.MergeBlockedBy()
-	if ns.mailOpen then return "mailbox" end -- MAIL_CLOSED start het weer
+	-- Mailbox: in Forever komt MAIL_CLOSED soms pas veel later (log 2026-12-08: venster dicht,
+	-- geen MAIL_CLOSED binnen 20 s). Daarom telt ook het venster zelf: MailFrame weg = dicht.
+	if ns.mailOpen and not (MailFrame and MailFrame.IsShown and not MailFrame:IsShown()) then
+		return "mailbox" -- MAIL_CLOSED of MailFrame OnHide start het weer
+	end
 	if ns.bankOpen then return "bank" end -- BANKFRAME_CLOSED start het weer
 	for _, b in ipairs(BLOCKERS) do
 		local f = _G[b[1]]
@@ -41,11 +45,13 @@ local function RestackStep()
 		return false
 	end
 	-- Tas dicht gegaan terwijl de mailbox (enz.) open stond: de splitsing bleef bewaard, zodat
-	-- het scherm toont wat er echt ligt (Johan, 2026-12-08). Nu mag het samen.
-	if ns.splitPending and not (ns.main and ns.main:IsShown()) then
+	-- het scherm toont wat er echt ligt. Is dat venster dicht, dan mag het samen, ook als de
+	-- tas inmiddels weer open is (Johan, 2026-12-08).
+	if ns.splitPending then
 		ns.splitPending = nil
 		ns.splitKeep = {}
 		Log("split: " .. tostring(ns.splitPendingBy) .. " closed, stacks may merge again")
+		if ns.main and ns.main:IsShown() and ns.Refresh then ns.Refresh() end
 	end
 	if stack.burst >= 40 then return false end -- veiligheidsrem
 	local items = Scan()
@@ -277,6 +283,13 @@ end)
 -- Samenvoegen wacht zolang bank, mailbox of een gevecht bezig is; daarna alsnog.
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "BANKFRAME_CLOSED", "MAIL_CLOSED", "PLAYER_REGEN_ENABLED" }) do
 	ns.OnEvent(ev, "restack", function() ns.ScheduleRestack() end)
+end
+-- Mailvenster dicht = meteen samenvoegen, niet wachten op een late MAIL_CLOSED (zie MergeBlockedBy).
+if MailFrame and MailFrame.HookScript then
+	MailFrame:HookScript("OnHide", function()
+		if ns.splitPending then Log("split: mailbox window closed" .. (ns.mailOpen and " (no MAIL_CLOSED yet)" or "")) end
+		ns.ScheduleRestack()
+	end)
 end
 ns.OnEvent("MERCHANT_SHOW", "auto sell", function() ns.SellStart() end)
 ns.OnEvent("MERCHANT_CLOSED", "auto sell", function() ns.SellStop("vendor closed") end)
