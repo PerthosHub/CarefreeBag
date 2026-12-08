@@ -6,6 +6,9 @@
 - 🔁 **Always up to date.** Get more of an item and it jumps to the front. Used it up, sold it or banked it? It leaves the row.
 - ⚙️ **Your size, your spot.** Choose 3 to 10 slots in the options. Drag the bag where you like; it stays open after a reload until you close it.
 
+### 🔧 Fixes
+- ✂️ **Split stacks stay split at the mailbox.** Close your bags while the mailbox, bank, trade or Auction House is still open, and your split stacks keep their own slots until it closes. What you see is now what you send.
+
 ## 1.15.4
 ### ✨ New
 - 🤝 **Trade a whole pile at once.** Right-click an item while trading and all its stacks go in, like at the mailbox (up to the 6 trade slots). Want to give less? Split the stack first.

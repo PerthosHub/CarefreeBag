@@ -15,22 +15,38 @@ local Log, On, Print, Scan, SectionOf, T = ns.Log, ns.On, ns.Print, ns.Scan, ns.
 local stack = { moves = 0, burst = 0, scheduled = false }
 local sell -- vooruit (auto sell)
 
+-- Mailbox, handel, bank of AH open: niet samenvoegen, anders gaat een stapel die je net
+-- met Shift hebt gesplitst meteen weer terug. Na het sluiten voegen we weer samen.
+-- Geeft terug wat er open staat ("mailbox", ...) of nil. Het tweede getal: geen sluit-event.
+-- (op naam: een frame dat in deze WoW-versie niet bestaat, is nil en zou ipairs stoppen)
+local BLOCKERS = { { "TradeFrame", "trade" }, { "AuctionFrame", "auction house" },
+	{ "AuctionHouseFrame", "auction house" }, { "GuildBankFrame", "guild bank" } }
+function ns.MergeBlockedBy()
+	if ns.mailOpen then return "mailbox" end -- MAIL_CLOSED start het weer
+	if ns.bankOpen then return "bank" end -- BANKFRAME_CLOSED start het weer
+	for _, b in ipairs(BLOCKERS) do
+		local f = _G[b[1]]
+		if f and f.IsShown and f:IsShown() then return b[2], true end
+	end
+end
+
 local function RestackStep()
 	if not ns.DB.enabled or InCombatLockdown() or CursorHasItem() then return false end
 	if ns.mail and ns.mail.busy then return false end
 	if sell and sell.busy then return false end
 	if ns.BagSwapBusy and ns.BagSwapBusy() then return false end -- tassen worden gewisseld
-	-- Mailbox, handel, bank of AH open: niet samenvoegen, anders gaat een stapel die je net
-	-- met Shift hebt gesplitst meteen weer terug. Na het sluiten voegen we weer samen.
-	-- (op naam: een frame dat in deze WoW-versie niet bestaat, is nil en zou ipairs stoppen)
-	for _, name in ipairs({ "TradeFrame", "AuctionFrame", "AuctionHouseFrame", "GuildBankFrame" }) do
-		local f = _G[name]
-		if f and f.IsShown and f:IsShown() then
-			C_Timer.After(2, ns.ScheduleRestack) -- geen sluit-event voor allemaal: straks opnieuw kijken
-			return false
-		end
+	local why, noEvent = ns.MergeBlockedBy()
+	if why then
+		if noEvent then C_Timer.After(2, ns.ScheduleRestack) end -- straks opnieuw kijken
+		return false
 	end
-	if ns.bankOpen or ns.mailOpen then return false end -- MAIL_CLOSED/BANKFRAME_CLOSED starten het weer
+	-- Tas dicht gegaan terwijl de mailbox (enz.) open stond: de splitsing bleef bewaard, zodat
+	-- het scherm toont wat er echt ligt (Johan, 2026-12-08). Nu mag het samen.
+	if ns.splitPending and not (ns.main and ns.main:IsShown()) then
+		ns.splitPending = nil
+		ns.splitKeep = {}
+		Log("split: " .. tostring(ns.splitPendingBy) .. " closed, stacks may merge again")
+	end
 	if stack.burst >= 40 then return false end -- veiligheidsrem
 	local items = Scan()
 	local by = {}

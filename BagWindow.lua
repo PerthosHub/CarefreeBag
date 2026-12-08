@@ -199,7 +199,7 @@ local StoreCursorItem -- staat verderop, na FirstFreeSlot
 -- (Johan, 2026-11-24). Zolang een gesplitste stapel aan de muis hangt, ligt er over elk item een
 -- vanger: klik of loslaten = in een vrij vakje. Achtergrond, vulbalk en "+" doen hetzelfde.
 local split -- { id = itemID } zolang de gesplitste stapel op de cursor zit
-ns.splitKeep = {} -- [itemID] = zelf gesplitst: aparte vakjes tot je de tas sluit
+ns.splitKeep = {} -- [itemID] = zelf gesplitst: aparte vakjes tot je de tas sluit (en samenvoegen weer mag)
 local function SplitOnCursor()
 	if not split then return false end
 	if not CursorHasItem() or CursorItemID() ~= split.id then split = nil; return false end
@@ -1444,10 +1444,21 @@ function ns.BuildMain()
 	ns.main:SetScript("OnHide", function()
 		showHidden = false
 		ns.ResetOrder() -- volgende keer openen: netjes opnieuw gesorteerd
-		-- Tas dicht: zelf gesplitste stapels mogen weer samen.
+		-- Tas dicht: zelf gesplitste stapels mogen weer samen. Staat de mailbox, bank, trade of
+		-- AH nog open, dan voegen we nog niet echt samen: dan ook apart blijven tonen, anders
+		-- lijkt het één stapel terwijl er nog losse liggen (Johan, 2026-12-08). Chores.lua wist
+		-- de splitsing zodra samenvoegen weer mag.
 		if next(ns.splitKeep) then
-			Log("split: bags closed, stacks may merge again")
-			ns.splitKeep = {}
+			local why = ns.MergeBlockedBy and ns.MergeBlockedBy()
+			if why then
+				if not (ns.splitPending and ns.splitPendingBy == why) then
+					Log("split: bags closed, " .. why .. " open: stacks stay apart until it closes")
+				end
+				ns.splitPending, ns.splitPendingBy = true, why
+			else
+				Log("split: bags closed, stacks may merge again")
+				ns.splitKeep, ns.splitPending = {}, nil
+			end
 			if ns.ScheduleRestack then ns.ScheduleRestack() end
 		end
 		-- Tas dicht: nieuwe items zijn gezien, markering weghalen.
