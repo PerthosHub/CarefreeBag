@@ -44,15 +44,8 @@ local function RestackStep()
 		if noEvent then C_Timer.After(2, ns.ScheduleRestack) end -- straks opnieuw kijken
 		return false
 	end
-	-- Tas dicht gegaan terwijl de mailbox (enz.) open stond: de splitsing bleef bewaard, zodat
-	-- het scherm toont wat er echt ligt. Is dat venster dicht, dan mag het samen, ook als de
-	-- tas inmiddels weer open is (Johan, 2026-12-08).
-	if ns.splitPending then
-		ns.splitPending = nil
-		ns.splitKeep = {}
-		Log("split: " .. tostring(ns.splitPendingBy) .. " closed, stacks may merge again")
-		if ns.main and ns.main:IsShown() and ns.Refresh then ns.Refresh() end
-	end
+	-- Zelf gesplitst en de tas ging dicht terwijl de mailbox (enz.) open stond: dat blijft apart
+	-- tot je de tas weer opent zonder zo'n venster (BagWindow.lua OnShow, Johan 2026-12-08).
 	if stack.burst >= 40 then return false end -- veiligheidsrem
 	local items = Scan()
 	local by = {}

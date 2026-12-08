@@ -1440,19 +1440,33 @@ function ns.BuildMain()
 	else
 		ns.main:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 120)
 	end
-	ns.main:SetScript("OnShow", function() if PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.IG_BACKPACK_OPEN) end end)
+	ns.main:SetScript("OnShow", function()
+		if PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.IG_BACKPACK_OPEN) end
+		-- Gesplitst en de tas ging dicht bij een open mailbox (enz.): pas bij het weer openen
+		-- zonder zo'n venster mag het samen (Johan, 2026-12-08). Staat er nog een open: apart laten.
+		if ns.splitPending then
+			local why = ns.MergeBlockedBy and ns.MergeBlockedBy()
+			if why then
+				if ns.splitPendingBy ~= why then Log("split: bags opened, " .. why .. " open: stacks stay apart") end
+				ns.splitPendingBy = why
+			else
+				Log("split: bags opened, nothing open: stacks may merge again")
+				ns.splitKeep, ns.splitPending = {}, nil
+				if ns.ScheduleRestack then ns.ScheduleRestack() end
+			end
+		end
+	end)
 	ns.main:SetScript("OnHide", function()
 		showHidden = false
 		ns.ResetOrder() -- volgende keer openen: netjes opnieuw gesorteerd
 		-- Tas dicht: zelf gesplitste stapels mogen weer samen. Staat de mailbox, bank, trade of
-		-- AH nog open, dan voegen we nog niet echt samen: dan ook apart blijven tonen, anders
-		-- lijkt het één stapel terwijl er nog losse liggen (Johan, 2026-12-08). Chores.lua wist
-		-- de splitsing zodra samenvoegen weer mag.
+		-- AH nog open, dan blijven ze apart (ook in je tassen) tot je de tas weer opent zonder
+		-- zo'n venster (OnShow hierboven), anders lijkt het één stapel terwijl er nog losse liggen.
 		if next(ns.splitKeep) then
 			local why = ns.MergeBlockedBy and ns.MergeBlockedBy()
 			if why then
 				if not (ns.splitPending and ns.splitPendingBy == why) then
-					Log("split: bags closed, " .. why .. " open: stacks stay apart until it closes")
+					Log("split: bags closed, " .. why .. " open: stacks stay apart until bags open without it")
 				end
 				ns.splitPending, ns.splitPendingBy = true, why
 			else

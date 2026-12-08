@@ -11,7 +11,7 @@
 - ⚙️ **Your size, your spot.** Choose 3 to 10 slots in the options. Drag the bag where you like; it stays open after a reload until you close it.
 
 ### 🔧 Fixes
-- ✂️ **Split stacks stay split at the mailbox.** Close your bags while the mailbox, bank, trade or Auction House is still open, and your split stacks keep their own slots until it closes. What you see is now what you send.
+- ✂️ **Split stacks stay split at the mailbox.** Close your bags while the mailbox, bank, trade or Auction House is still open, and your split stacks keep their own slots. They join again the next time you open your bags with nothing else open. What you see is now what you send.
 
 ## 1.15.4
 ### ✨ New
