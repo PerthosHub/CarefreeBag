@@ -106,4 +106,39 @@ check(not NS.MiniIsOpen(), "na reload blijft hij dicht")
 -- Dicht: blijft wel bijhouden
 BAGS[0][7] = { itemID = 2589, count = 1 }; E("BAG_UPDATE_DELAYED")
 check(Recent()[1] == 2589, "ook dicht houdt hij bij wat erbij komt")
+
+-- Stapel splitsen en neerleggen: geen loot
+BAGS[0][1].count = 10; E("BAG_UPDATE_DELAYED") -- ham: meer = vooraan
+check(Recent()[1] == 4599, "ham vooraan")
+C_Container.SplitContainerItem(0, 1, 4); E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 4599, "split: ham staat er nog")
+BAGS[0][9] = CURSOR; CURSOR = nil; E("BAG_UPDATE_DELAYED")
+BAGS[0][8] = { itemID = 2592, count = 1 }; E("BAG_UPDATE_DELAYED") -- wol erbij
+check(Recent()[1] == 2592, "gesplitste stapel neerleggen is geen loot: " .. S(Recent()))
+C_Container.SplitContainerItem(0, 1, 2); E("BAG_UPDATE_DELAYED")
+BAGS[0][11] = CURSOR; CURSOR = nil; E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 2592, "nog een keer splitsen: geen loot: " .. S(Recent()))
+
+-- Een tas die later laadt (of omgehangen wordt): wat erin zit is niet nieuw
+BAGS[1] = { n = 6, [1] = { itemID = 774, count = 3 }, [2] = { itemID = 858, count = 2 } }
+E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 2592, "tas erbij: niets als nieuw gemarkeerd: " .. S(Recent()))
+BAGS[1][3] = { itemID = 4599, count = 1 }; E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 4599, "daarna werkt het weer gewoon")
+
+-- CarefreeBag uit: kleine tas weg; weer aan: terug
+NS.MiniSetOpen(true, "test")
+NS.SetEnabled(false)
+check(not NS.MiniIsOpen() and CFC().miniOpen == true, "CFB uit: verborgen, open blijft onthouden")
+NS.SetEnabled(true)
+check(NS.MiniIsOpen(), "CFB weer aan: kleine tas terug")
+
+-- Ingelogd in een gevecht met de kleine tas open: na het gevecht gevuld
+for i = 1, 10 do rawset(_G, "CarefreeBagMini" .. i, nil) end -- vakjes van de vorige keer laden weg
+COMBAT = true
+Load()
+check(NS.MiniIsOpen() and #Shown() == 0, "in gevecht: open, nog geen vakjes")
+COMBAT = nil
+E("PLAYER_REGEN_ENABLED")
+check(#Shown() > 0, "na het gevecht: vakjes gevuld (" .. #Shown() .. ")")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

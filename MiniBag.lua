@@ -15,7 +15,9 @@ local PAD, TOP = 10, 24   -- rand en titelbalk
 local mini                -- het venster (nil tot het gebouwd is)
 local buttons, slotTiles, bagParents = {}, {}, {}
 local lastCounts          -- [itemID] = aantal bij de vorige keer kijken; nil = nog geen basis
-local shownIDs = ""       -- wat er nu in de vakjes staat (alleen bij verandering in de log)
+local lastShape           -- welke tassen met hoeveel vakjes (bij verandering: nieuwe basis)
+local shownN = -1         -- hoeveel vakjes gevuld (alleen bij verandering in de log, geen regel per loot)
+local madeInCombat = {}   -- vakjes die toch in een gevecht gemaakt zijn (voor de "blocked"-regel)
 
 -- Instelling: aantal vakjes (account-breed), 3 tot 10.
 function ns.MiniSlots()
@@ -40,8 +42,10 @@ local function CountAll()
 	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do bags[#bags + 1] = bag end
 	local keyBag = ns.KeyringBag and ns.KeyringBag()
 	if keyBag then bags[#bags + 1] = keyBag end
+	local shape = {}
 	for _, bag in ipairs(bags) do
 		local okN, slots = pcall(C_Container.GetContainerNumSlots, bag)
+		shape[#shape + 1] = bag .. ":" .. tostring(okN and slots or 0)
 		for slot = 1, (okN and slots or 0) do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.itemID then
@@ -50,7 +54,14 @@ local function CountAll()
 			end
 		end
 	end
-	return counts, n
+	return counts, n, table.concat(shape, " ")
+end
+
+-- Item aan de muis (bijv. een gesplitste stapel): telt nog als in je tassen.
+local function CursorID()
+	if not GetCursorInfo then return nil end
+	local ok, kind, id = pcall(GetCursorInfo)
+	if ok and kind == "item" then return id end
 end
 
 -- Nieuw item vooraan; hetzelfde item maar één keer in de lijst.
@@ -64,15 +75,27 @@ local function Track()
 	if not ns.DB then return end
 	local list = Recent()
 	if not list then return end
-	local counts, n = CountAll()
+	local counts, n, shape = CountAll()
+	local onCursor = CursorID()
+	-- Gesplitst of opgepakt: de stapel is even kleiner, maar niet weg. Basis niet verlagen,
+	-- anders lijkt het neerleggen straks nieuwe loot.
+	if onCursor and lastCounts and (counts[onCursor] or 0) < (lastCounts[onCursor] or 0) then
+		counts[onCursor] = lastCounts[onCursor]
+	end
 	if not lastCounts then
 		-- Eerste keer kijken (inloggen): dat is de basis, niets is "nieuw". Nog niets in de tassen
 		-- (WoW heeft ze nog niet geladen)? Dan wachten op de volgende keer.
 		if n == 0 then return end
-		lastCounts = counts
-	else
+		lastCounts, lastShape = counts, shape
+	elseif n == 0 and next(lastCounts) then
 		-- Laadscherm: tassen even leeg. Niets doen, anders lijkt straks alles nieuw.
-		if n == 0 and next(lastCounts) then return end
+		return
+	elseif shape ~= lastShape then
+		-- Andere tassen (tas om, of een tas/sleutelring die later laadt): nieuwe basis,
+		-- anders lijkt alles in die tas nieuw. Omhangen voegt zelf geen items toe.
+		Log("recent loot: bags changed (" .. tostring(lastShape) .. " -> " .. shape .. "), nothing marked new")
+		lastCounts, lastShape = counts, shape
+	else
 		local new = {}
 		for id, c in pairs(counts) do
 			if c > (lastCounts[id] or 0) then new[#new + 1] = id end
@@ -108,7 +131,10 @@ end
 
 local function NewButton(i)
 	local b = CreateFrame("ItemButton", "CarefreeBagMini" .. i, mini, "ContainerFrameItemButtonTemplate")
-	if InCombatLockdown() then ns.Note("buttons", "recent loot button made during combat") end
+	if InCombatLockdown() then
+		madeInCombat[b] = true
+		ns.Note("buttons", "recent loot button made during combat")
+	end
 	b:SetSize(ns.TILE, ns.TILE)
 	b.isCarefreeItem = true -- zelfde tooltip als in de grote tas (Data.lua)
 	b.isMini = true
@@ -119,7 +145,7 @@ local function NewButton(i)
 	-- alle stapels bij mail of trade. Geen velden op de knop zetten tijdens de klik (taint).
 	b:HookScript("PreClick", function(self, button)
 		local g = self.group
-		ns.lastClick = { frame = self, id = g and g.itemID, bag = g and g.rep and g.rep.bag, slot = g and g.rep and g.rep.slot,
+		ns.lastClick = { frame = self, combatMade = madeInCombat[self], id = g and g.itemID, bag = g and g.rep and g.rep.bag, slot = g and g.rep and g.rep.slot,
 			button = tostring(button), shift = IsShiftKeyDown and IsShiftKeyDown() or false, t = GetTime(), mini = true }
 		if button == "LeftButton" and not CursorHasItem() and ns.BankPickup then
 			pcall(ns.BankPickup, self.group, self:GetBagID(), self:GetID())
@@ -143,10 +169,13 @@ end
 -- gevecht gaven "UseContainerItem geblokkeerd").
 local function WarmMini()
 	if not mini or InCombatLockdown() then return end
+	local made = #buttons < MAX
 	for i = #buttons + 1, MAX do buttons[i] = NewButton(i) end
 	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do BagParent(bag) end
 	local keyBag = ns.KeyringBag and ns.KeyringBag()
 	if keyBag then BagParent(keyBag) end
+	-- Ingelogd in een gevecht: het venster stond al open zonder vakjes. Nu alsnog vullen.
+	if made and mini:IsShown() then ns.MiniRefresh() end
 end
 
 -- Alle stapels van één item bij elkaar (zoals de grote tas met "stapels samen").
@@ -205,7 +234,11 @@ end
 
 function ns.MiniRefresh()
 	if not mini or not mini:IsShown() then return end
-	if not ns.DB.enabled then mini:Hide(); return end
+	if not ns.DB.enabled then
+		Log("recent loot: hidden, CarefreeBag is off")
+		mini:Hide()
+		return
+	end
 	local n = ns.MiniSlots()
 	Place(n)
 	local list = Recent() or {}
@@ -229,8 +262,10 @@ function ns.MiniRefresh()
 		if b then b.group = nil; b:Hide() end
 	end
 	if used > 0 and #buttons == 0 then ns.Note("recent loot", "items not shown: buttons not made yet (combat)") end
-	local s = table.concat(ids, ",")
-	if s ~= shownIDs then shownIDs = s; Log("recent loot: shows " .. (s ~= "" and s or "nothing")) end
+	if #ids ~= shownN then
+		shownN = #ids
+		Log("recent loot: " .. #ids .. " of " .. n .. " slots filled" .. (#ids > 0 and (" (" .. table.concat(ids, ",") .. ")") or ""))
+	end
 	if ns.needInfo and not mini.infoRetry then
 		mini.infoRetry = true
 		C_Timer.After(1, function() mini.infoRetry = nil; ns.MiniRefresh() end)
@@ -336,7 +371,7 @@ function ns.MiniSetOpen(open, why)
 			if GetPhysicalScreenSize then sw, sh = GetPhysicalScreenSize() end
 			Log(("recent loot: opened (%s), %d slots, screen %sx%s%s"):format(why or "?", ns.MiniSlots(), tostring(sw), tostring(sh),
 				InCombatLockdown() and ", in combat" or ""))
-			if why ~= "login" and ns.StatsCount then ns.StatsCount("mo") end
+			if why ~= "login" and why ~= "CarefreeBag on" and ns.StatsCount then ns.StatsCount("mo") end
 		end
 		mini:Show()
 		ns.MiniRefresh()
@@ -351,6 +386,16 @@ function ns.MiniSetOpen(open, why)
 end
 
 function ns.MiniIsOpen() return mini ~= nil and mini:IsShown() end
+
+-- CarefreeBag uit: verbergen (open blijft onthouden). Weer aan: terug als hij open stond.
+function ns.MiniEnabledChanged()
+	local _, ch = Recent()
+	if not ns.DB.enabled then
+		if mini and mini:IsShown() then Log("recent loot: hidden, CarefreeBag is off"); mini:Hide() end
+	elseif ch and ch.miniOpen and not ns.MiniIsOpen() then
+		ns.MiniSetOpen(true, "CarefreeBag on")
+	end
+end
 
 function ns.ToggleMini(why)
 	ns.MiniSetOpen(not ns.MiniIsOpen(), why)

@@ -253,6 +253,8 @@ function ns.SetEnabled(v)
 	-- weer aan: quest-items die je lootte terwijl CFB uit stond, krijgen nu alsnog hun venster
 	-- (Ready, niet Check: stond CFB al uit bij het inloggen, dan was het venster nog niet klaar)
 	if ns.DB.enabled and ns.QuestStartReady then pcall(ns.QuestStartReady) end
+	-- kleine tas "Recent loot" (MiniBag.lua): uit = verbergen, weer aan = terug als hij open stond
+	if ns.MiniEnabledChanged then pcall(ns.MiniEnabledChanged) end
 end
 
 ---------------------------------------------------------------------------
