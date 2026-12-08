@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1
+### 🔧 Fixes
+- 🛡️ **Swapping gear is not loot.** The piece you take off no longer shows up in Recent loot.
+
 ## 1.16.0
 ### ✨ New
 - 🎒 **Recent loot.** A small bag with the items you got last, side by side. Open it with the new bag button at the top of your bags. Right-click, drag or destroy items there, just like in your bags.
