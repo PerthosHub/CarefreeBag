@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0
+### ✨ New
+- 🎒 **Recent loot.** A small bag with the items you got last, side by side. Open it with the new bag button at the top of your bags. Right-click, drag or destroy items there, just like in your bags.
+- 🔁 **Always up to date.** Get more of an item and it jumps to the front. Used it up, sold it or banked it? It leaves the row.
+- ⚙️ **Your size, your spot.** Choose 3 to 10 slots in the options. Drag the bag where you like; it stays open after a reload until you close it.
+
 ## 1.15.4
 ### ✨ New
 - 🤝 **Trade a whole pile at once.** Right-click an item while trading and all its stacks go in, like at the mailbox (up to the 6 trade slots). Want to give less? Split the stack first.
