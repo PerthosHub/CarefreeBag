@@ -19,7 +19,8 @@ local function Load(surname, db)
   return NS
 end
 local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
-local function tiles(id) local n = 0 for _, f in ipairs(ALLFRAMES) do if f.isCarefreeItem and f.shown and f.group and f.group.itemID == id then n = n + 1 end end return n end
+local from = 1 -- na opnieuw laden: alleen de vakjes van de nieuwe tas tellen
+local function tiles(id) local n = 0 for i = from, #ALLFRAMES do local f = ALLFRAMES[i]; if f.isCarefreeItem and f.shown and f.group and f.group.itemID == id then n = n + 1 end end return n end
 local function viewTiles() local t = {}; for _, f in ipairs(ALLFRAMES) do if f.link and f.shown and f.parent == CarefreeBagViewer.content then t[#t+1] = tostring(f.count.text) end end table.sort(t); return table.concat(t, ",") end
 local function logged(txt) for _, l in ipairs(CarefreeBagDB.log or {}) do if l:find(txt, 1, true) then return true end end end
 local function stacks() local n = 0 for s = 1, BAGS[0].n do local it = BAGS[0][s]; if it and it.itemID == 2589 then n = n + 1 end end return n end
@@ -61,6 +62,7 @@ check(stacks() == 2, "halve stapels 10 + 5 samengevoegd: 2 stapels (" .. stacks(
 -- 4) Ander karakter met dezelfde voornaam: eigen instelling (standaard aan)
 BAGS[0] = { n = 8, [1] = { itemID = 2589, count = 20 }, [2] = { itemID = 2589, count = 10 } }
 local db = CarefreeBagDB
+from = #ALLFRAMES + 1
 NS = Load("Stormrage", db)
 check(NS.charKey ~= ME and NS.StacksTogether(), "Stormrage: stapels samen (eigen instelling)")
 SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED")
