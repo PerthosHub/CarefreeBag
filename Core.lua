@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.16.2"
+ns.VERSION = "1.17.0"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -407,6 +407,12 @@ function ns.CharEntry()
 end
 -- De instellingen van dit karakter (groepen, volgorde, sortering, ingeklapt).
 function ns.CS() return ns.CharEntry() or ns.DB end
+-- Stapels van hetzelfde item samen in één vakje tonen ("2x")? Per karakter, standaard ja.
+-- ch.stacksApart = true: elke stapel een eigen vakje, ook in het bankpaneel (issue #34).
+function ns.StacksTogether()
+	local ch = ns.CharEntry()
+	return not (ch and ch.stacksApart)
+end
 function ns.Assign()
 	local ch = ns.CharEntry()
 	return ch and ch.assign or (ns.DB.assign or {})

@@ -134,6 +134,7 @@ local OPTION_NAMES = {
 	{ "as", "Auto Sell" }, { "ab", "Equip better bags automatically" }, { "lp", "Bags full: offer to make room" },
 	{ "oc", "Open clams automatically" }, { "ms", "Fill in the mail subject" }, { "bf", "Fill bar on the backpack" },
 	{ "hb", "Hide the other bag slots" }, { "mq", "Always mail without asking" },
+	{ "sa", "Every stack its own slot" },
 }
 local function Overview()
 	local withOpts, on, groups, other, f = 0, {}, 0, 0, {}
@@ -589,6 +590,7 @@ local function OptionsLine(seq)
 	return table.concat({ "O", seq, "as=" .. b(db.autoSell), "ab=" .. b(db.autoBags), "lp=" .. b(db.lootPanel ~= false),
 		"oc=" .. b(db.autoOpenClams), "ms=" .. b(db.mailSubject ~= false), "bf=" .. b(db.bagFill),
 		"hb=" .. b(ch and ch.hideBagSlots), "mq=" .. b(db.mailAlwaysAuto), "en=" .. b(db.enabled),
+		"sa=" .. b(ch and ch.stacksApart),
 		"g=" .. #((ch and ch.cats) or {}), "ob=" .. nOther, PadFields() }, "|")
 end
 

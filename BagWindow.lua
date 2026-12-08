@@ -1047,6 +1047,7 @@ end
 -- Geeft { [sectie] = { groups = {...}, byKey = {...} } } en het aantal verborgen items.
 local function GroupItems(items)
 	local bySection, hiddenCount = {}, 0
+	local together = ns.DB.merge and ns.StacksTogether() -- uit = elke stapel een eigen vakje (#34)
 	for _, e in ipairs(items) do
 		local sec = SectionOf(e)
 		if sec == "hidden" then hiddenCount = hiddenCount + 1 end
@@ -1054,7 +1055,7 @@ local function GroupItems(items)
 		if not s then s = { groups = {}, byKey = {} }; bySection[sec] = s end
 		-- zelf gesplitst: elke stapel een eigen vakje, zodat je er één kunt handelen, banken of veilen
 		local apart = ns.splitKeep[e.itemID]
-		local key = (ns.DB.merge and e.maxStack > 1 and not apart) and ("i" .. e.itemID) or ("s" .. e.bag .. ":" .. e.slot)
+		local key = (together and e.maxStack > 1 and not apart) and ("i" .. e.itemID) or ("s" .. e.bag .. ":" .. e.slot)
 		local g = s.byKey[key]
 		if not g then
 			g = { key = key, slots = {}, count = 0, quality = e.quality, name = e.name, link = e.link, itemID = e.itemID, price = e.price, value = 0, ahValue = 0 }

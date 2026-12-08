@@ -381,6 +381,24 @@ function ViewLayout()
 				h:SetPoint("TOPLEFT", viewer.content, "TOPLEFT", 0, -y)
 				h:SetText(titles[key])
 				y = y + 18
+				-- "Show stacks together" uit (#34): elke onthouden stapel een eigen vakje.
+				-- Oude snapshots zonder r.st: één vakje tot de tas/bank opnieuw onthouden is.
+				if not ns.StacksTogether() then
+					local split = {}
+					for _, r in ipairs(list) do
+						if r.st and #r.st > 1 then
+							for _, n in ipairs(r.st) do
+								local c = {}
+								for k, v in pairs(r) do c[k] = v end
+								c.n, c.st = n, nil
+								split[#split + 1] = c
+							end
+						else
+							split[#split + 1] = r
+						end
+					end
+					list = split
+				end
 				for idx, r in ipairs(list) do
 					nt = nt + 1
 					local t = ViewTile(nt)

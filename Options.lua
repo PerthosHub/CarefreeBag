@@ -252,6 +252,18 @@ local function BuildAdvanced()
 			if ns.SetHideBagSlots then ns.SetHideBagSlots(v) end
 		end)
 	y = y - ROW_H
+	-- Stapels samen tonen (#34): alleen het tonen; halve stapels samenvoegen blijft (Chores.lua)
+	config.stacksCb = AddCheck(adv, 4, y, T("Show stacks together"),
+		T("More stacks of the same item share one slot, with the number of stacks on it. Off = every stack gets its own slot, also in the bank panel. Half stacks are still merged in your bags. Only for this character."),
+		function() return ns.StacksTogether() end, function(v)
+			local ch = ns.CharEntry()
+			if not ch then return end
+			ch.stacksApart = (not v) or nil
+			Log("stacks together: " .. (v and "on" or "off"))
+			if ns.Refresh then ns.Refresh() end
+			if ns.ViewRefresh then ns.ViewRefresh() end -- bankpaneel
+		end)
+	y = y - ROW_H
 	config.advH = -y
 	adv:SetSize(CW - 2 * ns.PAD, config.advH)
 end

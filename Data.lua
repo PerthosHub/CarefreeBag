@@ -245,6 +245,9 @@ local function Snapshot(items)
 		local id = (e.link or e.itemID) .. (e.bound and "b" or "")
 		local r = at[id]
 		if r then
+			-- losse stapels onthouden voor "Show stacks together" uit (bankpaneel, #34)
+			r.st = r.st or { r.n }
+			r.st[#r.st + 1] = e.count
 			r.n = r.n + e.count
 		else
 			r = { id = e.itemID, n = e.count, l = e.link, q = e.quality, i = e.info and e.info.iconFileID,
