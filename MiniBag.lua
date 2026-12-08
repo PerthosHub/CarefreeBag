@@ -259,7 +259,6 @@ local function Setup(b, g)
 	SetItemButtonDesaturated(b, info.isLocked)
 	if ns.StockBadge then pcall(ns.StockBadge, b, g) end
 	if ns.QuestMark then pcall(ns.QuestMark, b, g) end
-	if ns.InvestMark then ns.Try("invest mark", ns.InvestMark, b, g) end
 	pcall(b.UpdateJunkItem, b, info.quality, info.hasNoValue)
 	pcall(b.UpdateCooldown, b, info.iconFileID)
 	if #g.slots > 1 then b.multi:SetText(#g.slots .. "x"); b.multi:Show() else b.multi:Hide() end

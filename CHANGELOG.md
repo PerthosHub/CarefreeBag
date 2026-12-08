@@ -42,13 +42,8 @@
 
 ## 1.15.1
 ### 🔧 Fixes
-- 🔒 **No sell advice on items you can't auction.** Soulbound, account bound and quest items no longer show a sell tip, "Keep it!" or the green glow.
+- 🔒 **No sell advice on items you can't auction.** Soulbound, account bound and quest items no longer show a sell tip.
 - 💰 **Fairer value.** When sorting by value and in the "Bags full" window, these items now count with their vendor price instead of the auction price.
-
-## 1.15.0
-### ✨ New
-- 💎 **"Keep it!" tip for materials that will rise in price (WoW Forever).** Hover an item like Elemental Fire, Black Lotus or Rugged Hide and CarefreeBag tells you what it could be worth around the raid launch (Dec 8-10) or in late December and January, how many times more that is than today's AH price (or the vendor price) and what your stack could bring. Hold Shift for why. It is an estimate, not a promise. The tip disappears when the AH price has already gone up, and after January.
-- 🟢 **Green glow on items to keep (WoW Forever).** Items with the "Keep it!" tip get a green border in your bags, so you spot them without hovering.
 
 ## 1.14.1
 ### 🔧 Fixes

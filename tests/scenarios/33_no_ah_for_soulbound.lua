@@ -44,19 +44,17 @@ check(s:find("Sell", 1, true),"niet-gebonden BoE: verkoopadvies: " .. s)
 s = Tip(9001)
 check(not s:find("Sell", 1, true), "soulbound ring: geen verkoopregel: " .. s)
 s = Tip(7068)
-check(not s:find("Sell", 1, true) and not s:find("Keep it!", 1, true), "soulbound materiaal: geen verkoopregel en geen Keep it: " .. s)
+check(not s:find("Sell", 1, true), "soulbound materiaal: geen verkoopregel: " .. s)
 
--- 3. Geen "Keep it!" en geen groene rand op iets dat gebonden is
-check(NS.InvestAdvice(Tile(7068).group, 20261201) == nil and not Tile(7068).investKeep, "gebonden: geen advies, geen groene rand")
 
--- 4. Hover bij volle tassen: zegt dat de vendorprijs gebruikt wordt
+-- 3. Hover bij volle tassen: zegt dat de vendorprijs gebruikt wordt
 local L = table.concat(NS.PriceLines({ link = "[Worn Ring]", noAH = "bound" }), " ")
 check(L:find("can't be auctioned", 1, true), "prijsregel: niet te veilen: " .. L)
 
 local function Ev(pat) for _, l in ipairs(CarefreeBagDB.events or {}) do if l:find(pat, 1, true) then return true end end end
 check(Ev("no sell advice: item 9001, bound"), "log: waarom er geen regel was")
 
--- 5. Auctionators eigen AH-regels: weg op een gebonden item in onze tas, verder gewoon
+-- 4. Auctionators eigen AH-regels: weg op een gebonden item in onze tas, verder gewoon
 local function Auc(owner)
   SHOWN = {}
   local tip = { GetOwner = function() return owner end }

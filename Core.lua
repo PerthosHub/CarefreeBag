@@ -173,6 +173,7 @@ function ns.Defaults()
 	ns.DB.chars = ns.DB.chars or {}     -- per karakter: { assign = { [itemID] = categorie-key } }
 	ns.DB.hidden = ns.DB.hidden or {}   -- [itemID] = true
 	ns.DB.locked = nil               -- locken is weggehaald in 0.3.0
+	ns.DB.invest = nil               -- AH-prijslog van een weggehaalde functie
 	if not ns.DB.cats then
 		ns.DB.cats = {}
 		for _, id in ipairs(DEFAULT_CATS) do
