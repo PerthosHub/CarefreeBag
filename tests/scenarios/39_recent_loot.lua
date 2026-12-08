@@ -135,10 +135,29 @@ check(NS.MiniIsOpen(), "CFB weer aan: kleine tas terug")
 
 -- Ingelogd in een gevecht met de kleine tas open: na het gevecht gevuld
 for i = 1, 10 do rawset(_G, "CarefreeBagMini" .. i, nil) end -- vakjes van de vorige keer laden weg
+ITEMS[5000] = { name = "Test Ring", quality = 2, stack = 1, bind = 2, icon = 8, class = 4, price = 50 }
+INVENTORY = { [11] = 5000 }
+function GetInventoryItemID(unit, slot) return INVENTORY[slot] end
 COMBAT = true
 Load()
 check(NS.MiniIsOpen() and #Shown() == 0, "in gevecht: open, nog geen vakjes")
 COMBAT = nil
 E("PLAYER_REGEN_ENABLED")
 check(#Shown() > 0, "na het gevecht: vakjes gevuld (" .. #Shown() .. ")")
+
+-- Uitrusting wisselen: het oude stuk in je tas is geen loot (beide volgordes van events)
+NOW = NOW + 10
+INVENTORY[11] = 858; BAGS[1][4] = { itemID = 5000, count = 1 }
+E("PLAYER_EQUIPMENT_CHANGED", 11); E("BAG_UPDATE_DELAYED")
+check(not S(Recent()):find("5000"), "gear uit (event eerst): niet in recent loot: " .. S(Recent()))
+NOW = NOW + 10
+BAGS[1][4] = nil; INVENTORY[11] = 5000
+E("BAG_UPDATE_DELAYED"); E("PLAYER_EQUIPMENT_CHANGED", 11)
+NOW = NOW + 10
+INVENTORY[11] = 858; BAGS[1][4] = { itemID = 5000, count = 1 }
+E("BAG_UPDATE_DELAYED"); E("PLAYER_EQUIPMENT_CHANGED", 11)
+check(not S(Recent()):find("5000"), "gear uit (tas eerst): weer weggehaald: " .. S(Recent()))
+NOW = NOW + 10
+BAGS[1][4].count = 2; E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 5000, "daarna echte loot van hetzelfde item telt wel: " .. S(Recent()))
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))
