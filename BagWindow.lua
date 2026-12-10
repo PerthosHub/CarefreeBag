@@ -157,12 +157,8 @@ local usedItems, usedHeaders, usedPlus = 0, 0, 0
 local showHidden = false -- true = verbergmodus: verborgen groep zichtbaar, klik = verbergen/terughalen
 local inLayout;  ns.layoutPending, inLayout = false, false
 local lastFree, lastItems = {}, {}
--- Zolang het venster open is: hoeveel je van elk item had (laagste stand) en wat erbij kwam.
-local openCounts, freshIDs = nil, {}
-
--- Alle nieuwe items als gezien markeren (tas dicht of beginnen met zoeken).
+-- Alle nieuwe items als gezien markeren (tas dicht of beginnen met zoeken), zoals WoW's tassen.
 local function ClearNew()
-	openCounts, freshIDs = nil, {} -- nil: de volgende opbouw neemt de huidige stand als basis
 	if C_NewItems and C_NewItems.RemoveNewItem then
 		for _, e in ipairs(lastItems) do
 			local okN, isNew = pcall(C_NewItems.IsNewItem, e.bag, e.slot)
@@ -321,38 +317,8 @@ local function NewItemButton(i)
 	b.swapMark:SetPoint("CENTER")
 	b.swapMark:SetSize(ns.TILE * 1.8, ns.TILE * 1.8)
 	b.swapMark:Hide()
-	-- Nieuw item: pulserende gouden rand, tot je er met de muis overheen gaat
-	-- (of de tas sluit). Loot je er daarna meer van, dan knippert het opnieuw.
-	b.newGlow = b:CreateTexture(nil, "OVERLAY", nil, 6)
-	b.newGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-	b.newGlow:SetBlendMode("ADD")
-	b.newGlow:SetVertexColor(1, 0.85, 0.2)
-	b.newGlow:SetPoint("CENTER")
-	b.newGlow:SetSize(ns.TILE * 1.9, ns.TILE * 1.9)
-	b.newGlow:Hide()
-	local okA, ag = pcall(b.newGlow.CreateAnimationGroup, b.newGlow)
-	if okA and ag then
-		ag:SetLooping("BOUNCE")
-		local a = ag:CreateAnimation("Alpha")
-		a:SetFromAlpha(1); a:SetToAlpha(0.25); a:SetDuration(0.6)
-		b.newPulse = ag
-	end
-	b:HookScript("OnEnter", function(self)
-		local g = self.group
-		if not g or not self.newGlow:IsShown() then return end
-		self.newGlow:Hide()
-		if self.newPulse then self.newPulse:Stop() end
-		-- Gezien: huidige stand wordt de nieuwe basis, alle vakjes van dit item niet meer nieuw.
-		local n = 0
-		for _, e in ipairs(lastItems) do
-			if e.itemID == g.itemID then
-				n = n + (e.count or 1)
-				if C_NewItems and C_NewItems.RemoveNewItem then pcall(C_NewItems.RemoveNewItem, e.bag, e.slot) end
-			end
-		end
-		freshIDs[g.itemID] = nil
-		if openCounts then openCounts[g.itemID] = n end
-	end)
+	-- Nieuw item: WoW's eigen rand (UpdateNewItem in SetupItemButton), weg bij aanwijzen of als
+	-- de tas dicht gaat. Geen eigen gloed meer (Johan, 2026-12-10: zo dicht mogelijk bij WoW).
 	b.watch = CreateFrame("Frame", nil, b)
 	b.watch:Hide()
 	b.watch:SetScript("OnUpdate", function()
@@ -925,22 +891,7 @@ local function SetupItemButton(b, g)
 	b.count = e.count
 	SetItemButtonDesaturated(b, info.isLocked)
 	if ns.StockBadge then pcall(ns.StockBadge, b, g) end -- "Keep N" (Stock.lua)
-	pcall(b.UpdateNewItem, b, info.quality)
-	local isNew = false
-	if C_NewItems and C_NewItems.IsNewItem then
-		local okN, n = pcall(C_NewItems.IsNewItem, e.bag, e.slot)
-		isNew = (okN and n) and true or false
-	end
-	-- Ook erbij geloot terwijl de tas open staat (ook als je het item al had).
-	if freshIDs[g.itemID] then isNew = true end
-	if ns.searchText ~= "" then isNew = false end -- tijdens zoeken geen knipperen
-	if b.newGlow then
-		b.newGlow:SetShown(isNew)
-		if isNew then
-			-- niet opnieuw starten bij elke verversing, anders hapert het knipperen
-			if b.newPulse and not (b.newPulse.IsPlaying and b.newPulse:IsPlaying()) then b.newPulse:Play() end
-		elseif b.newPulse then b.newPulse:Stop() end
-	end
+	pcall(b.UpdateNewItem, b, info.quality) -- WoW's eigen "nieuw"-rand
 	-- quest-items: "!" + blauwe gloed (start een quest), "?" (niet in je questlog). QuestItems.lua.
 	if ns.QuestMark then pcall(ns.QuestMark, b, g) end
 	pcall(b.UpdateJunkItem, b, info.quality, info.hasNoValue)
@@ -1093,23 +1044,12 @@ end
 -- Knipperen: erbij geloot terwijl het venster open is = meer dan de laagste stand sinds openen
 -- (een drankje drinken en er daarna één looten telt ook als nieuw).
 local function TrackNew(items)
-	local ch, now, present, counts = CharData(), (time and time()) or 0, {}, {}
+	local ch, now, present = CharData(), (time and time()) or 0, {}
 	for _, e in ipairs(items) do
 		present[e.itemID] = true
 		if not ch.seen[e.itemID] then ch.seen[e.itemID] = now end
-		counts[e.itemID] = (counts[e.itemID] or 0) + (e.count or 1)
 	end
 	for id in pairs(ch.seen) do if not present[id] then ch.seen[id] = nil end end
-	if not openCounts then
-		openCounts = counts
-		return
-	end
-	for id, n in pairs(counts) do
-		local was = openCounts[id] or 0
-		if n > was then freshIDs[id] = true end
-		if n < was then openCounts[id] = n end
-	end
-	for id in pairs(openCounts) do if not counts[id] then openCounts[id] = 0 end end
 end
 
 -- Stap 3a: de groepen van één sectie sorteren zoals gekozen (waarde, nieuwste, handmatig).

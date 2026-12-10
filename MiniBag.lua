@@ -9,6 +9,7 @@
 local ADDON, ns = ...
 -- uit eerdere bestanden:
 local CharEntry, Log, Scan, T = ns.CharEntry, ns.Log, ns.Scan, ns.T
+local HideNewLook = ns.HideNewLook -- WoW's "nieuw"-rand: in de mini bag is alles nieuw
 
 local MAX = 10            -- meer vakjes kan niet (optie 3-10)
 local PAD, TOP = 10, 24   -- rand en titelbalk
@@ -244,31 +245,6 @@ local function Groups()
 	return byID
 end
 
--- WoW's eigen "nieuw item"-effect op de tasknop (wit/blauwe rand + flits, weg bij aanwijzen).
--- In de mini bag is alles nieuw, dus nooit tonen (Johan, 2026-12-10). Aanroepen na b:Show(): de
--- knop kan het zelf aanzetten bij het tonen. Geeft terug wat aan stond (voor de log).
--- Alleen verbergen, niet C_NewItems.RemoveNewItem: de grote tas houdt zijn "nieuw"-gloed.
-local NEW_LOOK = { "NewItemTexture", "BattlepayItemTexture", "flash" }
-local NEW_ANIMS = { "newitemglowAnim", "flashAnim" }
-local function HideNewLook(b)
-	local was = {}
-	for _, k in ipairs(NEW_LOOK) do
-		local t = b[k]
-		if type(t) == "table" then
-			if t.IsShown and t:IsShown() then was[#was + 1] = k end
-			if t.Hide then pcall(t.Hide, t) end
-		end
-	end
-	for _, k in ipairs(NEW_ANIMS) do
-		local a = b[k]
-		if type(a) == "table" then
-			if a.IsPlaying and a:IsPlaying() then was[#was + 1] = k end
-			if a.Stop then pcall(a.Stop, a) end
-		end
-	end
-	return was
-end
-ns.MiniHideNewLook = HideNewLook -- (tests)
 
 local function Setup(b, g)
 	local e = g.rep

@@ -48,8 +48,8 @@ end)
 -- moment van de blokkade: welke velden van het aangeklikte vakje en welke WoW-globals zijn door
 -- CFB aangeraakt. Onze eigen namen en velden tellen niet mee, die horen zo.
 -- (UISpecialFrames, dus Escape, is een bekende route die hier niet in staat; zie ook taint.log.)
-local OWN_FIELDS = { count = true, group = true, isCarefreeItem = true, multi = true, newGlow = true,
-	newPulse = true, overlay = true, splitCatch = true, swapMark = true, watch = true,
+local OWN_FIELDS = { count = true, group = true, isCarefreeItem = true, multi = true,
+	overlay = true, splitCatch = true, swapMark = true, watch = true,
 	cfbQuest = true, questKind = true, stockText = true, isMini = true }
 local function Own(k)
 	return OWN_FIELDS[k] or k:find("^Carefree") or k:find("^CAREFREE") or k:find("^SLASH_CAREFREE")

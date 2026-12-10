@@ -55,6 +55,31 @@ function ns.Log(msg)
 	while #ns.DB.log > 300 do table.remove(ns.DB.log, 1) end
 end
 
+-- WoW's eigen "nieuw item"-effect op een tasknop (rand in de kleur van het item + flits, weg bij
+-- aanwijzen) verbergen. Mini bag: daar is alles nieuw. Quest-gloed: die gaat voor. Alleen
+-- verbergen, niet C_NewItems.RemoveNewItem: het item blijft "nieuw" voor de grote tas.
+-- Geeft terug wat aan stond (voor de log). Na b:Show() aanroepen: de knop zet het zelf aan bij tonen.
+local NEW_LOOK = { "NewItemTexture", "BattlepayItemTexture", "flash" }
+local NEW_ANIMS = { "newitemglowAnim", "flashAnim" }
+function ns.HideNewLook(b)
+	local was = {}
+	for _, k in ipairs(NEW_LOOK) do
+		local t = b[k]
+		if type(t) == "table" then
+			if t.IsShown and t:IsShown() then was[#was + 1] = k end
+			if t.Hide then pcall(t.Hide, t) end
+		end
+	end
+	for _, k in ipairs(NEW_ANIMS) do
+		local a = b[k]
+		if type(a) == "table" then
+			if a.IsPlaying and a:IsPlaying() then was[#was + 1] = k end
+			if a.Stop then pcall(a.Stop, a) end
+		end
+	end
+	return was
+end
+
 -- Belangrijke momenten (clams, tassen vol, geblokkeerd door WoW, fouten) apart bewaren in
 -- DB.events (laatste 200), zodat ze later nog terug te lezen zijn, ook als het gewone log al
 -- is doorgeschoven (Johan kan niet altijd meteen uitzoeken wat er gebeurde). Staat ook in het log.

@@ -267,36 +267,16 @@ local w = CarefreeBagFrame.w
 check(w == CarefreeBagDB.maxCols * 41 - 4 + 32, "venster is precies de ingestelde breedte: " .. w)
 check(w <= 16 * 41 - 4 + 32, "maar niet breder dan max 16 kolommen")
 check(CarefreeBagFrame.scrollMax > 0 and CarefreeBagFrame.scrollHint:IsShown(), "daarna scrollen (scrollMax " .. CarefreeBagFrame.scrollMax .. ")")
--- nieuwe items: markering weg bij sluiten
+-- nieuwe items: WoW's eigen rand (UpdateNewItem), geen eigen gloed meer; markering weg bij sluiten
 REMOVED = 0; C_NewItems = { IsNewItem = function() return true end, RemoveNewItem = function() REMOVED = REMOVED + 1 end }
+local updNew = 0
+for i = 1, 300 do local b = _G["CarefreeBagItem" .. i]; if b then b.UpdateNewItem = function() updNew = updNew + 1 end end end
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
-check(CarefreeBagItem1.newGlow:IsShown(), "nieuw item: gouden rand zichtbaar")
-CarefreeBagItem1:Fire("OnEnter")
-check(not CarefreeBagItem1.newGlow:IsShown() and REMOVED >= 1, "na hover: rand weg en niet meer nieuw " .. tostring(CarefreeBagItem1.newGlow:IsShown()) .. " " .. REMOVED)
+check(updNew > 0, "WoW's eigen nieuw-rand wordt bijgewerkt (" .. updNew .. ")")
+check(CarefreeBagItem1.newGlow == nil, "geen eigen gele gloed meer")
 CarefreeBagFrame:Hide()
 check(REMOVED > 0, "bij sluiten worden nieuwe-item-markeringen weggehaald (" .. REMOVED .. ")")
--- geloot terwijl de tas open staat, ook een item dat je al had: knippert tot hover of sluiten
 C_NewItems = { IsNewItem = function() return false end, RemoveNewItem = function() end }
-local function tile(id)
-	for i = 1, 300 do
-		local b = _G["CarefreeBagItem" .. i]
-		if b and b.shown and b.group and b.group.itemID == id then return b end
-	end
-end
-SlashCmdList.CAREFREEBAG("show"); RunTimers()
-check(tile(20002) and not tile(20002).newGlow:IsShown(), "bij openen: oud item knippert niet")
-BAGS[2][1] = { itemID = 20002, count = 1 }; E("BAG_UPDATE_DELAYED"); RunTimers() -- tweede Ding 2 erbij
-check(tile(20002) and tile(20002).newGlow:IsShown(), "item dat je al had, erbij geloot: knippert")
-check(tile(20003) and not tile(20003).newGlow:IsShown(), "ander item knippert niet")
-tile(20002):Fire("OnEnter")
-check(not tile(20002).newGlow:IsShown(), "na hover: knippert niet meer")
-E("BAG_UPDATE_DELAYED"); RunTimers()
-check(not tile(20002).newGlow:IsShown(), "na hover en verversen: blijft uit")
-BAGS[2][5] = { itemID = 20002, count = 1 }; E("BAG_UPDATE_DELAYED"); RunTimers() -- nog een Ding 2
-check(tile(20002).newGlow:IsShown(), "na hover nog meer van hetzelfde geloot: knippert weer")
-CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
-check(not tile(20002).newGlow:IsShown(), "tas dicht en weer open: knippert niet meer")
-CarefreeBagFrame:Hide()
 -- quest: zelf erin slepen
 SlashCmdList.CAREFREEBAG("show"); RunTimers()
 CURSOR = { itemID = 1000 }

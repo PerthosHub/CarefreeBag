@@ -496,8 +496,7 @@ function ns.QuestMark(b, g)
 	local glow = kind == "start" and ns.searchText == ""
 	p.glow:SetShown(glow)
 	if glow then
-		if b.newGlow then b.newGlow:Hide() end -- de quest-gloed gaat voor
-		if b.newPulse then b.newPulse:Stop() end
+		ns.HideNewLook(b) -- de quest-gloed gaat voor WoW's "nieuw"-rand
 		if p.pulse and not (p.pulse.IsPlaying and p.pulse:IsPlaying()) then p.pulse:Play() end
 	elseif p.pulse then
 		p.pulse:Stop()
