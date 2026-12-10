@@ -67,10 +67,13 @@ check(b:GetBagID() == 0 and b:GetID() == 2, "vakje wijst naar de echte tasplek (
 b:Fire("PreClick", "RightButton")
 check(table.concat(CarefreeBagDB.log, "\n"):find("recent loot: right%-click on 2589"), "rechtsklik in de log")
 
--- Op: vakje valt weg
+-- Naar de bank: vakje valt weg (geen spookje)
+NS.bankOpen = true
 BAGS[0][2] = nil
 E("BAG_UPDATE_DELAYED")
-check(S(Shown()) == "4599" and S(Recent()) == "4599", "linnen op: vakje weg: " .. S(Shown()))
+NS.bankOpen = nil
+check(S(Shown()) == "4599" and S(Recent()) == "4599", "linnen naar de bank: vakje weg: " .. S(Shown()))
+check(table.concat(CarefreeBagDB.log, "\n"):find("recent loot: 2589 left your bags %(bank open%), slot removed"), "reden in de log")
 
 -- Laadscherm: tassen even leeg, daarna terug = niets nieuw
 local saved = BAGS[0]; BAGS[0] = { n = 16 }
@@ -182,4 +185,66 @@ end
 local before = HidLines()
 NS.MiniRefresh(); NS.MiniRefresh()
 check(HidLines() == before, "niet elke verversing opnieuw in de log")
+
+-- Verkocht bij de vendor: grijs spookje met muntje, blijft staan; rechtsklik = terugkopen
+ITEMS[6000] = { name = "Shiny Trinket", quality = 0, stack = 20, bind = 0, icon = 9, class = 15, price = 25 }
+BAGS[0].n = 30; E("BAG_UPDATE_DELAYED") -- grotere tas (nieuwe basis), ruimte voor de rest van de test
+BAGS[0][12] = { itemID = 6000, count = 4 }; E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 6000, "trinket vooraan")
+MerchantFrame.shown = true
+BAGS[0][12] = nil; E("BAG_UPDATE_DELAYED")
+local gone = CFC().miniGone or {}
+check(Recent()[1] == 6000 and gone[6000] and gone[6000].k == "sold" and gone[6000].n == 4, "verkocht: blijft vooraan als spookje (x4)")
+local gh = NS.miniGhosts[1]
+check(gh and gh.shown and gh.itemID == 6000 and gh.kind == "sold", "spookje in het eerste vakje")
+check(not _G.CarefreeBagMini1.shown or _G.CarefreeBagMini1.group == nil, "geen echte knop onder het spookje")
+check(table.concat(CarefreeBagDB.log, "\n"):find("recent loot: 6000 sold %(x4%), shown greyed out"), "verkocht in de log")
+-- Terugkopen
+local BOUGHT
+rawset(_G, "GetNumBuybackItems", function() return 2 end)
+rawset(_G, "GetBuybackItemLink", function(i) return i == 2 and "|cff9d9d9d|Hitem:6000::::|h[Shiny Trinket]|h|r" or "|Hitem:2589::|h[x]|h" end)
+rawset(_G, "BuybackItem", function(i) BOUGHT = i; BAGS[0][12] = { itemID = 6000, count = 4 } end)
+gh:Fire("OnClick", "RightButton")
+check(BOUGHT == 2, "rechtsklik koopt terug uit het juiste buyback-vakje")
+E("BAG_UPDATE_DELAYED")
+check(not (CFC().miniGone or {})[6000] and Recent()[1] == 6000 and _G.CarefreeBagMini1.group and _G.CarefreeBagMini1.group.itemID == 6000,
+  "teruggekocht: weer een echt item")
+check(not NS.miniGhosts[1].shown, "spookje weg")
+-- Niet meer in de buyback-lijst: melding, niets gekocht
+MerchantFrame.shown = true
+BAGS[0][12] = nil; E("BAG_UPDATE_DELAYED")
+BOUGHT = nil
+rawset(_G, "GetNumBuybackItems", function() return 0 end)
+NS.miniGhosts[1]:Fire("OnClick", "RightButton")
+check(BOUGHT == nil and table.concat(CarefreeBagDB.log, "\n"):find("buy back 6000: not in the buyback list"), "niet terug te kopen: in de log")
+MerchantFrame.shown = false
+
+-- Opgebruikt (geen vendor open): spookje met kruisje
+BAGS[0][13] = { itemID = 2592, count = 1 }; E("BAG_UPDATE_DELAYED")
+BAGS[0][13] = nil; BAGS[0][8] = nil; BAGS[0][4] = nil; E("BAG_UPDATE_DELAYED")
+check(Recent()[1] == 2592 and CFC().miniGone[2592] and CFC().miniGone[2592].k == "used", "opgebruikt: spookje 'used'")
+
+-- Aantrekken: gewoon weg
+NOW = NOW + 10
+BAGS[0][14] = { itemID = 5000, count = 1 }; E("BAG_UPDATE_DELAYED")
+local had5000 = false
+for _, id in ipairs(Recent()) do if id == 5000 then had5000 = true end end
+check(had5000, "ring in de lijst")
+for b = 0, 1 do for s, it in pairs(BAGS[b]) do if type(it) == "table" and it.itemID == 5000 then BAGS[b][s] = nil end end end
+INVENTORY[11] = 5000
+E("BAG_UPDATE_DELAYED")
+local still = false
+for _, id in ipairs(Recent()) do if id == 5000 then still = true end end
+check(not still and not CFC().miniGone[5000], "aangetrokken: geen spookje")
+
+-- /reload: spookjes blijven
+Load()
+check(CFC().miniGone[6000] and CFC().miniGone[2592], "na reload: spookjes onthouden")
+check(NS.miniGhosts[1] and NS.miniGhosts[1].shown and NS.miniGhosts[1].itemID == 2592, "na reload: spookje getekend")
+-- Nieuwe loot duwt spookjes er aan de achterkant uit (lijst max 10)
+for i = 1, 10 do
+  ITEMS[7000 + i] = { name = "Junk " .. i, quality = 0, stack = 1, bind = 0, icon = 1, class = 15, price = 1 }
+  BAGS[0][14 + i] = { itemID = 7000 + i, count = 1 }; E("BAG_UPDATE_DELAYED")
+end
+check(not CFC().miniGone[6000] and not CFC().miniGone[2592], "eruit geduwd: spookjes vergeten")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

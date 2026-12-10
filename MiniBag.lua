@@ -1,7 +1,8 @@
 -- CarefreeBag: MiniBag.lua
 -- "Recent loot": een klein venster met de laatste items die erbij kwamen (loot, quest, kopen,
 -- post, trade, bank). Eén vakje per item; komt er meer van bij, dan gaat het weer naar voren.
--- Op (gebruikt, verkocht, naar de bank) = vakje valt weg. Open/dicht via het icoontje in de grote
+-- Verkocht of opgebruikt = grijs "spookje" met icoontje (rechtsklik bij de vendor = terugkopen);
+-- naar de bank, post, handel of aangetrokken = vakje valt weg. Open/dicht via het icoontje in de grote
 -- tas en het kruisje; B en de rugzakknop blijven alleen de grote tas openen (Johan, 2026-12-08).
 -- De vakjes zijn WoW's eigen tasvak-knoppen (zoals in BagWindow.lua): rechtsklik, slepen en
 -- vernietigen werken zoals in Blizzards tas.
@@ -17,7 +18,7 @@ local mini                -- het venster (nil tot het gebouwd is)
 local buttons, slotTiles, bagParents = {}, {}, {}
 local lastCounts          -- [itemID] = aantal bij de vorige keer kijken; nil = nog geen basis
 local lastShape           -- welke tassen met hoeveel vakjes (bij verandering: nieuwe basis)
-local shownN = -1         -- hoeveel vakjes gevuld (alleen bij verandering in de log, geen regel per loot)
+local shownN = ""         -- "gevuld/grijs" (alleen bij verandering in de log, geen regel per loot)
 local lastHidNew = 0      -- vakjes met WoW's "nieuw"-effect (log alleen bij verandering)
 local madeInCombat = {}   -- vakjes die toch in een gevecht gemaakt zijn (voor de "blocked"-regel)
 
@@ -32,6 +33,21 @@ local function Recent()
 	if not ch then return nil, nil end
 	ch.miniRecent = ch.miniRecent or {}
 	return ch.miniRecent, ch
+end
+
+-- "Spookjes" (Johan, 2026-12-10): verkocht of opgebruikt = vakje blijft staan, grijs met een
+-- icoontje erover, tot nieuwe loot het eruit duwt. [itemID] = { k = "sold"/"used", n = aantal }.
+-- Naar de bank, post, handel, AH of aantrekken = gewoon weg (zoals vroeger).
+local function Gone()
+	local ch = CharEntry()
+	if not ch then return {} end
+	ch.miniGone = ch.miniGone or {}
+	return ch.miniGone
+end
+
+local function FrameShown(name)
+	local f = _G[name]
+	return f and f.IsShown and f:IsShown() or false
 end
 
 ---------------------------------------------------------------------------
@@ -84,11 +100,30 @@ local function SnapGear()
 	for slot = 1, GEAR_SLOTS do equipped[slot] = InvID(slot) end
 end
 
--- Nieuw item vooraan; hetzelfde item maar één keer in de lijst.
+-- Waarom is een item helemaal uit je tassen? "sold"/"used" = spookje; nil + reden = gewoon weg.
+local function GoneWhy(id)
+	if FrameShown("MerchantFrame") then return "sold" end
+	for _, name in ipairs({ "BankFrame", "MailFrame", "TradeFrame", "AuctionFrame", "AuctionHouseFrame", "GuildBankFrame" }) do
+		if FrameShown(name) then return nil, name .. " open" end
+	end
+	if ns.bankOpen then return nil, "bank open" end
+	if ns.mail and ns.mail.busy then return nil, "mail busy" end
+	for slot = 1, GEAR_SLOTS do
+		if InvID(slot) == id then return nil, "equipped" end
+	end
+	return "used"
+end
+
+-- Nieuw item vooraan; hetzelfde item maar één keer in de lijst. Weer echt = geen spookje meer.
 local function PutFront(list, id)
+	local gone = Gone()
+	gone[id] = nil
 	for i = #list, 1, -1 do if list[i] == id then table.remove(list, i) end end
 	table.insert(list, 1, id)
-	while #list > MAX do table.remove(list) end
+	while #list > MAX do
+		local old = table.remove(list)
+		gone[old] = nil
+	end
 end
 
 local function Track()
@@ -96,6 +131,7 @@ local function Track()
 	local list = Recent()
 	if not list then return end
 	local counts, n, shape = CountAll()
+	local before = lastCounts -- nil = eerste keer kijken: dan weten we niet waarom iets weg is
 	local onCursor = CursorID()
 	-- Gesplitst of opgepakt: de stapel is even kleiner, maar niet weg. Basis niet verlagen,
 	-- anders lijkt het neerleggen straks nieuwe loot.
@@ -133,10 +169,30 @@ local function Track()
 		end
 		lastCounts = counts
 	end
-	-- Op = weg uit de lijst (de rest schuift op).
+	-- Helemaal op: verkocht of opgebruikt = spookje; bank/post/handel/aantrekken = weg (de rest schuift op).
+	local gone = Gone()
+	local inList = {}
 	for i = #list, 1, -1 do
-		if not counts[list[i]] then table.remove(list, i) end
+		local id = list[i]
+		if counts[id] then
+			if gone[id] then gone[id] = nil; Log("recent loot: " .. id .. " is back in your bags, no longer a ghost") end
+			inList[id] = true
+		elseif gone[id] then
+			inList[id] = true
+		else
+			local why, where
+			if before then why, where = GoneWhy(id) else where = "gone before login" end
+			if why then
+				gone[id] = { k = why, n = before[id] or 1 }
+				inList[id] = true
+				Log("recent loot: " .. id .. " " .. (why == "sold" and "sold" or "used up") .. " (x" .. gone[id].n .. "), shown greyed out")
+			else
+				table.remove(list, i)
+				Log("recent loot: " .. id .. " left your bags (" .. tostring(where) .. "), slot removed")
+			end
+		end
 	end
+	for id in pairs(gone) do if not inList[id] then gone[id] = nil end end
 	if mini and mini:IsShown() and ns.MiniRefresh then ns.MiniRefresh() end
 end
 ns.MiniTrack = Track -- (tests)
@@ -269,6 +325,85 @@ local function Setup(b, g)
 	return HideNewLook(b)
 end
 
+---------------------------------------------------------------------------
+-- Spookjes: verkocht of opgebruikt (geen echte tasplek meer, dus een gewone knop)
+---------------------------------------------------------------------------
+
+local ghosts = {}
+ns.miniGhosts = ghosts -- (tests)
+local MARK = { sold = "Interface\\Buttons\\UI-GroupLoot-Coin-Up", used = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" }
+
+local function BuybackIndex(id)
+	if not (GetNumBuybackItems and GetBuybackItemLink) then return nil end
+	local ok, n = pcall(GetNumBuybackItems)
+	for i = (ok and n or 0), 1, -1 do -- hoogste nummer = laatst verkocht
+		local link = GetBuybackItemLink(i)
+		if link and tonumber(link:match("item:(%d+)")) == id then return i end
+	end
+end
+
+-- Rechtsklik bij de vendor = terugkopen via WoW's eigen Buyback.
+local function BuyBack(id)
+	if not FrameShown("MerchantFrame") then
+		Log("recent loot: buy back " .. id .. ": not at a vendor")
+		return
+	end
+	local i = BuybackIndex(id)
+	if not i or not BuybackItem then
+		Log("recent loot: buy back " .. id .. ": not in the buyback list")
+		if UIErrorsFrame then UIErrorsFrame:AddMessage(T("This item is no longer in the vendor's buyback list."), 1, 0.1, 0.1) end
+		return
+	end
+	Log("recent loot: buy back " .. id .. " (buyback slot " .. i .. ")")
+	if ns.StatsCount then ns.StatsCount("mb") end
+	BuybackItem(i)
+end
+ns.MiniBuyBack = BuyBack -- (tests)
+
+local function NewGhost(i)
+	local gb = CreateFrame("Button", nil, mini)
+	gb:SetSize(ns.TILE, ns.TILE)
+	gb.icon = gb:CreateTexture(nil, "ARTWORK")
+	gb.icon:SetAllPoints(gb)
+	gb.countText = gb:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	gb.countText:SetPoint("BOTTOMRIGHT", gb, "BOTTOMRIGHT", -3, 3)
+	gb.mark = gb:CreateTexture(nil, "OVERLAY")
+	gb.mark:SetSize(ns.TILE * 0.6, ns.TILE * 0.6)
+	gb.mark:SetPoint("CENTER", gb, "CENTER", 0, 0)
+	if gb.RegisterForClicks then gb:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+	gb:SetScript("OnEnter", function(self)
+		if not self.itemID then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		if not pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID) then GameTooltip:AddLine(tostring(self.itemID)) end
+		if self.kind == "sold" then
+			GameTooltip:AddLine(T("Sold"), 1, 0.82, 0)
+			if FrameShown("MerchantFrame") then GameTooltip:AddLine(T("Right-click: buy back"), 0.4, 0.85, 1) end
+		else
+			GameTooltip:AddLine(T("Used up"), 1, 0.82, 0)
+		end
+		GameTooltip:Show()
+	end)
+	gb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	gb:SetScript("OnClick", function(self, button)
+		Log("recent loot: " .. tostring(button) .. " on ghost " .. tostring(self.itemID) .. " (" .. tostring(self.kind) .. ")")
+		if button == "RightButton" and self.kind == "sold" and self.itemID then BuyBack(self.itemID) end
+	end)
+	gb:Hide()
+	ghosts[i] = gb
+	return gb
+end
+
+local function SetupGhost(gb, id, info)
+	gb.itemID, gb.kind = id, info.k
+	local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id)) or 134400
+	gb.icon:SetTexture(icon)
+	if gb.icon.SetDesaturated then gb.icon:SetDesaturated(true) end
+	if gb.icon.SetAlpha then gb.icon:SetAlpha(0.45) end
+	gb.countText:SetText((info.n or 1) > 1 and tostring(info.n) or "")
+	gb.mark:SetTexture(MARK[info.k] or MARK.used)
+	gb:Show()
+end
+
 local function Place(n)
 	local w = 2 * PAD + n * ns.TILE + (n - 1) * ns.GAP
 	mini:SetSize(w, TOP + ns.TILE + PAD)
@@ -291,12 +426,15 @@ function ns.MiniRefresh()
 	local n = ns.MiniSlots()
 	Place(n)
 	local list = Recent() or {}
+	local gone = Gone()
 	local byID = Groups()
-	local ids, used = {}, 0
+	local ids, used, nGhost = {}, 0, 0
 	local hidNew, hidWhat = 0, {}
+	local isGhost = {} -- [vakje] = true als daar een spookje staat
 	for _, id in ipairs(list) do
+		if used >= n then break end
 		local g = byID[id]
-		if g and used < n then
+		if g then
 			used = used + 1
 			local b = buttons[used]
 			if b then
@@ -309,16 +447,30 @@ function ns.MiniRefresh()
 				end
 				ids[#ids + 1] = tostring(id)
 			end
+		elseif gone[id] then
+			used = used + 1
+			nGhost = nGhost + 1
+			isGhost[used] = true
+			local gb = ghosts[used] or NewGhost(used)
+			gb:ClearAllPoints()
+			gb:SetPoint("TOPLEFT", slotTiles[used], "TOPLEFT", 0, 0)
+			SetupGhost(gb, id, gone[id])
+			ids[#ids + 1] = id .. "(" .. gone[id].k .. ")"
 		end
 	end
-	for i = used + 1, MAX do
+	for i = 1, MAX do
 		local b = buttons[i]
-		if b then b.group = nil; b:Hide() end
+		if b and (i > used or isGhost[i]) then b.group = nil; b:Hide() end
+		local gb = ghosts[i]
+		if gb and not isGhost[i] then gb.itemID = nil; gb:Hide() end
 	end
-	if used > 0 and #buttons == 0 then ns.Note("recent loot", "items not shown: buttons not made yet (combat)") end
-	if #ids ~= shownN then
-		shownN = #ids
-		Log("recent loot: " .. #ids .. " of " .. n .. " slots filled" .. (#ids > 0 and (" (" .. table.concat(ids, ",") .. ")") or ""))
+	if used > nGhost and #buttons == 0 then ns.Note("recent loot", "items not shown: buttons not made yet (combat)") end
+	-- Alleen loggen als het aantal (gevuld/grijs) verandert, geen regel per loot.
+	local shownKey = #ids .. "/" .. nGhost
+	if shownKey ~= shownN then
+		shownN = shownKey
+		Log("recent loot: " .. #ids .. " of " .. n .. " slots filled" .. (nGhost > 0 and (", " .. nGhost .. " greyed out") or "")
+			.. (#ids > 0 and (" (" .. table.concat(ids, ",") .. ")") or ""))
 	end
 	-- WoW's "nieuw"-effect verborgen: alleen loggen als het aantal verandert (geen regel per verversing).
 	if hidNew ~= lastHidNew then

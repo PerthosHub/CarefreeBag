@@ -98,7 +98,8 @@ end
 -- Teller per functie (aangeroepen vanuit Loot/Chores/Mail/BankPanel/BagWindow/BagSwap):
 -- ls/lp/ll = Bags full-paneel getoond/Pick up/Leave all, sl/sg = Auto Sell keer/koper,
 -- cm = mail naar alts via CFB, bk = Bank & alts, sr = zoeken, dr = naar een groep gesleept, sw = tas gewisseld,
--- tr = rechtsklik bij traden die extra stapels toevoegde, mo/mr = Recent loot geopend/rechtsklik erin.
+-- tr = rechtsklik bij traden die extra stapels toevoegde, mo/mr = Recent loot geopend/rechtsklik erin,
+-- mb = verkocht item teruggekocht via Recent loot.
 function ns.StatsCount(key, n)
 	if not Sharing() then return end
 	local s = Stats()
@@ -568,7 +569,7 @@ function ns.StatsPending()
 		or next(s.f or {}) ~= nil
 end
 
-local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "mo", "mr", "tm" }
+local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "mo", "mr", "mb", "tm" }
 
 -- Gamepad (#29): gp = gamepad aan, cp = ConsolePort geladen, pb = controllerknoppen voor de tassen.
 local function PadFields()
