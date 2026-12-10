@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+### 🔧 Fixes
+- ✨ **New items look like in WoW.** New items now get WoW's own border in the color of the item, instead of the blinking yellow glow. It goes away when you point at the item or close your bags.
+- 🎒 **Recent loot stays calm.** The small Recent loot bag no longer shows a border on its items: everything in it is new anyway.
+
 ## 1.18.0
 ### ✨ New
 - 🏦 **To Bank group.** A new fixed group: drop items in it, and they go into the bank by themselves when you open the bank. Turn it on in the options, under the groups.
