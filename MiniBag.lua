@@ -100,6 +100,14 @@ local function SnapGear()
 	for slot = 1, GEAR_SLOTS do equipped[slot] = InvID(slot) end
 end
 
+-- Naam van een item (voor tooltip-reserve en log); nil als WoW hem nog niet kent.
+local function ItemName(id)
+	local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+	if not get then return nil end
+	local ok, name = pcall(get, id)
+	return ok and name or nil
+end
+
 -- Waarom is een item helemaal uit je tassen? "sold"/"used" = spookje; nil + reden = gewoon weg.
 local function GoneWhy(id)
 	if FrameShown("MerchantFrame") then return "sold" end
@@ -183,9 +191,11 @@ local function Track()
 			local why, where
 			if before then why, where = GoneWhy(id) else where = "gone before login" end
 			if why then
-				gone[id] = { k = why, n = before[id] or 1 }
+				local name = ItemName(id)
+				gone[id] = { k = why, n = before[id] or 1, name = name }
 				inList[id] = true
-				Log("recent loot: " .. id .. " " .. (why == "sold" and "sold" or "used up") .. " (x" .. gone[id].n .. "), shown greyed out")
+				Log("recent loot: " .. id .. " " .. (name and ("[" .. name .. "] ") or "") .. (why == "sold" and "sold" or "used up")
+					.. " (x" .. gone[id].n .. "), shown greyed out")
 			else
 				table.remove(list, i)
 				Log("recent loot: " .. id .. " left your bags (" .. tostring(where) .. "), slot removed")
@@ -331,6 +341,7 @@ end
 
 local ghosts = {}
 ns.miniGhosts = ghosts -- (tests)
+local lastHover -- laatst aangewezen spookje (log alleen bij verandering)
 local MARK = { sold = "Interface\\Buttons\\UI-GroupLoot-Coin-Up", used = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" }
 
 local function BuybackIndex(id)
@@ -367,21 +378,32 @@ local function NewGhost(i)
 	gb.icon:SetAllPoints(gb)
 	gb.countText = gb:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
 	gb.countText:SetPoint("BOTTOMRIGHT", gb, "BOTTOMRIGHT", -3, 3)
+	-- Klein icoontje linksonder: het item zelf moet herkenbaar blijven (Johan, 2026-12-10).
 	gb.mark = gb:CreateTexture(nil, "OVERLAY")
-	gb.mark:SetSize(ns.TILE * 0.6, ns.TILE * 0.6)
-	gb.mark:SetPoint("CENTER", gb, "CENTER", 0, 0)
+	gb.mark:SetSize(ns.TILE * 0.45, ns.TILE * 0.45)
+	gb.mark:SetPoint("BOTTOMLEFT", gb, "BOTTOMLEFT", 1, 1)
+	-- Boven het lege vakje (dat heeft een eigen tooltip), anders pakt dat de muis.
+	if gb.SetFrameLevel and mini.GetFrameLevel then gb:SetFrameLevel(mini:GetFrameLevel() + 5) end
 	if gb.RegisterForClicks then gb:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 	gb:SetScript("OnEnter", function(self)
 		if not self.itemID then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-		if not pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID) then GameTooltip:AddLine(tostring(self.itemID)) end
+		local okTip = pcall(GameTooltip.SetItemByID, GameTooltip, self.itemID)
+		if not okTip then GameTooltip:AddLine(self.name or tostring(self.itemID)) end
+		GameTooltip:AddLine(" ")
 		if self.kind == "sold" then
 			GameTooltip:AddLine(T("Sold"), 1, 0.82, 0)
 			if FrameShown("MerchantFrame") then GameTooltip:AddLine(T("Right-click: buy back"), 0.4, 0.85, 1) end
 		else
 			GameTooltip:AddLine(T("Used up"), 1, 0.82, 0)
+			GameTooltip:AddLine(T("No longer in your bags: used, read, turned in or destroyed."), 1, 1, 1, true)
 		end
 		GameTooltip:Show()
+		-- Log: per spookje één keer (niet bij elke keer aanwijzen)
+		if lastHover ~= self.itemID then
+			lastHover = self.itemID
+			Log("recent loot: hover ghost " .. self.itemID .. " (" .. tostring(self.kind) .. "), item tooltip " .. (okTip and "ok" or "failed"))
+		end
 	end)
 	gb:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	gb:SetScript("OnClick", function(self, button)
@@ -397,8 +419,9 @@ local function SetupGhost(gb, id, info)
 	gb.itemID, gb.kind = id, info.k
 	local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id)) or 134400
 	gb.icon:SetTexture(icon)
+	gb.name = info.name
 	if gb.icon.SetDesaturated then gb.icon:SetDesaturated(true) end
-	if gb.icon.SetAlpha then gb.icon:SetAlpha(0.45) end
+	if gb.icon.SetAlpha then gb.icon:SetAlpha(0.75) end -- grijs maar herkenbaar
 	gb.countText:SetText((info.n or 1) > 1 and tostring(info.n) or "")
 	gb.mark:SetTexture(MARK[info.k] or MARK.used)
 	gb:Show()

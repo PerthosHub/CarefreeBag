@@ -198,7 +198,12 @@ check(Recent()[1] == 6000 and gone[6000] and gone[6000].k == "sold" and gone[600
 local gh = NS.miniGhosts[1]
 check(gh and gh.shown and gh.itemID == 6000 and gh.kind == "sold", "spookje in het eerste vakje")
 check(not _G.CarefreeBagMini1.shown or _G.CarefreeBagMini1.group == nil, "geen echte knop onder het spookje")
-check(table.concat(CarefreeBagDB.log, "\n"):find("recent loot: 6000 sold %(x4%), shown greyed out"), "verkocht in de log")
+check(table.concat(CarefreeBagDB.log, "\n"):find("recent loot: 6000 %[Shiny Trinket%] sold %(x4%), shown greyed out"), "verkocht in de log, met naam")
+check(CFC().miniGone[6000].name == "Shiny Trinket", "naam onthouden")
+gh:Fire("OnEnter"); gh:Fire("OnEnter")
+local hovers = 0
+for _, l in ipairs(CarefreeBagDB.log) do if l:find("hover ghost 6000 %(sold%), item tooltip ok") then hovers = hovers + 1 end end
+check(hovers == 1, "aanwijzen: één keer in de log (" .. hovers .. ")")
 -- Terugkopen
 local BOUGHT
 rawset(_G, "GetNumBuybackItems", function() return 2 end)
