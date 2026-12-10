@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0
+### ✨ New
+- 🪙 **See what you just sold.** In Recent loot, items you sell stay in their slot, greyed out with a small coin. Point at one to see the item.
+- 🔁 **Buy it back in one click.** Still at the vendor? Right-click a sold item in Recent loot to buy it back.
+- ❌ **See what you used up.** Items you used, read, turned in or destroyed stay greyed out with a small cross. New loot pushes them out.
+
 ## 1.18.1
 ### 🔧 Fixes
 - ✨ **New items look like in WoW.** New items now get WoW's own border in the color of the item, instead of the blinking yellow glow. It goes away when you point at the item or close your bags.
