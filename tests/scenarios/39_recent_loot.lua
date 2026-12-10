@@ -160,4 +160,26 @@ check(not S(Recent()):find("5000"), "gear uit (tas eerst): weer weggehaald: " ..
 NOW = NOW + 10
 BAGS[1][4].count = 2; E("BAG_UPDATE_DELAYED")
 check(Recent()[1] == 5000, "daarna echte loot van hetzelfde item telt wel: " .. S(Recent()))
+
+-- WoW's eigen "nieuw"-effect op de knop (rand + flits): in de mini bag nooit tonen (alles is daar nieuw)
+local b1 = _G.CarefreeBagMini1
+local playing = true
+b1.NewItemTexture = CreateFrame("Frame"); b1.NewItemTexture:Show()
+b1.newitemglowAnim = { IsPlaying = function() return playing end, Stop = function() playing = false end }
+-- zoals WoW: de knop zet het effect zelf weer aan bij het tonen
+b1:SetScript("OnShow", function(self) self.NewItemTexture:Show() end)
+b1:Hide()
+BAGS[1][4].count = 3; E("BAG_UPDATE_DELAYED")
+check(b1.shown and not b1.NewItemTexture.shown, "nieuw-rand verborgen in de mini bag")
+check(not playing, "nieuw-gloed gestopt")
+local logText = table.concat(CarefreeBagDB.log, "\n")
+check(logText:find("recent loot: hid new%-item glow %(NewItemTexture,newitemglowAnim%) on 1 slots"), "in de log, met wat er aan stond")
+local function HidLines()
+  local n = 0
+  for _, l in ipairs(CarefreeBagDB.log) do if l:find("hid new%-item") then n = n + 1 end end
+  return n
+end
+local before = HidLines()
+NS.MiniRefresh(); NS.MiniRefresh()
+check(HidLines() == before, "niet elke verversing opnieuw in de log")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

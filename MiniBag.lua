@@ -17,6 +17,7 @@ local buttons, slotTiles, bagParents = {}, {}, {}
 local lastCounts          -- [itemID] = aantal bij de vorige keer kijken; nil = nog geen basis
 local lastShape           -- welke tassen met hoeveel vakjes (bij verandering: nieuwe basis)
 local shownN = -1         -- hoeveel vakjes gevuld (alleen bij verandering in de log, geen regel per loot)
+local lastHidNew = 0      -- vakjes met WoW's "nieuw"-effect (log alleen bij verandering)
 local madeInCombat = {}   -- vakjes die toch in een gevecht gemaakt zijn (voor de "blocked"-regel)
 
 -- Instelling: aantal vakjes (account-breed), 3 tot 10.
@@ -243,6 +244,32 @@ local function Groups()
 	return byID
 end
 
+-- WoW's eigen "nieuw item"-effect op de tasknop (wit/blauwe rand + flits, weg bij aanwijzen).
+-- In de mini bag is alles nieuw, dus nooit tonen (Johan, 2026-12-10). Aanroepen na b:Show(): de
+-- knop kan het zelf aanzetten bij het tonen. Geeft terug wat aan stond (voor de log).
+-- Alleen verbergen, niet C_NewItems.RemoveNewItem: de grote tas houdt zijn "nieuw"-gloed.
+local NEW_LOOK = { "NewItemTexture", "BattlepayItemTexture", "flash" }
+local NEW_ANIMS = { "newitemglowAnim", "flashAnim" }
+local function HideNewLook(b)
+	local was = {}
+	for _, k in ipairs(NEW_LOOK) do
+		local t = b[k]
+		if type(t) == "table" then
+			if t.IsShown and t:IsShown() then was[#was + 1] = k end
+			if t.Hide then pcall(t.Hide, t) end
+		end
+	end
+	for _, k in ipairs(NEW_ANIMS) do
+		local a = b[k]
+		if type(a) == "table" then
+			if a.IsPlaying and a:IsPlaying() then was[#was + 1] = k end
+			if a.Stop then pcall(a.Stop, a) end
+		end
+	end
+	return was
+end
+ns.MiniHideNewLook = HideNewLook -- (tests)
+
 local function Setup(b, g)
 	local e = g.rep
 	local info = e.info
@@ -263,6 +290,7 @@ local function Setup(b, g)
 	pcall(b.UpdateCooldown, b, info.iconFileID)
 	if #g.slots > 1 then b.multi:SetText(#g.slots .. "x"); b.multi:Show() else b.multi:Hide() end
 	b:Show()
+	return HideNewLook(b)
 end
 
 local function Place(n)
@@ -289,6 +317,7 @@ function ns.MiniRefresh()
 	local list = Recent() or {}
 	local byID = Groups()
 	local ids, used = {}, 0
+	local hidNew, hidWhat = 0, {}
 	for _, id in ipairs(list) do
 		local g = byID[id]
 		if g and used < n then
@@ -297,7 +326,11 @@ function ns.MiniRefresh()
 			if b then
 				b:ClearAllPoints()
 				b:SetPoint("TOPLEFT", slotTiles[used], "TOPLEFT", 0, 0)
-				Setup(b, g)
+				local was = Setup(b, g)
+				if #was > 0 then
+					hidNew = hidNew + 1
+					for _, k in ipairs(was) do hidWhat[k] = true end
+				end
 				ids[#ids + 1] = tostring(id)
 			end
 		end
@@ -310,6 +343,16 @@ function ns.MiniRefresh()
 	if #ids ~= shownN then
 		shownN = #ids
 		Log("recent loot: " .. #ids .. " of " .. n .. " slots filled" .. (#ids > 0 and (" (" .. table.concat(ids, ",") .. ")") or ""))
+	end
+	-- WoW's "nieuw"-effect verborgen: alleen loggen als het aantal verandert (geen regel per verversing).
+	if hidNew ~= lastHidNew then
+		lastHidNew = hidNew
+		if hidNew > 0 then
+			local what = {}
+			for k in pairs(hidWhat) do what[#what + 1] = k end
+			table.sort(what)
+			Log("recent loot: hid new-item glow (" .. table.concat(what, ",") .. ") on " .. hidNew .. " slots")
+		end
 	end
 	if ns.needInfo and not mini.infoRetry then
 		mini.infoRetry = true
