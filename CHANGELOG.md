@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.1
+### 🔧 Fixes
+- 🎮 **Close your bags with a controller.** When your bags are open, the B button on your controller now closes them.
+- 🧹 **Clearer error reports.** If WoW blocks something, CarefreeBag now notes what was going on at that moment, so it can be fixed faster.
+- 📜 **Shorter log.** Fewer repeated lines in the log.
+
 ## 1.19.0
 ### ✨ New
 - 🪙 **See what you just sold.** In Recent loot, items you sell stay in their slot, greyed out with a small coin. Point at one to see the item.
