@@ -70,3 +70,9 @@ check(Count("pad: button PAD2 while bag open, closes the bag") == 1, "log: B slu
 check(counted.pc == 1, "teller: dicht met B")
 main:Fire("OnGamePadButtonDown", "PAD1"); RunTimers()
 check(Count("pad: button PAD1") == 1, "zelfde knop niet nog een keer in de log")
+
+-- Controller-tasknop: sluit via het venster, en dezelfde druk via de binding mag hem niet weer openen (review 11-12)
+NOW = NOW + 20; PressKey("PADBACK"); RunTimers()
+check(main:IsShown(), "tas open voor de tasknop-test")
+NOW = NOW + 20; main:Fire("OnGamePadButtonDown", "PADBACK"); PressKey("PADBACK"); RunTimers()
+check(not main:IsShown(), "tasknop op de controller: dicht en blijft dicht")

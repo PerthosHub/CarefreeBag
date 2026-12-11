@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.2
+### 🔧 Fixes
+- 🎮 **Bag button on a controller.** The bag button on your controller closes your bags again, instead of opening them right back up.
+
 ## 1.19.1
 ### 🔧 Fixes
 - 🎮 **Close your bags with a controller.** When your bags are open, the B button on your controller now closes them.

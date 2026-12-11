@@ -105,7 +105,7 @@ local function OpenWindows()
 end
 
 -- Korte context bij een blokkade, voor /cfb error én de gebruiksstatistieken (Paco Pacoa kreeg er
--- 71 in 10 dagen, maar WoW zegt alleen "UNKNOWN()"). Geen wisselende getallen als vrije vakjes:
+-- 71 in 10 dagen, maar WoW zegt alleen "UNKNOWN()"). Geen wisselende getallen (vrije vakjes, seconden):
 -- de statistieken tellen per unieke tekst (max 20). Wel: combat, open vensters, laatste klik op een
 -- CFB-vakje (welke knop, welk item, groot of mini, gemaakt in combat) en wat CFB vlak daarvoor deed.
 local function BlockContext(free, now)
@@ -113,9 +113,9 @@ local function BlockContext(free, now)
 	if free and #free == 0 then parts[#parts + 1] = "bags full" end
 	local c = ns.lastClick
 	if c and now - c.t < 15 then
-		parts[#parts + 1] = ("click: %s%s on %s %s %ds ago%s"):format((tostring(c.button):gsub("Button", "")),
+		parts[#parts + 1] = ("click: %s%s on %s %s %s%s"):format((tostring(c.button):gsub("Button", "")),
 			c.shift and "+shift" or "", tostring(c.id), c.frame and c.frame.isMini and "(mini)" or "(bag)",
-			math.floor(now - c.t + 0.5), c.combatMade and ", made in combat" or "")
+			now - c.t < 2 and "just now" or "earlier", c.combatMade and ", made in combat" or "")
 	else
 		parts[#parts + 1] = "no click"
 	end

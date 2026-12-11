@@ -77,6 +77,8 @@ local toggleBtn;  toggleBtn, ns.binding, ns.bindPending = nil, false, false
 
 local function ToggleFromKey()
 	local t = GetTime()
+	-- Net met een controllerknop gesloten (ns.PadListen): dezelfde druk komt ook hier binnen, niet weer openen.
+	if ns.padClosedAt == t then return end
 	lastToggle = t
 	ns.main.why = "bag key"
 	if ns.main:IsShown() then
@@ -217,6 +219,7 @@ local function OnPadButton(self, button)
 		ns.Note("pad", "button " .. button .. " while bag open" .. (close and ", closes the bag" or ""))
 	end
 	if close then
+		ns.padClosedAt = GetTime()
 		self.why = "pad button " .. button
 		self:Hide()
 	end
