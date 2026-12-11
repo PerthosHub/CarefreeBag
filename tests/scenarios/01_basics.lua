@@ -142,6 +142,14 @@ check(CarefreeBagMailPanel.send.text == "Verstuur deze mail" or CarefreeBagMailP
 E("MAIL_CLOSED"); MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
 check(CarefreeBagMailPanel.send.text == "Ja, versturen" and CarefreeBagDB.mailStep == nil, "volgend bezoek: weer automatisch")
 
+-- blokkade: context in de foutmelding (gaat zo ook mee in de statistieken; WoW zegt vaak alleen UNKNOWN())
+MerchantFrame = MerchantFrame or CreateFrame("Frame", "MerchantFrame"); MerchantFrame:Show()
+E("ADDON_ACTION_FORBIDDEN", "CarefreeBag", "UNKNOWN()"); RunTimers()
+local le = tostring(CarefreeBagDB.lastError)
+check(le:find("^ADDON_ACTION_FORBIDDEN: UNKNOWN%(%) %[combat no; open: [^;]*vendor") and (le:find("; no click", 1, true) or le:find("; click: ", 1, true)), "foutmelding met context: " .. le)
+check(not le:find("free slots", 1, true), "geen wisselend aantal vrije vakjes (telt per unieke tekst)")
+MerchantFrame:Hide()
+
 -- opties
 SlashCmdList.CAREFREEBAG(""); RunTimers()
 check(CarefreeBagConfig:IsShown(), "/baglab opent opties")

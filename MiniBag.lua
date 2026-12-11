@@ -166,14 +166,18 @@ local function Track()
 		end
 		table.sort(new) -- vaste volgorde als er meer tegelijk binnenkomt
 		local now = GetTime()
+		local gear = {} -- een set wisselen = 12+ items tegelijk: één logregel (log 11-12)
 		for _, id in ipairs(new) do
 			if fromGear[id] and fromGear[id] >= now then
 				fromGear[id] = nil
-				Log("recent loot: " .. id .. " came from your gear, not marked new")
+				gear[#gear + 1] = id
 			else
 				PutFront(list, id)
 				addedAt[id] = now
 			end
+		end
+		if #gear > 0 then
+			Log("recent loot: " .. #gear .. " item(s) came from your gear, not marked new (" .. table.concat(gear, ",") .. ")")
 		end
 		lastCounts = counts
 	end

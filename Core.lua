@@ -53,6 +53,8 @@ function ns.Log(msg)
 	local stamp = date and date("%d-%m %H:%M:%S") or tostring(GetTime())
 	table.insert(ns.DB.log, stamp .. "  " .. tostring(msg))
 	while #ns.DB.log > 300 do table.remove(ns.DB.log, 1) end
+	-- Laatste regel onthouden: bij een blokkade zeggen we wat CFB vlak daarvoor deed (Start.lua, Blocked).
+	ns.lastLog = { msg = tostring(msg), t = GetTime and GetTime() or 0 }
 end
 
 -- WoW's eigen "nieuw item"-effect op een tasknop (rand in de kleur van het item + flits, weg bij

@@ -88,17 +88,57 @@ local function NoteTaint(frame)
 	ns.Note("taint", line)
 end
 
+-- Welke WoW-vensters open staan (vendor, bank, post, ...), kort.
+local WINDOWS = { { "MerchantFrame", "vendor" }, { "BankFrame", "bank" }, { "MailFrame", "mail" },
+	{ "TradeFrame", "trade" }, { "AuctionHouseFrame", "AH" }, { "AuctionFrame", "AH" }, { "LootFrame", "loot" },
+	{ "GuildBankFrame", "guild bank" }, { "QuestFrame", "quest" }, { "GossipFrame", "gossip" } }
+local function OpenWindows()
+	local list, seen = {}, {}
+	for _, w in ipairs(WINDOWS) do
+		local f = _G[w[1]]
+		if type(f) == "table" and f.IsShown and f:IsShown() and not seen[w[2]] then
+			seen[w[2]] = true
+			list[#list + 1] = w[2]
+		end
+	end
+	return #list > 0 and table.concat(list, ",") or "none"
+end
+
+-- Korte context bij een blokkade, voor /cfb error én de gebruiksstatistieken (Paco Pacoa kreeg er
+-- 71 in 10 dagen, maar WoW zegt alleen "UNKNOWN()"). Geen wisselende getallen als vrije vakjes:
+-- de statistieken tellen per unieke tekst (max 20). Wel: combat, open vensters, laatste klik op een
+-- CFB-vakje (welke knop, welk item, groot of mini, gemaakt in combat) en wat CFB vlak daarvoor deed.
+local function BlockContext(free, now)
+	local parts = { "combat " .. (InCombatLockdown and InCombatLockdown() and "yes" or "no"), "open: " .. OpenWindows() }
+	if free and #free == 0 then parts[#parts + 1] = "bags full" end
+	local c = ns.lastClick
+	if c and now - c.t < 15 then
+		parts[#parts + 1] = ("click: %s%s on %s %s %ds ago%s"):format((tostring(c.button):gsub("Button", "")),
+			c.shift and "+shift" or "", tostring(c.id), c.frame and c.frame.isMini and "(mini)" or "(bag)",
+			math.floor(now - c.t + 0.5), c.combatMade and ", made in combat" or "")
+	else
+		parts[#parts + 1] = "no click"
+	end
+	if SpellIsTargeting and SpellIsTargeting() then parts[#parts + 1] = "targeting" end
+	local l = ns.lastLog
+	if l and now - l.t < 10 then
+		parts[#parts + 1] = ("before: %s"):format(l.msg:gsub("%d%d%d%d+", "#"):sub(1, 40))
+	end
+	return table.concat(parts, "; ")
+end
+ns.BlockContext = BlockContext -- voor de test
+
 -- WoW blokkeerde iets van ons: onthouden voor /cfb error (Chores.lua en Mail.lua reageren er zelf op).
 local function Blocked(event, addon, what)
 	if addon ~= ADDON then return end
-	-- welke tassen-toestand erbij hoorde (voor later terugkijken)
+	local now = GetTime()
+	-- welke toestand erbij hoorde (voor later terugkijken, ook via de statistieken)
 	local okS, _, free = pcall(ns.Scan)
-	local loot = GetNumLootItems and (GetNumLootItems() or 0) or 0
-	ns.SetError(event .. ": " .. tostring(what) .. (okS and free and (" (free slots " .. #free .. ", loot window items " .. loot
-		.. (InCombatLockdown and InCombatLockdown() and ", in combat" or "") .. ")") or ""))
+	local okC, context = pcall(BlockContext, okS and free or nil, now)
+	ns.SetError(event .. ": " .. tostring(what) .. " [" .. (okC and context or "context failed") .. "]")
 	-- Wat deed je vlak daarvoor? (Johan wist het niet meer, 27-11): de laatste klik op een
 	-- CFB-vakje en of WoW op een doel wachtte. Apart genoteerd, zodat de fout zelf gelijk blijft.
-	local c, now = ns.lastClick, GetTime()
+	local c = ns.lastClick
 	local targeting = SpellIsTargeting and SpellIsTargeting() and "yes" or "no"
 	if c and now - c.t < 15 then
 		ns.Note("blocked", ("%s after a %s%s on item %s at %d:%d, %.1f s before, waiting for a target: %s, clam tried: %s, button made in combat: %s"):format(

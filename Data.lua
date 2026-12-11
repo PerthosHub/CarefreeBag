@@ -79,7 +79,7 @@ function ns.NoAH(e)
 	return nil
 end
 
-local noAdvice = {} -- itemID: al in de log dat er daarom geen verkoopregel was
+local noAdvice = {} -- reden: al in de log dat er daarom geen verkoopregel was
 
 local function AddAHLines(tt, g)
 	if not g then return end
@@ -87,9 +87,10 @@ local function AddAHLines(tt, g)
 	if not each then return end
 	local reason = ns.NoAH(g.rep or g)
 	if reason then
-		if g.itemID and not noAdvice[g.itemID] then
-			noAdvice[g.itemID] = true
-			ns.Note("ah", ("no sell advice: item %s, %s"):format(tostring(g.itemID), reason))
+		-- Eén keer per reden per sessie, alleen in het gewone log: per item vulde dit DB.events (log 11-12).
+		if g.itemID and not noAdvice[reason] then
+			noAdvice[reason] = true
+			Log(("ah: no sell advice on %s items (first: %s)"):format(reason, tostring(g.itemID)))
 		end
 		return
 	end
@@ -115,14 +116,14 @@ end
 -- andere plekken en bij andere items blijft Auctionator gewoon zichzelf. Hernoemt Auctionator
 -- deze functies, dan doen we niets (en staat de regel er weer).
 local AUCTION_TIPS = { "AddAuctionTip", "AddAuctionMeanTip", "AddAuctionAgeTip" }
-local hidden = {} -- itemID: al in de log
+local hidden = {} -- reden: al in de log (één keer per sessie, niet per item: dat vulde DB.events)
 local function HideForTile(tt)
 	local owner = tt and tt.GetOwner and tt:GetOwner()
 	local g = owner and owner.isCarefreeItem and owner.group
 	local reason = g and ns.NoAH(g.rep or g)
-	if reason and g.itemID and not hidden[g.itemID] then
-		hidden[g.itemID] = true
-		ns.Note("ah", ("Auctionator price hidden: item %s, %s"):format(tostring(g.itemID), reason))
+	if reason and g.itemID and not hidden[reason] then
+		hidden[reason] = true
+		Log(("ah: Auctionator price hidden on %s items (first: %s)"):format(reason, tostring(g.itemID)))
 	end
 	return reason ~= nil
 end

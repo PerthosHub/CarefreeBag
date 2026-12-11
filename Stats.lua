@@ -167,8 +167,9 @@ local function Overview()
 		T("Features used: bags full panel %d (picked up %d, left all %d), Auto Sell %d (%s), CFB mail %d, Bank & alts %d, searches %d, items dragged %d, bags swapped %d"):format(
 			f.ls or 0, f.lp or 0, f.ll or 0, f.sl or 0, tostring(money), f.cm or 0, f.bk or 0, f.sr or 0, f.dr or 0, f.sw or 0),
 		T("Groups per player: %.1f on average, other bag addon: %d players"):format(groups / withOpts, other),
+		-- pc (dicht met B op de controller) telt mee bij de tasknop: geen nieuwe tekst in 8 talen nodig
 		T("Gamepad: %d players (ConsolePort %d), bags opened %d, closed with bag button %d, X %d, other window %d, Escape/menu %d"):format(
-			pad, cport, f.po or 0, f.pk or 0, f.px or 0, f.pw or 0, f.pe or 0),
+			pad, cport, f.po or 0, (f.pk or 0) + (f.pc or 0), f.px or 0, f.pw or 0, f.pe or 0),
 	}
 end
 
@@ -569,7 +570,7 @@ function ns.StatsPending()
 		or next(s.f or {}) ~= nil
 end
 
-local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "mo", "mr", "mb", "tm" }
+local FEATURES = { "ls", "lp", "ll", "sl", "sg", "cm", "bk", "sr", "dr", "sw", "tr", "po", "pk", "px", "pw", "pe", "pc", "mo", "mr", "mb", "tm" }
 
 -- Gamepad (#29): gp = gamepad aan, cp = ConsolePort geladen, pb = controllerknoppen voor de tassen.
 local function PadFields()

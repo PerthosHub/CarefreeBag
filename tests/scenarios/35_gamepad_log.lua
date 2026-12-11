@@ -17,6 +17,13 @@ local function Count(pat)
 end
 local main = CarefreeBagFrame
 
+-- Gamepad "aan" maar niet gebruikt (in Forever bij iedereen zo): geen pad-regels (log 11-12 vol ruis)
+NOW = NOW + 1; PressKey("PADBACK"); RunTimers()
+NOW = NOW + 1; PressKey("PADBACK"); RunTimers()
+check(Count("pad: ") == 0, "controller niet gebruikt: geen pad-regels")
+-- WoW meldt dat de controller echt gebruikt wordt
+E("GAME_PAD_ACTIVE_CHANGED", true); RunTimers()
+
 check(Count("pad: gamepad on, ConsolePort no, pad buttons for bags: PADBACK") == 1, "log: gamepad-stand bij inloggen")
 check(OVERRIDES["PADBACK"] == "CarefreeBagToggleButton", "controllerknop opent CarefreeBag")
 
@@ -50,3 +57,16 @@ main.why = "X button"; main:Hide()
 check(counted.pk == 1 and counted.po == 1 and counted.px == 1, "tellers: tasknop, open, kruisje")
 local on, cp, n = NS.PadState()
 check(on == true and cp == false and n == 1, "stand voor de statistieken")
+
+-- De ene poging (CurseForge, Steam Deck): B op de controller sluit de open tas, andere knoppen niet
+NOW = NOW + 20; PressKey("PADBACK"); RunTimers()
+check(main:IsShown(), "tas open voor de B-test")
+main:Fire("OnGamePadButtonDown", "PAD1"); RunTimers()
+check(main:IsShown(), "A (PAD1) sluit de tas niet")
+check(Count("pad: button PAD1 while bag open") == 1, "log: welke knop binnenkwam")
+main:Fire("OnGamePadButtonDown", "PAD2"); RunTimers()
+check(not main:IsShown(), "B (PAD2) sluit de tas")
+check(Count("pad: button PAD2 while bag open, closes the bag") == 1, "log: B sluit de tas")
+check(counted.pc == 1, "teller: dicht met B")
+main:Fire("OnGamePadButtonDown", "PAD1"); RunTimers()
+check(Count("pad: button PAD1") == 1, "zelfde knop niet nog een keer in de log")

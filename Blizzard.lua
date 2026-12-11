@@ -122,8 +122,8 @@ function ns.HookBags()
 	if OpenAllBags then hooksecurefunc("OpenAllBags", OnOpenAll) end
 	if OpenBackpack then hooksecurefunc("OpenBackpack", function() OnOpenAll(nil) end) end
 	if CloseAllBags then hooksecurefunc("CloseAllBags", OnCloseAll) end
-	ns.main:HookScript("OnShow", function(self) ns.NotePad("open", self) end)
-	ns.main:HookScript("OnHide", function(self) ns.NotePad("close", self) end)
+	ns.main:HookScript("OnShow", function(self) ns.NotePad("open", self); ns.PadListen(true) end)
+	ns.main:HookScript("OnHide", function(self) ns.NotePad("close", self); ns.PadListen(false) end)
 	ns.NotePadState()
 end
 
@@ -149,7 +149,11 @@ local function PadOn()
 	return false
 end
 
-local function UsesPad() return PadOn() or IsLoaded("ConsolePort") end
+-- "Aan" zegt weinig: in Forever staat de gamepad bij iedereen standaard aan (stats: gp=1 bij alle spelers).
+-- Daarom open/dicht pas loggen als er echt een controller gebruikt wordt (WoW meldt dat met
+-- GAME_PAD_ACTIVE_CHANGED, of er komt een controllerknop binnen terwijl de tas open is).
+local padActive = false
+local function UsesPad() return (PadOn() and padActive) or IsLoaded("ConsolePort") end
 
 local function PadKeys()
 	local keys = {}
@@ -186,9 +190,54 @@ function ns.NotePad(what, frame)
 	-- pw = door een ander venster, pe = anders (Escape/menu).
 	local key = "po"
 	if what == "close" then
-		key = (why == "bag key" or why == "WoW bag toggle") and "pk" or why == "X button" and "px" or why and "pw" or "pe"
+		key = (why == "bag key" or why == "WoW bag toggle") and "pk" or why == "X button" and "px"
+			or why and why:find("^pad button") and "pc" or why and "pw" or "pe"
 	end
 	if ns.StatsCount then ns.StatsCount(key) end
+end
+
+-- De ene gamepad-poging (#29, CurseForge 2026-12-09: Steam Deck, WoW's eigen gamepad-stand, "de tas
+-- gaat niet dicht met B zoals andere vensters"). Zolang de tas open is, luistert het venster naar
+-- controllerknoppen: B (PAD2) of de controllerknop van "alle tassen" sluit de tas. Andere knoppen gaan
+-- gewoon door naar WoW (doorgeven aan). Alleen als WoW deze functies heeft, nooit in combat aanzetten.
+-- Niet zelf te testen (Johan heeft geen controller): de log zegt welke knoppen binnenkwamen.
+local CLOSE_PAD = { PAD2 = true }
+local padSeen = {} -- knoppen die al in de log staan (deze sessie)
+local function OnPadButton(self, button)
+	button = tostring(button)
+	if not padActive then padActive = true; ns.NotePadState() end
+	local close = CLOSE_PAD[button]
+	if not close then
+		for _, action in ipairs({ "OPENALLBAGS", "TOGGLEBACKPACK" }) do
+			for _, k in ipairs({ GetBindingKey(action) }) do if k == button then close = true end end
+		end
+	end
+	if not padSeen[button] then
+		padSeen[button] = true
+		ns.Note("pad", "button " .. button .. " while bag open" .. (close and ", closes the bag" or ""))
+	end
+	if close then
+		self.why = "pad button " .. button
+		self:Hide()
+	end
+end
+
+local listening = false
+function ns.PadListen(on)
+	local f = ns.main
+	if not f or not f.EnableGamePadButton then return end
+	if on and not PadOn() then return end
+	if on == listening then return end
+	if InCombatLockdown() then return end
+	if not f.cfbPadSetup then
+		f.cfbPadSetup = true
+		local ok = pcall(f.SetScript, f, "OnGamePadButtonDown", OnPadButton)
+		if not ok then Log("pad: no gamepad buttons on this client"); f.EnableGamePadButton = nil; return end
+	end
+	-- andere knoppen doorgeven aan WoW (lopen, spells), alleen B en de tasknop doen hier iets
+	if f.SetPropagateKeyboardInput then pcall(f.SetPropagateKeyboardInput, f, true) end
+	local ok = pcall(f.EnableGamePadButton, f, on)
+	if ok then listening = on end
 end
 
 ---------------------------------------------------------------------------
@@ -310,7 +359,8 @@ ns.OnEvent("UPDATE_BINDINGS", "keys", function()
 	if not ns.binding then C_Timer.After(0.1, ns.BindKeys) end
 end)
 -- Gamepad aan/uit: knoppen opnieuw koppelen en de stand loggen.
-ns.OnEvent("GAME_PAD_ACTIVE_CHANGED", "keys", function()
+ns.OnEvent("GAME_PAD_ACTIVE_CHANGED", "keys", function(_, isActive)
+	if isActive then padActive = true end
 	if not ns.binding then C_Timer.After(0.1, ns.BindKeys) end
 	C_Timer.After(0.2, ns.NotePadState)
 end)

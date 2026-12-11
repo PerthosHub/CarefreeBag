@@ -51,8 +51,8 @@ check(not s:find("Sell", 1, true), "soulbound materiaal: geen verkoopregel: " ..
 local L = table.concat(NS.PriceLines({ link = "[Worn Ring]", noAH = "bound" }), " ")
 check(L:find("can't be auctioned", 1, true), "prijsregel: niet te veilen: " .. L)
 
-local function Ev(pat) for _, l in ipairs(CarefreeBagDB.events or {}) do if l:find(pat, 1, true) then return true end end end
-check(Ev("no sell advice: item 9001, bound"), "log: waarom er geen regel was")
+local function Ev(pat) for _, l in ipairs(CarefreeBagDB.log or {}) do if l:find(pat, 1, true) then return true end end end
+check(Ev("ah: no sell advice on bound items (first: 9001)"), "log: waarom er geen regel was (één keer per reden)")
 
 -- 4. Auctionators eigen AH-regels: weg op een gebonden item in onze tas, verder gewoon
 local function Auc(owner)
@@ -64,4 +64,8 @@ end
 check(Auc(Tile(9001)) == "", "soulbound in onze tas: geen Auctionator-prijs")
 check(Auc(Tile(9000)) == "auction 3000,mean 3000,age 3000", "niet-gebonden BoE: Auctionator ongewijzigd")
 check(Auc({}) == "auction 3000,mean 3000,age 3000" and Auc(nil) == "auction 3000,mean 3000,age 3000", "andere vensters: Auctionator ongewijzigd")
-check(Ev("Auctionator price hidden: item 9001, bound"), "log: Auctionator-prijs verborgen, met reden")
+check(Ev("ah: Auctionator price hidden on bound items (first: 9001)"), "log: Auctionator-prijs verborgen, met reden")
+
+-- 5. Niet meer per item in de belangrijke momenten (vulde DB.events, log 11-12)
+local function EvImp(pat) for _, l in ipairs(CarefreeBagDB.events or {}) do if l:find(pat, 1, true) then return true end end end
+check(not EvImp("price hidden") and not EvImp("no sell advice"), "AH-regels niet in DB.events")
