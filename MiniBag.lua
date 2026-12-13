@@ -100,6 +100,45 @@ local function SnapGear()
 	for slot = 1, GEAR_SLOTS do equipped[slot] = InvID(slot) end
 end
 
+-- Weggooien en aantrekken in de log (Johan, 2026-12-13: een blauw item verdween 13 seconden na
+-- de loot, zonder vendor of bank, en geen log zei hoe). Alleen loggen, niets tegenhouden.
+local askedDestroy        -- { name, t }: WoW vroeg "Destroy ...?" (DELETE_ITEM_CONFIRM)
+local lastDestroy = 0     -- GetTime() van het laatste vernietigde item
+local gearOn, gearOff = {}, {} -- wisselingen van dit moment, één logregel (een set = 12+ vakken)
+
+-- Wie DeleteCursorItem aanriep: de eerste addon in de stack (niet deze hook of ns.Try), anders WoW
+-- zelf. "Blizzard_StaticPopup" = WoW's eigen vraag "Destroy ...?".
+local function Caller()
+	if not debugstack then return "?" end
+	local ok, stack = pcall(debugstack, 2)
+	if not ok or type(stack) ~= "string" then return "?" end
+	-- Per regel alleen de addon-map (bestanden kunnen in submappen staan of afgekapt zijn: "...").
+	for line in stack:gmatch("[^\n]+") do
+		local addon = line:match("AddOns[\\/]([^\\/%]\"]+)[\\/]")
+		local own = line:find(ADDON .. "[\\/]MiniBag") or line:find(ADDON .. "[\\/]Core")
+		if addon and not own then
+			local file = line:match("AddOns[\\/][^\\/]+[\\/]([^\\/%]\":]-)%.lua")
+			return addon .. (file and ("/" .. file) or "")
+		end
+	end
+	return "game"
+end
+
+local function OnDestroy()
+	local now = GetTime()
+	local asked = askedDestroy and now - askedDestroy.t < 15 and askedDestroy.name or nil
+	askedDestroy = nil
+	lastDestroy = now
+	Log("destroyed: " .. (asked and ("[" .. tostring(asked) .. "] after WoW's question") or "item on the cursor, no question from WoW")
+		.. " (by " .. Caller() .. ")")
+end
+
+local function GearLog()
+	if #gearOn == 0 and #gearOff == 0 then return end
+	Log("gear: on " .. (#gearOn > 0 and table.concat(gearOn, ",") or "-") .. " | off " .. (#gearOff > 0 and table.concat(gearOff, ",") or "-"))
+	gearOn, gearOff = {}, {}
+end
+
 -- Naam van een item (voor tooltip-reserve en log); nil als WoW hem nog niet kent.
 local function ItemName(id)
 	local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -198,7 +237,8 @@ local function Track()
 				local name = ItemName(id)
 				gone[id] = { k = why, n = before[id] or 1, name = name }
 				inList[id] = true
-				Log("recent loot: " .. id .. " " .. (name and ("[" .. name .. "] ") or "") .. (why == "sold" and "sold" or "used up")
+				local what = why == "sold" and "sold" or (GetTime() - lastDestroy < 3 and "destroyed" or "used up")
+				Log("recent loot: " .. id .. " " .. (name and ("[" .. name .. "] ") or "") .. what
 					.. " (x" .. gone[id].n .. "), shown greyed out")
 			else
 				table.remove(list, i)
@@ -216,7 +256,11 @@ local function GearSwap(slot)
 	if not slot or slot < 1 or slot > GEAR_SLOTS then return end
 	local old, new = equipped[slot], InvID(slot)
 	equipped[slot] = new
-	if not old or old == new then return end
+	if old == new then return end
+	if #gearOn == 0 and #gearOff == 0 then C_Timer.After(0.5, GearLog) end
+	if new then gearOn[#gearOn + 1] = new .. (ItemName(new) and (" [" .. ItemName(new) .. "]") or "") end
+	if old then gearOff[#gearOff + 1] = tostring(old) end
+	if not old then return end
 	local now = GetTime()
 	fromGear[old] = now + 3
 	-- Al vooraan gezet (tas-event kwam eerst)? Weer weghalen.
@@ -662,6 +706,8 @@ ns.OnEvent("PLAYER_LOGIN", "recent loot", function()
 end)
 ns.OnEvent("BAG_UPDATE_DELAYED", "recent loot", function() Track() end)
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", "recent loot", function(_, slot) GearSwap(slot) end)
+ns.OnEvent("DELETE_ITEM_CONFIRM", "recent loot", function(_, name) askedDestroy = { name = name, t = GetTime() } end)
+if DeleteCursorItem then hooksecurefunc("DeleteCursorItem", function() ns.Try("destroy log", OnDestroy) end) end
 for _, ev in ipairs({ "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
 	ns.OnEvent(ev, "recent loot", function() if mini and mini:IsShown() then ns.MiniRefresh() end end)
 end
