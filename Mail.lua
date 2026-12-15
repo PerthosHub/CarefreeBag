@@ -313,10 +313,20 @@ local function SendTabOpen()
 	return (MailFrame and MailFrame:IsShown() and SendMailFrame and SendMailFrame:IsShown()) or false
 end
 
+local lastSkip -- laatste item waarvoor "mailbox is closed" gelogd is (geen spam)
+
 function ns.MailAttachRest(g, bag, slot)
-	if not SendTabOpen() or ns.mail.busy then return end
+	if ns.mail.busy then return end
 	if (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) then return end
 	if not g or not g.slots or #g.slots < 2 then return end
+	if not SendTabOpen() then
+		-- Precies het geval dat vroeger een stapel vastzette: loggen, dan is te zien dat dit het voorkomt.
+		if SendMailFrame and SendMailFrame:IsShown() and lastSkip ~= g.itemID then
+			lastSkip = g.itemID
+			Log("mail: right-click on " .. tostring(g.itemID) .. " not added, mailbox is closed" .. (ns.bankOpen and " (bank open)" or ""))
+		end
+		return
+	end
 	local rest = {}
 	for _, e in ipairs(g.slots) do
 		if not (e.bag == bag and e.slot == slot) then rest[#rest + 1] = { bag = e.bag, slot = e.slot, itemID = e.itemID } end

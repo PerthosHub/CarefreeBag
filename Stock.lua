@@ -329,7 +329,7 @@ local function BankStep()
 			local spot = src and ns.BankSpot(id)
 			if not spot and src then
 				-- bankstapel nog op slot (net iets op gelegd)? Even wachten, dat is geen "vol"
-				for _, s in ipairs(BankStacks(id)) do if s.locked then again(); return end end
+				for _, s in ipairs(BankStacks(id)) do if s.locked then job.wait = "locked bank stack " .. id; again(); return end end
 				job.full[id] = true -- bank vol: niet blijven proberen
 			end
 			if spot then
@@ -347,7 +347,7 @@ local function BankStep()
 			-- te weinig: uit de grootste bankstapel (meer dan nodig = splitsen)
 			local need, src = want - n, nil
 			for _, s in ipairs(BankStacks(id)) do
-				if s.locked then again(); return end
+				if s.locked then job.wait = "locked bank stack " .. id; again(); return end
 				if not src or s.count > src.count then src = s end
 			end
 			local bag, slot = BagSpot(id, items, free)

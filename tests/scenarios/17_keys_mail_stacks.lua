@@ -56,6 +56,10 @@ t = Tile(2589)
 check(t and #t.group.slots >= 2, "linnen: weer meer dan 1 stapel")
 t:Fire("PreClick", "RightButton"); RunTimers()
 check(#ATTACHED == 0, "mailbox dicht, tabblad Versturen nog 'aan': niets in de mail: " .. #ATTACHED)
+t:Fire("PreClick", "RightButton"); RunTimers()
+local skips = 0
+for _, l in ipairs(CarefreeBagDB.log) do if l:find("not added, mailbox is closed", 1, true) then skips = skips + 1 end end
+check(skips == 1, "mailbox dicht: één regel in de log, ook na twee keer klikken: " .. skips)
 SendMailFrame.shown = false
 
 -- Mailbox dicht: weer samenvoegen
