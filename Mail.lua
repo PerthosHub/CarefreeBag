@@ -306,8 +306,15 @@ local function FreeAttachments()
 	return max - used
 end
 
+-- Is het tabblad Versturen echt te zien? SendMailFrame:IsShown() blijft waar als de mailbox dicht
+-- gaat met dat tabblad voor; dan kwam een stapel bij de bank in een onzichtbare mail en bleef
+-- hij op slot, ook na /reload (Johan, 2026-12-15). Daarom ook MailFrame zelf.
+local function SendTabOpen()
+	return (MailFrame and MailFrame:IsShown() and SendMailFrame and SendMailFrame:IsShown()) or false
+end
+
 function ns.MailAttachRest(g, bag, slot)
-	if not (SendMailFrame and SendMailFrame:IsShown()) or ns.mail.busy then return end
+	if not SendTabOpen() or ns.mail.busy then return end
 	if (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or (IsAltKeyDown and IsAltKeyDown()) then return end
 	if not g or not g.slots or #g.slots < 2 then return end
 	local rest = {}
@@ -316,7 +323,7 @@ function ns.MailAttachRest(g, bag, slot)
 	end
 	-- Even wachten tot WoW zijn eigen stapel heeft toegevoegd.
 	C_Timer.After(0.2, function()
-		if not (SendMailFrame and SendMailFrame:IsShown()) or CursorHasItem() then return end
+		if not SendTabOpen() or CursorHasItem() then return end
 		local n = 0
 		for _, it in ipairs(rest) do
 			if FreeAttachments() <= 0 then break end

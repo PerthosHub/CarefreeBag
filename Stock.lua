@@ -294,7 +294,7 @@ local function Finish()
 	if #fromBank > 0 then Print(T("From the bank: %s."):format(table.concat(fromBank, ", "))) end
 	if #full > 0 then Print(T("Bank full, still in your bags: %s."):format(table.concat(full, ", "))) end
 	if #toBank + #fromBank > 0 then Log("keep: bank done in " .. job.steps .. " step(s)") end
-	if job.steps > MAX_BANK_STEPS then Log("keep: stopped after " .. MAX_BANK_STEPS .. " steps") end
+	if job.steps > MAX_BANK_STEPS then Log("keep: stopped after " .. MAX_BANK_STEPS .. " steps" .. (job.wait and (", waiting for " .. job.wait) or "")) end
 	if tbKinds > 0 then
 		Log(("to bank: moved %d item(s), %d kind(s)"):format(tbItems, tbKinds))
 		if ns.StatsCount then ns.StatsCount("tm") end -- gebruiksstatistieken (Stats.lua)
@@ -309,11 +309,12 @@ local function BankStep()
 	job.steps = job.steps + 1
 	if not ns.bankOpen or job.steps > MAX_BANK_STEPS or not ns.DB.enabled then Finish(); return end
 	local again = function() C_Timer.After(0.3, BankStep) end
-	if CursorHasItem() then again(); return end
+	job.wait = nil -- waar deze stap op wacht (voor de log als we moeten stoppen)
+	if CursorHasItem() then job.wait = "item on the cursor"; again(); return end
 	local items, free = Scan()
 	local have = {}
 	for _, e in ipairs(items) do
-		if e.info.isLocked then again(); return end -- WoW is nog bezig
+		if e.info.isLocked then job.wait = "locked item " .. tostring(e.itemID); again(); return end -- WoW is nog bezig
 		if not e.key then have[e.itemID] = (have[e.itemID] or 0) + (e.count or 1) end
 	end
 	local wants, tb = Wants(items)

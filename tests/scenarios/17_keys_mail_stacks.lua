@@ -45,9 +45,20 @@ check(t and #t.group.slots == 4, "linnen = 1 vakje met 4 stapels")
 CURSOR = nil
 t:Fire("PreClick", "RightButton"); RunTimers()
 check(#ATTACHED == 3, "rechtsklik: de 3 andere stapels erbij in de mail (WoW doet de eerste): " .. #ATTACHED)
+
+-- Mailbox dicht terwijl "Send Mail" het laatste tabblad was: SendMailFrame:IsShown() blijft dan waar.
+-- Rechtsklik (bijv. bij de bank) mag dan niets in een onzichtbare mail stoppen (stapel bleef op slot).
+BAGS[0][5] = { itemID = 2589, count = 20 }; BAGS[0][6] = { itemID = 2589, count = 20 }
+E("BAG_UPDATE_DELAYED"); RunTimers()
+MailFrame.shown = false
+ATTACHED = {}
+t = Tile(2589)
+check(t and #t.group.slots >= 2, "linnen: weer meer dan 1 stapel")
+t:Fire("PreClick", "RightButton"); RunTimers()
+check(#ATTACHED == 0, "mailbox dicht, tabblad Versturen nog 'aan': niets in de mail: " .. #ATTACHED)
 SendMailFrame.shown = false
 
 -- Mailbox dicht: weer samenvoegen
-MailFrame.shown = false; E("MAIL_CLOSED"); RunTimers()
+E("MAIL_CLOSED"); RunTimers()
 for _ = 1, 5 do E("BAG_UPDATE_DELAYED"); RunTimers() end
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

@@ -2,6 +2,7 @@
 
 ## 1.19.2
 ### 🔧 Fixes
+- 🏦 **Items no longer get stuck at the bank.** After sending mail, right-clicking an item at the bank could lock one of its stacks, so it would not move anymore. That is fixed.
 - 🎮 **Bag button on a controller.** The bag button on your controller closes your bags again, instead of opening them right back up.
 
 ## 1.19.1
