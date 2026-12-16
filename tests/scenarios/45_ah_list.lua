@@ -102,6 +102,18 @@ CloseAH()
 -- CarefreeBuddy's boodschappenlijst staat al naast het AH: daarnaast
 CarefreeBuddyShopping = CreateFrame("Frame", "CarefreeBuddyShopping"); OpenAH()
 check(win.points[1][2] == CarefreeBuddyShopping, "naast de lijst van CarefreeBuddy")
+-- veel events tegelijk (scan van Auctionator): één keer bijwerken, en niet voor andere items
+do
+  local fills, oldList = 0, NS.LowList
+  NS.LowList = function(...) fills = fills + 1; return oldList(...) end
+  for _ = 1, 50 do DRIVER:Fire("OnEvent", "GET_ITEM_INFO_RECEIVED", 118, true) end
+  RunTimers()
+  check(fills == 1, "50 events: één keer bijwerken (" .. fills .. ")")
+  for _ = 1, 50 do DRIVER:Fire("OnEvent", "GET_ITEM_INFO_RECEIVED", 99999, true) end
+  RunTimers()
+  check(fills == 1, "andere items: niet bijwerken")
+  NS.LowList = oldList
+end
 CarefreeBuddyShopping:Hide()
 check(win.points[1][2] == AuctionHouseFrame, "Buddy's lijst dicht: weer naast het AH")
 CloseAH()
@@ -112,6 +124,13 @@ function AuctionHouseFrame:GetLeft() return 400 end
 function AuctionHouseFrame:GetRight() return 900 end
 OpenAH()
 check(win.points[1][1] == "TOPRIGHT" and win.points[1][3] == "TOPLEFT", "rechts geen plek: links van het AH")
+CloseAH()
+-- smal scherm: Buddy's lijst is half over het AH geschoven; wij gaan dan links, niet er bovenop
+function CarefreeBuddyShopping:GetLeft() return 460 end
+function CarefreeBuddyShopping:GetRight() return 1000 end
+CarefreeBuddyShopping:Show(); OpenAH()
+check(win.points[1][1] == "TOPRIGHT" and win.points[1][2] == AuctionHouseFrame, "smal scherm met Buddy: links van het AH")
+CarefreeBuddyShopping:Hide()
 -- zelf versleept: die plek
 win:Fire("OnDragStop"); CloseAH(); OpenAH()
 check(win.points[1][2] == UIParent and CarefreeBagDB.ahListPos, "zelf versleept: plek onthouden")

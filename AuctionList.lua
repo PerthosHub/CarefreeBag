@@ -165,7 +165,9 @@ local function Place()
 	local buddy = rawget(_G, "CarefreeBuddyShopping")
 	if buddy and buddy:IsShown() then
 		local l, r = Edge(buddy, "GetLeft"), Edge(ah, "GetRight")
-		if not (l and r) or math.abs(l - r) < 30 then beside, where = buddy, "next to Buddy" end
+		local br = Edge(buddy, "GetRight")
+		-- op een smal scherm schuift die deels over het AH heen: telt ook als "ernaast"
+		if not (l and r and br) or (l < r + 30 and br > r) then beside, where = buddy, "next to Buddy" end
 	end
 	local right, left, screen = Edge(beside, "GetRight"), Edge(ah, "GetLeft"), UIParent:GetWidth() or 0
 	if right and left and right + W + 4 > screen and left >= W + 4 then
@@ -247,8 +249,15 @@ local function Fill()
 end
 
 -- Alleen bijwerken als het lijstje open staat (weggeklikt = weg tot het volgende bezoek).
+-- Even wachten en dan één keer: bij een scan van Auctionator komen er honderden events tegelijk.
+local queued = false
 function ns.LowListRefresh()
-	if win and win:IsShown() then Fill() end
+	if queued or not (win and win:IsShown()) then return end
+	queued = true
+	C_Timer.After(0.1, function()
+		queued = false
+		if win:IsShown() then ns.Try("ah list", Fill) end
+	end)
 end
 
 local watched
@@ -347,6 +356,7 @@ for _, ev in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_SHOW" }) do -- nieuw en oud
 	ns.OnEvent(ev, "ah list", function() C_Timer.After(0.3, function() ns.Try("ah list", Open) end) end)
 end
 for _, ev in ipairs({ "AUCTION_HOUSE_CLOSED", "AUCTION_CLOSED" }) do ns.OnEvent(ev, "ah list", Close) end
-for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED" }) do
-	ns.OnEvent(ev, "ah list", function() ns.LowListRefresh() end)
-end
+ns.OnEvent("BAG_UPDATE_DELAYED", "ah list", function() ns.LowListRefresh() end)
+ns.OnEvent("GET_ITEM_INFO_RECEIVED", "ah list", function(_, id)
+	if id and win and win:IsShown() and ns.Stock()[id] then ns.LowListRefresh() end -- alleen items uit het lijstje
+end)
