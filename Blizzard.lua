@@ -77,8 +77,11 @@ local toggleBtn;  toggleBtn, ns.binding, ns.bindPending = nil, false, false
 
 local function ToggleFromKey()
 	local t = GetTime()
-	-- Net met een controllerknop gesloten (ns.PadListen): dezelfde druk komt ook hier binnen, niet weer openen.
-	if ns.padClosedAt == t then return end
+	-- Net met de controller-tasknop gesloten (OnPadButton, bij indrukken): dezelfde druk komt ook hier binnen,
+	-- vaak pas bij het loslaten. Die ene keer niet weer openen.
+	local closedAt = ns.padClosedAt
+	ns.padClosedAt = nil
+	if closedAt and t - closedAt < 1 then return end
 	lastToggle = t
 	ns.main.why = "bag key"
 	if ns.main:IsShown() then
@@ -208,18 +211,17 @@ local padSeen = {} -- knoppen die al in de log staan (deze sessie)
 local function OnPadButton(self, button)
 	button = tostring(button)
 	if not padActive then padActive = true; ns.NotePadState() end
-	local close = CLOSE_PAD[button]
-	if not close then
-		for _, action in ipairs({ "OPENALLBAGS", "TOGGLEBACKPACK" }) do
-			for _, k in ipairs({ GetBindingKey(action) }) do if k == button then close = true end end
-		end
+	local bagKey = false
+	for _, action in ipairs({ "OPENALLBAGS", "TOGGLEBACKPACK" }) do
+		for _, k in ipairs({ GetBindingKey(action) }) do if k == button then bagKey = true end end
 	end
+	local close = bagKey or CLOSE_PAD[button]
 	if not padSeen[button] then
 		padSeen[button] = true
 		ns.Note("pad", "button " .. button .. " while bag open" .. (close and ", closes the bag" or ""))
 	end
 	if close then
-		ns.padClosedAt = GetTime()
+		ns.padClosedAt = bagKey and GetTime() or nil -- alleen de tasknop komt ook via de binding binnen
 		self.why = "pad button " .. button
 		self:Hide()
 	end

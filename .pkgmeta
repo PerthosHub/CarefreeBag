@@ -11,3 +11,5 @@ ignore:
   - .github
   - media
   - tests
+  - tools
+  - GESCHIEDENIS.md
