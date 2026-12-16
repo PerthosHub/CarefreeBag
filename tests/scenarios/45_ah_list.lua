@@ -1,0 +1,104 @@
+local function check(c, msg) if not c then error("MISLUKT: " .. msg, 2) end print("ok  " .. msg) end
+-- Lijstje "Running low" bij het AH: opent ernaast, klik = zoeken, gekocht = "in your mail" tot het in je tas zit.
+ITEMS = {
+  [118] = { name = "Healing Potion", quality = 1, stack = 5, bind = 0, icon = 1, price = 5 },
+  [159] = { name = "Spring Water", quality = 1, stack = 20, bind = 0, icon = 2, price = 5 },
+  [777] = { name = "Soulbound Thing", quality = 1, stack = 20, bind = 1, icon = 3, price = 5 },
+}
+BAGS[0] = { n = 16, [1] = { itemID = 118, count = 2 }, [2] = { itemID = 159, count = 20 } }
+local SUCCESS = {}
+C_AuctionHouse = {
+  ConfirmCommoditiesPurchase = function() end, PlaceBid = function() end,
+  GetAuctionInfoByID = function(a) return a == 55 and { itemKey = { itemID = 159 } } or nil end,
+}
+local NS = {}
+LoadAddon(NS)
+local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
+CarefreeBagDB = { lang = "en", autoBags = false, autoSellAsked = true, autoSell = false }
+E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN"); RunTimers()
+local function Logged(pat) for _, l in ipairs(CarefreeBagDB.log) do if l:find(pat, 1, true) then return true end end end
+local stock = NS.Stock()
+local function Row(name) for _, f in ipairs(ALLFRAMES) do if f.item and type(f.item) == "table" and f.item.want and f.item.name == name and f.shown then return f end end end
+
+AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
+local function OpenAH() AuctionHouseFrame:Show(); E("AUCTION_HOUSE_SHOW") end
+local function CloseAH() AuctionHouseFrame:Hide(); E("AUCTION_HOUSE_CLOSED") end
+
+-- niets tekort: geen venster, wel een reden in de log
+stock[159] = 20; OpenAH()
+check(not (CarefreeBagLowList and CarefreeBagLowList:IsShown()) and Logged("ah list: not shown: nothing low"), "niets tekort: geen lijstje, reden in de log")
+CloseAH()
+
+-- tekort: lijstje naast het AH, gebonden items niet
+stock[118] = 5; stock[159] = 40; stock[777] = 5; OpenAH()
+local win = CarefreeBagLowList
+check(win and win:IsShown(), "tekort: lijstje open")
+check(win.points[1][1] == "TOPLEFT" and win.points[1][2] == AuctionHouseFrame, "naast het AH")
+check(Row("Healing Potion").count.text:find("2/5", 1, true) and Row("Spring Water").count.text:find("20/40", 1, true), "wat je hebt / wilt")
+check(not Row("Soulbound Thing"), "gebonden bij oppakken: niet in het lijstje")
+check(not win.all.shown, "zonder Auctionator: geen knop 'Search all'")
+
+-- zoeken in WoW's eigen zoekbalk
+local searched
+AuctionHouseFrame.SearchBar = { IsVisible = function() return true end, SetSearchText = function(_, t) searched = t end, StartSearch = function() searched = searched .. "!" end }
+Row("Healing Potion"):Fire("OnClick", "LeftButton")
+check(searched == "Healing Potion!", "klik: meteen zoeken in WoW's zoekbalk")
+
+-- wegklikken: blijft weg tot het volgende bezoek
+win:Hide(); E("BAG_UPDATE_DELAYED")
+check(not win:IsShown(), "weggeklikt: blijft weg")
+CloseAH()
+
+-- met Auctionator: één of alles
+local got
+Auctionator = { API = { v1 = { MultiSearchExact = function(who, names) got = who .. ":" .. table.concat(names, ",") end } } }
+OpenAH()
+check(win:IsShown() and win.all.shown, "volgend bezoek: weer open, met 'Search all'")
+Row("Spring Water"):Fire("OnClick", "LeftButton")
+check(got == "CarefreeBag:Spring Water", "klik: exact zoeken in Auctionator")
+win.all:Fire("OnClick")
+check(got == "CarefreeBag:Healing Potion,Spring Water", "Search all: alles wat je nog moet kopen")
+
+-- kopen: pas geteld als de server ja zegt
+C_AuctionHouse.ConfirmCommoditiesPurchase(118, 3); E("COMMODITY_PURCHASE_FAILED")
+check(not NS.CharEntry().ahMail[118], "kopen mislukt: niet geteld")
+C_AuctionHouse.ConfirmCommoditiesPurchase(118, 3); E("COMMODITY_PURCHASE_SUCCEEDED")
+local r = Row("Healing Potion")
+check(r.item.done and r.note.text:find("Bought: 3 in your mail", 1, true) and r.count.text:find("2/5", 1, true), "gekocht: in de post, tas nog 2/5")
+win.all:Fire("OnClick")
+check(got == "CarefreeBag:Spring Water", "Search all slaat gekochte items over")
+C_AuctionHouse.PlaceBid(55, 100); E("AUCTION_HOUSE_PURCHASE_COMPLETED", 55)
+check(NS.CharEntry().ahMail[159] == 1 and not Row("Spring Water").item.done, "los item gekocht: 1 in de post, nog niet genoeg")
+CloseAH()
+check(not win:IsShown(), "AH dicht: lijstje dicht")
+
+-- mailbox: de echte inhoud telt
+INBOX = { { { 118, 3 } } }
+function GetInboxNumItems() return #INBOX, #INBOX end
+function GetInboxItem(i, a) local x = INBOX[i] and INBOX[i][a]; if x then return "x", x[1], 1, x[2] end end
+E("MAIL_INBOX_UPDATE")
+check(NS.CharEntry().ahMail[159] == 1, "mailbox dicht: niets veranderen")
+MailFrame.shown = true; E("MAIL_INBOX_UPDATE")
+check(NS.CharEntry().ahMail[118] == 3 and not NS.CharEntry().ahMail[159], "mailbox open: wat er echt in zit telt")
+INBOX = {}; BAGS[0][1].count = 5; E("MAIL_INBOX_UPDATE"); MailFrame.shown = false; E("BAG_UPDATE_DELAYED")
+OpenAH()
+check(not Row("Healing Potion") and Row("Spring Water"), "opgehaald: uit het lijstje")
+CloseAH()
+
+-- CarefreeBuddy's boodschappenlijst staat al naast het AH: daarnaast
+CarefreeBuddyShopping = CreateFrame("Frame", "CarefreeBuddyShopping"); OpenAH()
+check(win.points[1][2] == CarefreeBuddyShopping, "naast de lijst van CarefreeBuddy")
+CarefreeBuddyShopping:Hide()
+check(win.points[1][2] == AuctionHouseFrame, "Buddy's lijst dicht: weer naast het AH")
+CloseAH()
+
+-- rechts geen plek: links van het AH
+UIParent.w = 1000
+function AuctionHouseFrame:GetLeft() return 400 end
+function AuctionHouseFrame:GetRight() return 900 end
+OpenAH()
+check(win.points[1][1] == "TOPRIGHT" and win.points[1][3] == "TOPLEFT", "rechts geen plek: links van het AH")
+-- zelf versleept: die plek
+win:Fire("OnDragStop"); CloseAH(); OpenAH()
+check(win.points[1][2] == UIParent and CarefreeBagDB.ahListPos, "zelf versleept: plek onthouden")
+check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

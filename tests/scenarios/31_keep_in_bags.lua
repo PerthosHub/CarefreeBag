@@ -112,9 +112,9 @@ E("BAG_UPDATE_DELAYED")
 check(Chat("Running low: Minor Healing Potion 4/5"), "onder de 5: chatregel Running low")
 check(Tile(118).stockText.text == "5", "getal blijft 5 (oranje: te weinig)")
 
--- 7. AH: lijstje met wat je tekort komt
-E("AUCTION_HOUSE_SHOW")
-check(Chat("Low on: Minor Healing Potion 4/5"), "AH: lijstje met tekort")
+-- 7. AH: lijstje met wat je tekort komt (verder: test 45)
+local low = NS.LowList()
+check(#low == 1 and low[1].id == 118 and low[1].have == 4 and low[1].want == 5, "AH: lijstje met tekort")
 
 -- 8. Uitzetten: omlaag tot uit
 SHIFT = true; Wheel(Tile(118), -1, 30); SHIFT = false

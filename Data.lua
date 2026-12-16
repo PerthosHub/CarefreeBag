@@ -472,6 +472,30 @@ local function BuildOwnerIndex()
 	end
 end
 
+-- Eén regel "waar heb je het nog meer" (#30: kort). Je eigen tassen zie je al, dus van jezelf alleen de bank.
+local function OwnerText(row)
+	if row.key == ns.charKey then
+		return row.bank > 0 and T("+%d in bank"):format(row.bank) or nil
+	elseif row.bags > 0 and row.bank > 0 then
+		return T("+%d on %s (%d in bank)"):format(row.bags + row.bank, row.name, row.bank)
+	elseif row.bank > 0 then
+		return T("+%d on %s (bank)"):format(row.bank, row.name)
+	elseif row.bags > 0 then
+		return T("+%d on %s"):format(row.bags, row.name)
+	end
+end
+
+-- Kort, voor het lijstje bij het AH (AuctionList.lua): je eigen bank, anders het karakter dat er het meeste van heeft.
+function ns.ElsewhereText(id)
+	if not ownerIndex then BuildOwnerIndex() end
+	local best, most = nil, 0
+	for _, row in ipairs(ownerIndex[id] or {}) do
+		local n = row.key == ns.charKey and (row.bank > 0 and math.huge or 0) or row.bags + row.bank
+		if n > most then best, most = row, n end
+	end
+	return best and OwnerText(best)
+end
+
 AddOwnerLines = function(tt)
 	local id
 	if tt.GetItem then
@@ -490,19 +514,10 @@ AddOwnerLines = function(tt)
 	if not other then return end
 	NoteSameName(id, list)
 	table.sort(list, function(a, b) return (a.key == ns.charKey) and b.key ~= ns.charKey or ((a.key == ns.charKey) == (b.key == ns.charKey) and a.name < b.name) end)
-	-- Subtiel (#30): korte grijze regels. Je eigen tassen zie je al, dus van jezelf alleen de bank.
+	-- Subtiel (#30): korte grijze regels.
 	local shown = 0
 	for _, row in ipairs(list) do
-		local text
-		if row.key == ns.charKey then
-			if row.bank > 0 then text = T("+%d in bank"):format(row.bank) end
-		elseif row.bags > 0 and row.bank > 0 then
-			text = T("+%d on %s (%d in bank)"):format(row.bags + row.bank, row.name, row.bank)
-		elseif row.bank > 0 then
-			text = T("+%d on %s (bank)"):format(row.bank, row.name)
-		elseif row.bags > 0 then
-			text = T("+%d on %s"):format(row.bags, row.name)
-		end
+		local text = OwnerText(row)
 		if text then
 			tt:AddLine(text, 0.6, 0.6, 0.6)
 			shown = shown + 1

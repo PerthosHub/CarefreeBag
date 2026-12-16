@@ -3,7 +3,7 @@
 -- in je tassen = hoeveel je er altijd bij je wilt hebben. Dan doet CFB vanzelf:
 --  * vendor: bijkopen tot N (als de vendor het verkoopt, alleen voor goud);
 --  * bank: aanvullen tot N uit de bank, en alles boven N naar de bank;
---  * AH: één regel in de chat met wat je tekort komt;
+--  * AH: een lijstje met wat je tekort komt (AuctionList.lua);
 --  * tassen: zak je onder N, dan één regel in de chat ("Running low").
 -- N = 0: alles naar de bank (zo heb je ook een "naar de bank"-item, #24). Per karakter: ch.stock[itemID] = N.
 -- Shift + muiswiel is een bewuste uitzondering op "geen verborgen trucjes" (Johans keuze,
@@ -98,7 +98,7 @@ function ns.StockLine(tt, g)
 		tt:AddLine(T("Scroll the mouse wheel to set how many you always carry."), 1, 1, 1, true)
 		tt:AddLine("• " .. T("Vendor: buys up to that number, if the vendor sells it."), 1, 1, 1, true)
 		tt:AddLine("• " .. T("Bank: fills up to it, the rest goes to the bank."), 1, 1, 1, true)
-		tt:AddLine("• " .. T("Auction House: tells you in chat what you are low on."), 1, 1, 1, true)
+		tt:AddLine("• " .. T("Auction House: shows a list of what you are low on."), 1, 1, 1, true)
 		tt:AddLine("• " .. T("0 = everything goes to the bank."), 1, 1, 1, true)
 		if n == nil then
 			tt:AddLine(GREY .. T("Not set for this item.") .. "|r", 1, 1, 1, true)
@@ -133,6 +133,7 @@ function ns.StockWheel(b, delta)
 	Log("keep in bags " .. tostring(g.itemID) .. " = " .. tostring(n))
 	lastHave[g.itemID] = Have(g.itemID) -- het instellen zelf geeft geen "Running low"
 	ns.StockBadge(b, g)
+	if ns.LowListRefresh then ns.LowListRefresh() end
 	-- tooltip meteen bijwerken (zelfde knop, opnieuw opbouwen)
 	if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(b) then
 		local enter = b:GetScript("OnEnter")
@@ -396,17 +397,8 @@ function ns.BankMoveSoon(why)
 end
 
 ---------------------------------------------------------------------------
--- Te weinig: in je tassen en bij het AH
+-- Te weinig in je tassen (het lijstje bij het AH: AuctionList.lua)
 ---------------------------------------------------------------------------
-
-local function Low(have)
-	local list = {}
-	for id, want in pairs(ns.Stock()) do
-		if want > 0 and (have[id] or 0) < want then list[#list + 1] = ("%s %d/%d"):format(ItemName(id), have[id] or 0, want) end
-	end
-	table.sort(list)
-	return list
-end
 
 -- Zak je onder N (en had je eerst genoeg)? Eén regel in de chat. Niet bij vendor of bank (daar vult CFB zelf aan).
 local function CheckLow()
@@ -421,11 +413,6 @@ local function CheckLow()
 	end
 end
 
-local function AtAuctionHouse()
-	local list = Low(Counts())
-	if #list > 0 then Print(T("Low on: %s. Buy them here?"):format(table.concat(list, ", "))) end
-end
-
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
@@ -433,8 +420,6 @@ end
 ns.OnEvent("MERCHANT_SHOW", "keep", function() C_Timer.After(0.3, function() ns.Try("keep buy", BuyUp) end) end)
 ns.OnEvent("BANKFRAME_OPENED", "keep", function() waits = 0; C_Timer.After(0.5, function() ns.Try("keep bank", BankStart) end) end)
 ns.OnEvent("BAG_UPDATE_DELAYED", "keep", function() if next(ns.Stock()) then CheckLow() end end)
-ns.OnEvent("AUCTION_HOUSE_SHOW", "keep", AtAuctionHouse)
-ns.OnEvent("AUCTION_SHOW", "keep", AtAuctionHouse) -- Classic-AH
 ns.OnEvent("MODIFIER_STATE_CHANGED", "keep", function(_, key)
 	if type(key) == "string" and key:find("SHIFT") then RefreshTip() end
 end)
