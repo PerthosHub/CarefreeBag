@@ -32,7 +32,7 @@ end
 local lines = {}
 local tt = { AddLine = function(_, l) lines[#lines + 1] = l end }
 NS.StockLine(tt, Tile(159).group)
-check(#lines == 1 and lines[1]:find("Hold Shift for", 1, true) and lines[1]:find("Auto-restock & stash", 1, true), "tooltip water: één regel 'Hold Shift for Auto-restock & stash'")
+check(#lines == 1 and lines[1]:find("CFB:|r", 1, true) and lines[1]:find("Shift: auto-restock", 1, true), "tooltip water: één korte regel 'CFB: Shift: auto-restock'")
 SHIFT = true; lines = {}; NS.StockLine(tt, Tile(159).group); SHIFT = false
 local all = table.concat(lines, "\n")
 check(#lines >= 6 and all:find("Vendor: buys up to", 1, true) and all:find("Bank: fills up", 1, true) and all:find("Auction House", 1, true)
@@ -48,7 +48,10 @@ check(CFC().stock[159] == 20, "Shift + 8× omhoog: 20 water (" .. tostring(CFC()
 local st = Tile(159).stockText
 check(st and st.text == "20" and st.shown and st.points[1][1] == "TOPRIGHT", "getal 20 rechtsboven op het vakje (linksboven staat 2x)")
 lines = {}; NS.StockLine(tt, Tile(159).group)
-check(lines[1]:find("20 (now 12)", 1, true) and lines[1]:find("Hold Shift for more", 1, true), "tooltip: 20 (now 12), Hold Shift for more: " .. tostring(lines[1]))
+check(#lines == 1 and lines[1]:find("CFB:|r Stash: 20.", 1, true) and lines[1]:find("Hold Shift for more", 1, true), "tooltip: CFB: Stash: 20. Hold Shift for more: " .. tostring(lines[1]))
+SHIFT = true; lines = {}; NS.StockLine(tt, Tile(159).group); SHIFT = false
+check(lines[1]:find("CarefreeBag:|r", 1, true) and lines[1]:find("Auto-restock & stash", 1, true) and lines[1]:find("20 (now 12)", 1, true),
+  "met Shift: CarefreeBag: Auto-restock & stash: 20 (now 12): " .. tostring(lines[1]))
 check(NS.StockNext(20, false) == 15 and NS.StockNext(1, false) == 0 and NS.StockNext(0, false) == nil and NS.StockNext(nil, true) == 1
   and NS.StockNext(7, true) == 10 and NS.StockNext(7, false) == 5, "stappen omhoog/omlaag (1 → 0 = naar de bank → uit)")
 

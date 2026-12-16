@@ -20,7 +20,7 @@ local ALT = "Thrall Stormrage-Some Realm 1 PvE"
 local function SAVED()
   return {
     lang = "nl", enabled = true, lastVersion = "1.10.1", autoSell = true, autoSellAsked = true,
-    mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, autoBags = false,
+    mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, maxViewH = 300, autoBags = false,
     bagFill = true, lootPanel = false, mailSubject = false,
     miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
     statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
@@ -72,7 +72,7 @@ local function KeptAll(NS, label)
   check(ch.stacksApart == true and NS.StacksTogether() == false, label .. ": 'Show stacks together' uit blijft uit")
   check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0, label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
   check(db.lang == "nl" and db.autoSell == true and db.autoSellAsked == true and db.mailAlwaysAuto == false, label .. ": taal en Auto Sell blijven")
-  check(db.showSort == true and db.maxCols == 10 and db.autoBags == false and db.lootPanel == false, label .. ": opties blijven")
+  check(db.showSort == true and db.maxCols == 10 and db.maxViewH == 300 and db.autoBags == false and db.lootPanel == false, label .. ": opties blijven")
   check(db.fixedOn.boe == false and db.fixedOn.keys == true, label .. ": vaste groepen aan/uit blijven")
   check(db.mailSubject == false, label .. ": onderwerp-optie blijft")
   check(db.miniSlots == 7 and db.miniPos and db.miniPos.x == 100, label .. ": Recent loot: aantal vakjes en plek blijven")

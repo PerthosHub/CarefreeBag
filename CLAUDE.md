@@ -39,7 +39,7 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
   - `snap = { name, class, bags = {...}, bank = {...}, bagsTime, bankTime }` voor het bankpaneel/tooltip
   - `legacy = true`: oude voornaam-sleutel van vóór 1.5.0, niet tonen
 - Realm kan leeg zijn bij het inloggen (Forever): `CharEntry()` maakt dan nooit een nieuwe sleutel met een geraden realm; `DB.lastRealm` = laatst bekende realm (zie 1.10.3 hieronder).
-- Account-breed: `lang`, `enabled`, `autoSell`, `fixedOn` (vaste groepen aan/uit), `boeMail`, `boeMailAuto`, `maxCols`, `showSort`, `pos`, `log`, `lastError`.
+- Account-breed: `lang`, `enabled`, `autoSell`, `fixedOn` (vaste groepen aan/uit), `boeMail`, `boeMailAuto`, `maxCols`, `maxViewH`, `showSort`, `pos`, `log`, `lastError`.
 - `cats`/`order`/`sort`/`assign`/`hidden` op het hoogste niveau = sjabloon van vóór 1.3.0; nieuwe karakters beginnen daarmee. Niet meer wijzigen.
 
 ## Vaste afspraken (CarefreeBag)
@@ -79,9 +79,12 @@ Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`
   - Weinig gebruikt (nu niets mee doen): zoeken, CFB-mail, Bank & alts, To Bank (bij niemand aan).
 - **Stapel vast bij de bank: in 1.19.2 (2026-12-16; Johan: ga ervan uit dat het werkt, niet getest ná het versturen van post):** na het mailen blijft `SendMailFrame:IsShown()` waar, ook met de mailbox dicht. Rechtsklik bij de bank stopte de tweede stapel (Dark Iron Residue, 18945) dan in een onzichtbare mail en die bleef op slot, ook na `/reload`. Nu `SendTabOpen()` in Mail.lua (test 17). Een bestaand slot gaat pas weg als WoW helemaal opnieuw start. Log: `not added, mailbox is closed` = de fix greep in; `waiting for locked item <id>` = er zit toch iets vast.
 - **Verdwenen item (2026-12-13, in 1.19.2; GEPARKEERD tot Johan het in het spel test):** Alcaz Willcrusher (276732) gewonnen met need om 09:23:06, 13 s later weg zonder vendor/bank/handel/aantrekken; geen log zei hoe (CarefreeChat-log had de roll). Nu logt MiniBag.lua `destroyed: [naam] after WoW's question / no question (by Addon/Bestand)` en `gear: on ... | off ...` (één regel per wissel); spookje zegt dan "destroyed". Bij een volgende verdwijning: `grep "destroyed:\|gear:"` in de log.
+- **1.20.0 in opbouw (2026-12-16, op main, niet uitgebracht; Johan test in het spel, daarna uitbrengen):**
+  - #31 tooltip kort: `ns.TipBrand()` (Data.lua) geeft "CFB:", met Shift "CarefreeBag:" + de hele zin. Quest- en lootregels beginnen nog met "CarefreeBag:".
+  - #33 slepen rechtsonder (`CarefreeBagResizeGrip`, BagWindow.lua): breedte = `DB.maxCols`, hoogte = maximum `DB.maxViewH` (nil = vanzelf, tot 80%; ook weer nil als je hem zo groot sleept dat alles past). Log "resize: ...". Test 44.
 - **🖥️ Cloudwerk van 2026-12-02 nakijken** (Johans wens; daarna weghalen): commits `48594c0`/`e977721` (gamepad-logging, stats) doorlezen; in het spel `/cfb stats` toont "Gamepad: ..."; release `v1.15.3` "Success"?; cloudomgeving "ClaudeCloud" (curseforge/wago toegestaan) laten of weghalen; bericht uit #29 op CurseForge plakken. (Claude-attributie: opgelost in `ab7b12f`.)
 - **Taint-blokkade (2026-12-05):** rechtsklik op questitem (Untested samples, 9437/9439) gaf `UseContainerItem` geblokkeerd; na `/reload` weer goed. Vermoeden (2×: tas voor het eerst open in combat): vakjes in combat gemaakt. Nu vooraf gemaakt (`WarmButtons`, BagWindow.lua, test 37); log 11-12: bij Johan geen blokkade meer sinds 05-12; "blocked:"-regel zegt "button made in combat". Start.lua logt bij elke blokkade een regel "taint: slot fields: ... | globals: ..." in `DB.events`: **bij de volgende keer eerst die lezen**. Zegt die "none": `/console taintLog 1` en `Logs\taint.log` (bekende route die de regel niet ziet: onze vensters in `UISpecialFrames`). Johan: na `/reload` gewoon spelen.
-- **Open:** #33 (tas resizen), #31 (restock-regel korter), #28 (aanvullen niet boven N), #29, #26.
+- **Open:** #33 en #31 (gebouwd, zie 1.20.0; sluiten na Johans test), #29, #26.
   - #29 gamepad: zie 1.19.1 hierboven (wachten op de speler).
   - #26 Uldaman rechtsklik: **geparkeerd** (geen testitem). Werkte in Blizzards tas, niet in CFB. Verdacht: velden op de knop (`b.count`, BagWindow.lua SetupItemButton). Snelle test later: alleen CFB aan, rechtsklik op een item dat iets doet; `/console taintLog 1` → `_forever_\Logs\taint.log`.
 - Nog niet gedaan: Warband-bank (retail), een verwijderd karakter uit de lijst halen.

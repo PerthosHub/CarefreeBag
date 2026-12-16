@@ -79,6 +79,13 @@ function ns.NoAH(e)
 	return nil
 end
 
+-- Begin van onze tooltipregels, in het blauw: kort "CFB:", met Shift ingedrukt "CarefreeBag:" (#31, Johan 2026-12-16).
+-- Geeft ook terug of Shift ingedrukt is (dan de uitgebreide regel).
+function ns.TipBrand()
+	local full = (IsShiftKeyDown and IsShiftKeyDown()) and true or false
+	return "|cff66ccff" .. (full and "CarefreeBag:" or "CFB:") .. "|r ", full
+end
+
 local noAdvice = {} -- reden: al in de log dat er daarom geen verkoopregel was
 
 local function AddAHLines(tt, g)
@@ -98,17 +105,18 @@ local function AddAHLines(tt, g)
 	local net = each * g.count * (1 - AH_CUT)
 	local vendor = g.value or 0
 	tt:AddLine(" ")
-	-- Eén regel: "CarefreeBag:" in blauw + advies + hoeveel meer (AH al na 5% kosten).
+	-- Eén regel: "CFB:" in blauw + kort advies + hoeveel meer (AH al na 5% kosten). Met Shift: de hele zin.
 	-- Levert het AH (afgerond) niets meer op, dan gewoon: verkoop aan de vendor, zonder bedrag.
 	local diff = math.floor(net) - vendor
+	local brand, full = ns.TipBrand()
 	if diff > 0 then
 		-- het bedrag zelf in gewoon wit, zoals WoW geld altijd toont
 		local amount = "|r|cffffffff" .. money(diff) .. "|r|cff40ff40"
 		local ah = "|r" .. AH_ICON .. " " .. AH_COLOR .. T("AH") .. "|r|cff40ff40"
-		tt:AddLine("|cff66ccffCarefreeBag:|r |cff40ff40" .. T("Sell on the %s to earn %s more than at a vendor"):format(ah, amount) .. "|r")
+		tt:AddLine(brand .. "|cff40ff40" .. (full and T("Sell on the %s to earn %s more than at a vendor") or T("Sell on %s to earn %s")):format(ah, amount) .. "|r")
 	else
 		local vendorWord = "|r" .. VENDOR_ICON .. " " .. VENDOR_COLOR .. T("vendor") .. "|r|cffffd100"
-		tt:AddLine("|cff66ccffCarefreeBag:|r |cffffd100" .. T("Sell to a %s for the best price"):format(vendorWord) .. "|r")
+		tt:AddLine(brand .. "|cffffd100" .. (full and T("Sell to a %s for the best price") or T("Sell at %s")):format(vendorWord) .. "|r")
 	end
 end
 -- Auctionator kijkt voor zijn "Auction"-regel alleen naar het soort item (BoE = te veilen),

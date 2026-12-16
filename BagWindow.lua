@@ -1297,6 +1297,66 @@ local function UpdateFooter(free, total, hiddenCount)
 	ns.main.hint:SetShown(showHidden)
 end
 
+-- Tas groter of kleiner slepen met het hoekje rechtsonder (#33, Johans keuze 2026-12-16).
+-- Breedte = `DB.maxCols` (zelfde getal als in de opties). Hoogte = `DB.maxViewH`: hooguit zo hoog, daarna
+-- scrollen; nil = vanzelf (tot 80% van je scherm). Sleep je hem zo groot dat alles past, dan weer vanzelf.
+local resize -- tijdens het slepen: { x, y, w, h, cols, done }
+
+-- De hoek linksboven blijft op zijn plek: het anker schuift mee met wat er bij kwam.
+local function KeepTopLeft(dw, dh)
+	local p, rel, rp, x, y = ns.main:GetPoint(1)
+	if not p or (dw == 0 and dh == 0) then return end
+	local fx = p:find("RIGHT") and 1 or p:find("LEFT") and 0 or 0.5
+	local fy = p:find("BOTTOM") and 1 or p:find("TOP") and 0 or 0.5
+	ns.main:ClearAllPoints()
+	ns.main:SetPoint(p, rel, rp, (x or 0) + dw * fx, (y or 0) - dh * fy)
+end
+
+local function ResizeEnd()
+	local r = resize
+	resize = nil
+	if not r then return end
+	ns.SavePos()
+	if ns.DB.maxCols ~= r.cols or ns.DB.maxViewH ~= r.viewH then
+		Log(("resize: %d -> %d columns, height %s -> %s"):format(r.cols, ns.DB.maxCols,
+			tostring(r.viewH or "auto"), tostring(ns.DB.maxViewH or "auto")))
+	end
+	if ns.RefreshConfig then ns.RefreshConfig() end
+end
+
+local function ResizeMove()
+	local r = resize
+	if not r or r.done then return end
+	local scale = ns.main:GetEffectiveScale() or 1
+	local cx, cy = GetCursorPosition()
+	if not r.want and cx == r.x and cy == r.y then return end -- alleen geklikt: niets veranderen
+	local w, h = r.w + (cx - r.x) / scale, r.h + (r.y - cy) / scale
+	local step = ns.TILE + ns.GAP
+	local cols = math.max(5, math.min(30, math.floor((w - 2 * ns.PAD + ns.GAP) / step + 0.5)))
+	local viewH = math.max(2 * step, math.floor(h - (r.h - r.view)))
+	if cols == ns.DB.maxCols and viewH == r.want then return end
+	if cols ~= ns.DB.maxCols then ns.DB.maxCols = cols; ns.ResetOrder() end
+	r.want = viewH
+	ns.DB.maxViewH = viewH
+	ns.Refresh()
+end
+
+function ns.ResizeStart()
+	if resize or not ns.main:IsShown() then return end
+	local x, y = GetCursorPosition()
+	resize = { x = x, y = y, w = ns.main:GetWidth(), h = ns.main:GetHeight(), view = ns.main.scroll:GetHeight(),
+		cols = ns.DB.maxCols, viewH = ns.DB.maxViewH }
+	ns.main.grip:SetScript("OnUpdate", ResizeMove)
+end
+
+function ns.ResizeStop()
+	if not resize or resize.done then return end
+	ResizeMove()
+	ns.main.grip:SetScript("OnUpdate", nil)
+	if resize.want and ns.main:IsShown() then resize.done = true; ns.Refresh() -- Layout maakt het af
+	else ResizeEnd() end
+end
+
 -- Het tassenvenster opbouwen. Tassenknoppen zijn geen beschermde frames: mag ook in een gevecht.
 local function Layout()
 	if not ns.main or not ns.main:IsShown() then return end
@@ -1311,7 +1371,7 @@ local function Layout()
 	local full = BuildSections(bySection)
 
 	-- Breedte = het aantal kolommen uit de opties, maar nooit breder dan je scherm.
-	-- Hoogte: tot 80% van je scherm, daarna scrollen.
+	-- Hoogte: tot 80% van je scherm (of wat je zelf gesleept hebt), daarna scrollen.
 	local top = showHidden and 78 or 62
 	local screenH = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
 	if screenH <= 0 then screenH = 768 end
@@ -1321,10 +1381,16 @@ local function Layout()
 	local width = cols * (ns.TILE + ns.GAP) - ns.GAP
 
 	local contentH = PlaceSections(full, cols, width)
+	-- Zo groot gesleept dat alles past: hoogte weer vanzelf (anders zit je later vast aan een oude grens).
+	if resize and resize.done and resize.want and resize.want >= contentH - ns.TILE / 2 then ns.DB.maxViewH = nil end
+	if ns.DB.maxViewH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), ns.DB.maxViewH)) end
 	local viewH = FitScroll(width, contentH, top, maxView)
 	KeepHeaderInPlace()
 	UpdateFooter(free, total, hiddenCount)
-	ns.main:SetSize(width + 2 * ns.PAD, top + viewH + FOOTER_H + ns.PAD)
+	local newW, newH = width + 2 * ns.PAD, top + viewH + FOOTER_H + ns.PAD
+	if resize then KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight()) end
+	ns.main:SetSize(newW, newH)
+	if resize and resize.done then ResizeEnd() end
 	inLayout = false
 
 	if ns.needInfo and not ns.main.infoRetry then
@@ -1427,6 +1493,9 @@ function ns.BuildMain()
 			end
 			if ns.ScheduleRestack then ns.ScheduleRestack() end
 		end
+		-- Tas dicht tijdens het slepen aan de hoek: slepen stopt.
+		ns.ResizeStop()
+		if resize then ResizeEnd() end
 		-- Tas dicht: nieuwe items zijn gezien, markering weghalen.
 		ClearNew()
 		-- Tas dicht: zoeken stopt (volgende keer openen = alles weer zichtbaar).
@@ -1584,6 +1653,17 @@ function ns.BuildMain()
 	ns.main.money = ns.main:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ns.main.money:SetJustifyH("RIGHT")
 	ns.main.money:SetPoint("RIGHT", ns.main, "BOTTOMRIGHT", -ns.PAD - 4, ns.PAD - 2 + ns.TILE / 2)
+	-- Hoekje rechtsonder: tas breder/smaller en hoger/lager slepen (#33).
+	local grip = CreateFrame("Button", "CarefreeBagResizeGrip", ns.main)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", ns.main, "BOTTOMRIGHT", -7, 7)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetScript("OnMouseDown", function(_, btn) if btn == "LeftButton" then GameTooltip:Hide(); ns.ResizeStart() end end)
+	grip:SetScript("OnMouseUp", function() ns.ResizeStop() end)
+	ns.Tooltip(grip, T("Resize"), T("Drag to make your bags wider or narrower, and higher or lower. Not everything fits? Scroll with the mouse wheel."))
+	ns.main.grip = grip
 	ns.Try("item buttons", WarmButtons)
 end
 

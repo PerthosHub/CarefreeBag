@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0
+### ✨ New
+- ↔️ **Drag your bags to any size.** Grab the corner at the bottom right to make your bags wider or narrower, and higher or lower. Not everything fits? Scroll with the mouse wheel.
+- 💬 **Shorter tooltips.** The CarefreeBag lines on your items are now short and calm. Hold Shift to see the full text.
+
 ## 1.19.2
 ### 🔧 Fixes
 - 🏦 **Items no longer get stuck at the bank.** After sending mail, right-clicking an item at the bank could lock one of its stacks, so it would not move anymore. That is fixed.

@@ -16,7 +16,6 @@ local Log, Print, Scan, T = ns.Log, ns.Print, ns.Scan, ns.T
 local STEPS = { 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200 }
 local MAX_BUY = 200      -- noodrem: nooit meer dan dit in één keer kopen
 local MAX_BANK_STEPS = 150 -- noodrem voor verplaatsen bij de bank (één stapel per stap)
-local COLOR = "|cff66ccff"
 
 -- Instellingen van dit karakter: [itemID] = N.
 function ns.Stock()
@@ -84,34 +83,32 @@ end
 
 local GOLD, GREY = "|cffffd100", "|cffaaaaaa"
 
--- Tooltipregels (Data.lua, tooltip van een CFB-vakje). Kort: één regel "Hold Shift for
--- Auto-restock & stash" (of wat je hebt ingesteld). Shift ingedrukt: de uitleg (Johan, 2026-11-27).
+-- Tooltipregels (Data.lua, tooltip van een CFB-vakje). Kort: "CFB: Stash: 40. Hold Shift for more."
+-- (of "CFB: Shift: auto-restock"). Shift ingedrukt: "CarefreeBag: Auto-restock & stash: 40 (now 36)." + uitleg (#31).
 -- Alleen bij stapelbare items of als er al iets is ingesteld: daar is het voor.
 function ns.StockLine(tt, g)
 	if not (tt and g and g.itemID) then return end
 	local n = ns.Stock()[g.itemID]
 	if n == nil and not (g.rep and (g.rep.maxStack or 1) > 1) then return end
 	local name = GOLD .. T("Auto-restock & stash") .. "|r"
-	if IsShiftKeyDown and IsShiftKeyDown() then
-		tt:AddLine(COLOR .. "CarefreeBag:|r " .. name, 1, 1, 1)
+	local brand, full = ns.TipBrand()
+	if full then
+		local now = n == nil and "" or ": " .. (n == 0 and T("0, all go to the bank.") or T("%d (now %d)."):format(n, Have(g.itemID)))
+		tt:AddLine(brand .. name .. now, 1, 1, 1, true)
 		tt:AddLine(T("Scroll the mouse wheel to set how many you always carry."), 1, 1, 1, true)
 		tt:AddLine("• " .. T("Vendor: buys up to that number, if the vendor sells it."), 1, 1, 1, true)
 		tt:AddLine("• " .. T("Bank: fills up to it, the rest goes to the bank."), 1, 1, 1, true)
-		tt:AddLine("• " .. T("Auction House: shows what you are low on."), 1, 1, 1, true)
+		tt:AddLine("• " .. T("Auction House: tells you in chat what you are low on."), 1, 1, 1, true)
 		tt:AddLine("• " .. T("0 = everything goes to the bank."), 1, 1, 1, true)
 		if n == nil then
 			tt:AddLine(GREY .. T("Not set for this item.") .. "|r", 1, 1, 1, true)
-		else
-			tt:AddLine(GOLD .. T("Now: %d (in your bags: %d)."):format(n, Have(g.itemID)) .. "|r", 1, 1, 1, true)
 		end
 		return
 	end
 	if n == nil then
-		tt:AddLine(COLOR .. "CarefreeBag:|r " .. GREY .. T("Hold Shift for %s"):format(name .. GREY) .. "|r", 1, 1, 1, true)
-	elseif n == 0 then
-		tt:AddLine(COLOR .. "CarefreeBag:|r " .. name .. ": " .. T("0, all go to the bank.") .. " " .. GREY .. T("Hold Shift for more.") .. "|r", 1, 1, 1, true)
+		tt:AddLine(brand .. GREY .. T("Shift: auto-restock") .. "|r", 1, 1, 1, true)
 	else
-		tt:AddLine(COLOR .. "CarefreeBag:|r " .. name .. ": " .. T("%d (now %d)."):format(n, Have(g.itemID)) .. " " .. GREY .. T("Hold Shift for more.") .. "|r", 1, 1, 1, true)
+		tt:AddLine(brand .. T("Stash: %d."):format(n) .. " " .. GREY .. T("Hold Shift for more.") .. "|r", 1, 1, 1, true)
 	end
 end
 

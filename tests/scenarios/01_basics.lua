@@ -233,8 +233,15 @@ GameTooltip.AddLine = function(self, t) TT[#TT+1] = t end
 GameTooltip.GetOwner = function() return CarefreeBagItem1 end
 POSTCALL(GameTooltip)
 local ttl = table.concat(TT, " | ")
-check(ttl:find("CarefreeBag:|r |cff40ff40Verkoop op het |r", 1, true) and ttl:find("Auctioneer", 1, true)
-  and ttl:find("AH|r|cff40ff40: |r|cffffffff%d+c|r|cff40ff40 meer dan bij de vendor"), "tooltip: één regel met advies, AH-icoon en verschil: " .. ttl)
+check(ttl:find("CFB:|r |cff40ff40Verkoop op het |r", 1, true) and ttl:find("Auctioneer", 1, true)
+  and ttl:find("AH|r|cff40ff40: |r|cffffffff%d+c|r|cff40ff40 meer|r"), "tooltip: één korte regel met advies, AH-icoon en verschil: " .. ttl)
+do
+  local old = IsShiftKeyDown
+  function IsShiftKeyDown() return true end
+  TT = {}; POSTCALL(GameTooltip); ttl = table.concat(TT, " | ")
+  IsShiftKeyDown = old
+  check(ttl:find("CarefreeBag:|r |cff40ff40Verkoop op het |r", 1, true) and ttl:find("meer dan bij de vendor", 1, true), "met Shift: de hele zin: " .. ttl)
+end
 -- ===== 0.5.0 =====
 local function visibleItems() local r = {}; for i = 1, 200 do local b = _G["CarefreeBagItem" .. i]; if b and b:IsShown() then r[#r+1] = b end end return r end
 local function chipFor(key) for _, f in ipairs(ALLFRAMES) do if f.section == key and f.shown and f.text and tostring(f.text):find("^%+ ") then return f end end end
