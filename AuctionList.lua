@@ -45,10 +45,11 @@ function ns.LowList()
 	for _, e in ipairs(Scan()) do
 		if not e.key then have[e.itemID] = (have[e.itemID] or 0) + (e.count or 1) end
 	end
-	local out, mail = {}, InMail()
+	local out, mail, vendor = {}, InMail(), ns.DB.vendorItems or {}
 	for id, want in pairs(ns.Stock()) do
 		local n = have[id] or 0
-		if want > 0 and n < want then
+		-- verkoopt een vendor het gewoon (Stock.lua, LearnVendor)? Dan hoort het niet bij het AH
+		if want > 0 and n < want and not vendor[id] then
 			local ok, name, link, _, _, _, _, _, _, _, icon, _, _, _, bind = pcall(C_Item.GetItemInfo, id)
 			if not ok then name, link, icon, bind = nil, nil, nil, nil end
 			if not name and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end

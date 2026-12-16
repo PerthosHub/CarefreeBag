@@ -85,6 +85,20 @@ OpenAH()
 check(not Row("Healing Potion") and Row("Spring Water"), "opgehaald: uit het lijstje")
 CloseAH()
 
+-- verkoopt een vendor het onbeperkt: niet in het AH-lijstje; beperkte voorraad wel
+ITEMS[33] = { name = "Vendor Reagent", quality = 1, stack = 20, bind = 0, icon = 4, price = 5 }
+ITEMS[34] = { name = "Rare Recipe Part", quality = 1, stack = 20, bind = 0, icon = 5, price = 5 }
+stock[33] = 5; stock[34] = 5; OpenAH()
+check(Row("Vendor Reagent"), "nog geen vendor gezien: staat erin")
+CloseAH()
+function GetMerchantNumItems() return 2 end
+function GetMerchantItemID(i) return 32 + i end
+function GetMerchantItemInfo(i) return "x", 1, 99999999, 1, i == 1 and -1 or 2, true, true, nil end
+MerchantFrame.shown = true; E("MERCHANT_SHOW"); MerchantFrame.shown = false; E("MERCHANT_CLOSED")
+OpenAH()
+check(not Row("Vendor Reagent") and Row("Rare Recipe Part"), "vendor verkoopt het onbeperkt: niet in het lijstje")
+CloseAH()
+
 -- CarefreeBuddy's boodschappenlijst staat al naast het AH: daarnaast
 CarefreeBuddyShopping = CreateFrame("Frame", "CarefreeBuddyShopping"); OpenAH()
 check(win.points[1][2] == CarefreeBuddyShopping, "naast de lijst van CarefreeBuddy")

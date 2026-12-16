@@ -166,6 +166,19 @@ local function MerchantInfo(i)
 	end
 end
 
+-- Onthouden wat vendors onbeperkt voor goud verkopen (account-breed): dat hoeft niet in het AH-lijstje (AuctionList.lua).
+local function LearnVendor()
+	if not (MerchantFrame and MerchantFrame:IsShown()) then return end
+	ns.DB.vendorItems = ns.DB.vendorItems or {}
+	local known, new = ns.DB.vendorItems, 0
+	for i = 1, (GetMerchantNumItems and GetMerchantNumItems() or 0) do
+		local id = MerchantID(i)
+		local _, _, avail, _, ext = MerchantInfo(i)
+		if id and avail == -1 and not ext and not known[id] then known[id] = true; new = new + 1 end
+	end
+	if new > 0 then Log(("vendor: %d new item(s) remembered, not shown in the AH list"):format(new)) end
+end
+
 local lastBuy = -10
 local function BuyUp()
 	if not ns.DB.enabled or not (MerchantFrame and MerchantFrame:IsShown()) then return end
@@ -417,7 +430,9 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
-ns.OnEvent("MERCHANT_SHOW", "keep", function() C_Timer.After(0.3, function() ns.Try("keep buy", BuyUp) end) end)
+ns.OnEvent("MERCHANT_SHOW", "keep", function()
+	C_Timer.After(0.3, function() ns.Try("vendor items", LearnVendor); ns.Try("keep buy", BuyUp) end)
+end)
 ns.OnEvent("BANKFRAME_OPENED", "keep", function() waits = 0; C_Timer.After(0.5, function() ns.Try("keep bank", BankStart) end) end)
 ns.OnEvent("BAG_UPDATE_DELAYED", "keep", function() if next(ns.Stock()) then CheckLow() end end)
 ns.OnEvent("MODIFIER_STATE_CHANGED", "keep", function(_, key)

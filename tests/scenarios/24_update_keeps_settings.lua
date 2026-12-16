@@ -20,7 +20,7 @@ local ALT = "Thrall Stormrage-Some Realm 1 PvE"
 local function SAVED()
   return {
     lang = "nl", enabled = true, lastVersion = "1.10.1", autoSell = true, autoSellAsked = true,
-    mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, maxViewH = 300, ahListPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 50, y = -60 }, autoBags = false,
+    mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, maxViewH = 300, vendorItems = { [159] = true }, ahListPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 50, y = -60 }, autoBags = false,
     bagFill = true, lootPanel = false, mailSubject = false,
     miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
     statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
@@ -70,7 +70,7 @@ local function KeptAll(NS, label)
   check(ch.snap.bank and #ch.snap.bank >= 1, label .. ": onthouden bank blijft")
   check(ch.questOffered and ch.questOffered[5003], label .. ": al gevraagde quest-items blijven onthouden")
   check(ch.stacksApart == true and NS.StacksTogether() == false, label .. ": 'Show stacks together' uit blijft uit")
-  check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and db.ahListPos.x == 50, label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
+  check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and db.ahListPos.x == 50 and db.vendorItems[159], label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
   check(db.lang == "nl" and db.autoSell == true and db.autoSellAsked == true and db.mailAlwaysAuto == false, label .. ": taal en Auto Sell blijven")
   check(db.showSort == true and db.maxCols == 10 and db.maxViewH == 300 and db.autoBags == false and db.lootPanel == false, label .. ": opties blijven")
   check(db.fixedOn.boe == false and db.fixedOn.keys == true, label .. ": vaste groepen aan/uit blijven")
