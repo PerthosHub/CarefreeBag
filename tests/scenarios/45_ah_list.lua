@@ -85,7 +85,7 @@ OpenAH()
 check(not Row("Healing Potion") and Row("Spring Water"), "opgehaald: uit het lijstje")
 CloseAH()
 
--- verkoopt een vendor het onbeperkt: niet in het AH-lijstje; beperkte voorraad wel
+-- verkoopt een vendor het onbeperkt: wel in het lijstje, met "Also sold by a vendor" (Johan, 2026-12-18)
 ITEMS[33] = { name = "Vendor Reagent", quality = 1, stack = 20, bind = 0, icon = 4, price = 5 }
 ITEMS[34] = { name = "Rare Recipe Part", quality = 1, stack = 20, bind = 0, icon = 5, price = 5 }
 stock[33] = 5; stock[34] = 5; OpenAH()
@@ -96,7 +96,35 @@ function GetMerchantItemID(i) return 32 + i end
 function GetMerchantItemInfo(i) return "x", 1, 99999999, 1, i == 1 and -1 or 2, true, true, nil end
 MerchantFrame.shown = true; E("MERCHANT_SHOW"); MerchantFrame.shown = false; E("MERCHANT_CLOSED")
 OpenAH()
-check(not Row("Vendor Reagent") and Row("Rare Recipe Part"), "vendor verkoopt het onbeperkt: niet in het lijstje")
+check(Row("Vendor Reagent") and Row("Vendor Reagent").note.text:find("Also sold by a vendor", 1, true), "vendor verkoopt het: staat erin, met regeltje")
+check(Row("Rare Recipe Part") and not Row("Rare Recipe Part").note.text:find("vendor", 1, true), "beperkte voorraad: geen vendor-regeltje")
+
+-- Shift + muiswiel: Keep N veranderen; regel blijft op zijn plek tot het venster dicht gaat
+local r = Row("Vendor Reagent")
+local function Wheel(d) r:Fire("OnMouseWheel", d); RunTimers() end
+Wheel(-1)
+check(stock[33] == 5, "zonder Shift: niets veranderen")
+SHIFT = true
+Wheel(-1)
+check(stock[33] == 4 and r.count.text:find("0/4", 1, true), "Shift + omlaag: 5 -> 4")
+Wheel(-1); Wheel(-1); Wheel(-1)
+check(stock[33] == 1 and not r.item.off, "omlaag tot 1: nog gewoon")
+Wheel(-1)
+check(stock[33] == 0 and r.item.off and r.count.text:find("bank", 1, true) and r.strike.shown, "0: grijs, doorgestreept, 'bank'")
+Wheel(-1)
+check(stock[33] == nil and Row("Vendor Reagent") == r and r.count.text:find("off", 1, true), "onder 0: uit, regel blijft op zijn plek")
+check(r.note.text:find("Not on this list next time", 1, true), "uitleg: volgende keer weg")
+win.all:Fire("OnClick")
+check(not got:find("Vendor Reagent", 1, true), "Search all slaat uitgezette items over")
+E("BAG_UPDATE_DELAYED")
+check(Row("Vendor Reagent") == r, "tas verandert: regel blijft staan")
+Wheel(1)
+check(stock[33] == 1 and not r.item.off and not r.strike.shown, "terugscrollen: weer aan")
+Wheel(-1); Wheel(-1)
+check(stock[33] == nil and Logged("ah list: keep 33 = off"), "weer uit, en in de log")
+SHIFT = false
+CloseAH(); OpenAH()
+check(not Row("Vendor Reagent") and Row("Rare Recipe Part"), "volgend bezoek: uitgezet item is weg")
 CloseAH()
 
 -- CarefreeBuddy's boodschappenlijst staat al naast het AH: daarnaast

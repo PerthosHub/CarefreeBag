@@ -123,17 +123,23 @@ end
 
 local lastHave = {} -- voor "Running low": wat je had bij de vorige keer kijken
 
+-- Eén stap omhoog of omlaag voor een item (tas en AH-lijstje). Geeft het nieuwe aantal (nil = uit).
+function ns.StockStep(id, up)
+	local s = ns.Stock()
+	local n = Next(s[id], up)
+	s[id] = n
+	Log("keep in bags " .. tostring(id) .. " = " .. tostring(n))
+	lastHave[id] = Have(id) -- het instellen zelf geeft geen "Running low"
+	if ns.LowListRefresh then ns.LowListRefresh() end
+	return n
+end
+
 -- Shift + muiswiel op een vakje (BagWindow.lua, scrollgebied).
 function ns.StockWheel(b, delta)
 	local g = b and b.group
 	if not g then return end
-	local s = ns.Stock()
-	local n = Next(s[g.itemID], (delta or 0) > 0)
-	s[g.itemID] = n
-	Log("keep in bags " .. tostring(g.itemID) .. " = " .. tostring(n))
-	lastHave[g.itemID] = Have(g.itemID) -- het instellen zelf geeft geen "Running low"
+	ns.StockStep(g.itemID, (delta or 0) > 0)
 	ns.StockBadge(b, g)
-	if ns.LowListRefresh then ns.LowListRefresh() end
 	-- tooltip meteen bijwerken (zelfde knop, opnieuw opbouwen)
 	if GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(b) then
 		local enter = b:GetScript("OnEnter")
