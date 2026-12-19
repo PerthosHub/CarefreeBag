@@ -72,7 +72,8 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **▶️ HIER VERDER (laptop): 1.20.0 in opbouw (2026-12-16, op main, niet uitgebracht; deels getest, zie "Johan test"):**
+- **⚠️ REMINDER volgende chat (desktop ZOLDER, 2026-12-19): Johan moet nog testen vóór de release van 1.20.0.** Meld dit meteen aan het begin van de chat. Nog niet getest: (7) Shift + scrollen in het AH-lijstje en (2) de tas groter slepen rechtsonder. Eerst `git pull` + `tools\install.ps1`. Na de test: log lezen (`grep "ah list: keep\|resize:"`), dan `VERSION` naar 1.20.0, uitbrengen, #31 en #33 sluiten.
+- **▶️ HIER VERDER: 1.20.0 in opbouw (2026-12-16, op main, niet uitgebracht; deels getest, zie "Johan test"):**
   - #31 tooltip kort: `ns.TipBrand()` (Data.lua) geeft "CFB:", met Shift "CarefreeBag:" + de hele zin. Quest- en lootregels beginnen nog met "CarefreeBag:".
   - #33 slepen rechtsonder (`CarefreeBagResizeGrip`, BagWindow.lua): breedte = `DB.maxCols`, hoogte = maximum `DB.maxViewH` (nil = vanzelf, tot 80%; ook weer nil als je hem zo groot sleept dat alles past). Log "resize: ...". Test 44.
   - AH-lijstje (`AuctionList.lua`, interview 2026-12-16): los venster naast het AH (naast `CarefreeBuddyShopping` als die open is), altijd in beeld, na wegklikken volgende bezoek weer open; de chatregel is weg. Kopen telt via `COMMODITY_PURCHASE_SUCCEEDED` / `AUCTION_HOUSE_PURCHASE_COMPLETED`, de mailbox telt daarna wat er echt in zit (oude AH: alleen de mailbox). Log 18-12 (Forever): shown, search (Auctionator), bought, "no longer in the mail" werken allemaal. Test 45.
