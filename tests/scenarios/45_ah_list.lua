@@ -122,6 +122,14 @@ Wheel(1)
 check(stock[33] == 1 and not r.item.off and not r.strike.shown, "terugscrollen: weer aan")
 Wheel(-1); Wheel(-1)
 check(stock[33] == nil and Logged("ah list: keep 33 = off"), "weer uit, en in de log")
+check(not Logged("keep in bags 33"), "vanuit het AH-lijstje: geen tas-logregel")
+-- bovenste regel uitzetten: blijft bovenaan (zonder vaste volgorde zou hij naar onderen schuiven)
+local top = Row("Rare Recipe Part")
+r = top
+for _ = 1, 5 do Wheel(-1) end
+check(stock[34] == 0 and Row("Rare Recipe Part") == top and top.item.off, "bovenste regel op 0: blijft op zijn plek")
+Wheel(1)
+check(stock[34] == 1 and Row("Rare Recipe Part") == top, "terug naar 1: nog steeds op zijn plek")
 SHIFT = false
 CloseAH(); OpenAH()
 check(not Row("Vendor Reagent") and Row("Rare Recipe Part"), "volgend bezoek: uitgezet item is weg")

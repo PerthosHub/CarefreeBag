@@ -172,7 +172,7 @@ local function Row(i)
 		if not (self.item and IsShiftKeyDown()) then return end
 		local id = self.item.id
 		touched[id] = true
-		local n = ns.StockStep(id, (delta or 0) > 0)
+		local n = ns.StockStep(id, (delta or 0) > 0, true)
 		Log(("ah list: keep %d = %s"):format(id, n == nil and "off" or tostring(n)))
 		ns.Try("ah list", Fill)
 		if GameTooltip.IsOwned and GameTooltip:IsOwned(self) then
@@ -432,5 +432,5 @@ end
 for _, ev in ipairs({ "AUCTION_HOUSE_CLOSED", "AUCTION_CLOSED" }) do ns.OnEvent(ev, "ah list", Close) end
 ns.OnEvent("BAG_UPDATE_DELAYED", "ah list", function() ns.LowListRefresh() end)
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", "ah list", function(_, id)
-	if id and win and win:IsShown() and ns.Stock()[id] then ns.LowListRefresh() end -- alleen items uit het lijstje
+	if id and win and win:IsShown() and (ns.Stock()[id] or touched[id]) then ns.LowListRefresh() end -- alleen items uit het lijstje
 end)

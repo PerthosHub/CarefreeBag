@@ -124,11 +124,11 @@ end
 local lastHave = {} -- voor "Running low": wat je had bij de vorige keer kijken
 
 -- Eén stap omhoog of omlaag voor een item (tas en AH-lijstje). Geeft het nieuwe aantal (nil = uit).
-function ns.StockStep(id, up)
+function ns.StockStep(id, up, quiet) -- quiet: wie roept, logt zelf (AH-lijstje)
 	local s = ns.Stock()
 	local n = Next(s[id], up)
 	s[id] = n
-	Log("keep in bags " .. tostring(id) .. " = " .. tostring(n))
+	if not quiet then Log("keep in bags " .. tostring(id) .. " = " .. tostring(n)) end
 	lastHave[id] = Have(id) -- het instellen zelf geeft geen "Running low"
 	if ns.LowListRefresh then ns.LowListRefresh() end
 	return n
