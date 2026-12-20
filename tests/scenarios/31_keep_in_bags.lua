@@ -114,7 +114,7 @@ check(Tile(118).stockText.text == "5", "getal blijft 5 (oranje: te weinig)")
 
 -- 7. AH: lijstje met wat je tekort komt (verder: test 45)
 local low = NS.LowList()
-check(#low == 1 and low[1].id == 118 and low[1].have == 4 and low[1].want == 5, "AH: lijstje met tekort")
+check(low[1].id == 118 and low[1].buy and low[1].have == 4 and low[1].want == 5 and not (low[2] and low[2].buy), "AH: lijstje met tekort (bovenaan)")
 
 -- 8. Uitzetten: omlaag tot uit
 SHIFT = true; Wheel(Tile(118), -1, 30); SHIFT = false

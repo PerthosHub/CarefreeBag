@@ -1,7 +1,11 @@
 -- CarefreeBag: AuctionList.lua
 -- Lijstje "Running low" bij het AH (Johans interview 2026-12-16): wat je tekort komt volgens "Keep N" (Stock.lua).
 --  * Opent vanzelf naast het AH (ook na wegklikken: bij het volgende bezoek weer), nooit buiten beeld. Staat de
---    boodschappenlijst van CarefreeBuddy al naast het AH, dan daarnaast. Zelf versleept = die plek (DB.ahListPos).
+--    boodschappenlijst van CarefreeBuddy al naast het AH, dan daarnaast. Verslepen geldt alleen voor dit bezoek
+--    (Johan, 2026-12-20; DB.ahListPos van daarvoor wordt niet meer gebruikt). Dichte achtergrond.
+--  * Groep "Enough (N)" onderaan (interview 2026-12-20): genoeg in je tassen of gekocht in de post. Klik op de kop =
+--    open/dicht (DB.ahEnoughOpen). Niets tekort maar wel Keep N? Dan opent het lijstje met alleen die groep.
+--  * Te lang: scrollen met het muiswiel. Hoek rechtsonder = grootte slepen (DB.ahListSize, hoogte = maximum).
 --  * Klik op een item = meteen zoeken: in Auctionator als die er is (ook "Search all"), anders WoW's eigen zoekbalk.
 --  * Gekocht maar nog in de post: groene regel (ch.ahMail[itemID] = aantal). Bij het AH tellen we wat je koopt; bij de
 --    mailbox telt wat er echt in je post zit. Op als het in je tassen zit.
@@ -13,13 +17,17 @@ local ADDON, ns = ...
 -- uit eerdere bestanden:
 local Log, Scan, T = ns.Log, ns.Scan, ns.T
 
-local W, ROW, MAX_ROWS = 290, 30, 12
+local W, ROW, HEAD = 290, 30, 22
+local TOP = 60                -- kop + twee uitlegregels boven de lijst
+local MAX_H = TOP + 12 * ROW + 44 -- standaard hoogste venster (12 regels), tot je zelf sleept (DB.ahListSize)
 local win
 local rows = {}
 local list = {} -- wat er nu in het lijstje staat
 local lastWhy   -- laatste reden in de log (alleen bij verandering)
 local touched = {} -- dit bezoek met Shift + muiswiel veranderd: blijft staan tot het venster dicht gaat
 local order       -- [itemID] = plek; vast zolang het venster open is, zodat er niets onder je muis wegschuift
+local sect = {}   -- [itemID] = 1 (kopen) of 2 (Enough); vast voor items die je dit bezoek veranderde
+local sizing      -- true terwijl je de hoek rechtsonder sleept
 local GREY = "|cff888888"
 local Fill
 
@@ -49,7 +57,8 @@ end
 
 -- keep = items die je dit bezoek met Shift + muiswiel hebt veranderd: die blijven staan tot het venster dicht
 -- gaat, ook als ze niet meer tekort zijn of uit staan (dan grijs en doorgestreept).
--- Per regel: buy = nog kopen, done = gekocht en in de post, off = Keep N uit of 0 (volgende keer weg).
+-- Per regel: buy = nog kopen, done = gekocht en in de post, enough = genoeg in je tassen,
+-- off = Keep N uit of 0 (volgende keer weg). Alle items met Keep N > 0 staan erin (groep Enough, interview 2026-12-20).
 function ns.LowList(keep)
 	keep = keep or {}
 	local have = {}
@@ -63,7 +72,7 @@ function ns.LowList(keep)
 	for id in pairs(ids) do
 		local want, n = stock[id], have[id] or 0
 		local low = want ~= nil and want > 0 and n < want
-		if low or keep[id] then
+		if (want ~= nil and want > 0) or keep[id] then
 			local ok, name, link, _, _, _, _, _, _, _, icon, _, _, _, bind = pcall(C_Item.GetItemInfo, id)
 			if not ok then name, link, icon, bind = nil, nil, nil, nil end
 			if not name and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
@@ -73,7 +82,8 @@ function ns.LowList(keep)
 				local done = low and n + m >= want
 				out[#out + 1] = {
 					id = id, name = name, link = link, icon = icon, have = n, want = want or 0, mail = m,
-					done = done, buy = low and not done, off = not low and (want == nil or want == 0),
+					done = done, buy = low and not done, off = want == nil or want == 0,
+					enough = not low and want ~= nil and want > 0,
 					vendor = vendor[id] and true or nil, -- verkoopt een vendor het ook (Stock.lua, LearnVendor)
 				}
 			end
@@ -130,10 +140,19 @@ end
 -- Venster
 ---------------------------------------------------------------------------
 
+-- Lijst omhoog/omlaag schuiven (gewoon muiswiel). We houden de plek zelf bij.
+local function ScrollBy(d)
+	if not win then return end
+	local max = math.max(0, (win.contentH or 0) - (win.viewH or 0))
+	win.offset = math.min(max, math.max(0, (win.offset or 0) + (d or 0)))
+	win.scroll:SetVerticalScroll(win.offset)
+end
+local function Wheel(_, delta) ScrollBy(-(delta or 0) * ROW) end
+
 local function Row(i)
 	if rows[i] then return rows[i] end
-	local r = CreateFrame("Button", nil, win)
-	r:SetSize(W - 2 * ns.PAD, ROW)
+	local r = CreateFrame("Button", nil, win.content)
+	r:SetHeight(ROW)
 	r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(24, 24)
@@ -167,9 +186,11 @@ local function Row(i)
 		GameTooltip:Show()
 	end)
 	-- Shift + muiswiel: Keep N veranderen (zelfde stappen als in de tas, Stock.lua). Regel blijft op zijn plek.
+	-- Zonder Shift: de lijst schuiven.
 	r:EnableMouseWheel(true)
 	r:SetScript("OnMouseWheel", function(self, delta)
-		if not (self.item and IsShiftKeyDown()) then return end
+		if not IsShiftKeyDown() then Wheel(self, delta); return end
+		if not self.item then return end
 		local id = self.item.id
 		touched[id] = true
 		local n = ns.StockStep(id, (delta or 0) > 0, true)
@@ -185,6 +206,36 @@ local function Row(i)
 	return r
 end
 
+-- Eén regel invullen.
+local function FillRow(r, it)
+	r.item = it
+	r.icon:SetTexture(it.icon)
+	r.icon:SetDesaturated(it.off)
+	r.strike:SetShown(it.off)
+	local name = it.name or ("item " .. it.id)
+	if it.off then r.name:SetText(GREY .. name .. "|r")
+	else r.name:SetText(it.link and it.link:gsub("[%[%]]", "") or name) end
+	-- rechts: wat je hebt / wilt; uit = "off", 0 = "bank" (alles gaat naar de bank)
+	if it.off then r.count:SetText(GREY .. (ns.Stock()[it.id] == 0 and T("bank") or T("off")) .. "|r")
+	else r.count:SetText((it.buy and "|cffff9933" or "|cff40ff40") .. it.have .. "/" .. it.want .. "|r") end
+	-- tweede regeltje: in de post (groen), anders vendor en waar je het nog hebt liggen (grijs)
+	local note
+	if it.off then note = T("Not on this list next time.")
+	elseif it.mail > 0 then note = "|cff40ff40" .. T("Bought: %d in your mail"):format(it.mail) .. "|r"
+	else
+		local parts = {}
+		if it.vendor then parts[#parts + 1] = T("Also sold by a vendor") end
+		local where = ns.ElsewhereText(it.id)
+		if where and where ~= "" then parts[#parts + 1] = where end
+		note = #parts > 0 and table.concat(parts, " · ") or nil
+	end
+	r.note:SetText(note or "")
+	r.name:ClearAllPoints()
+	if note then r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
+	else r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0) end
+	r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
+end
+
 -- Rand van een venster in de maat van UIParent (vensters kunnen een eigen schaal hebben).
 local function Edge(f, side)
 	local v = f and f[side] and f[side](f)
@@ -192,14 +243,10 @@ local function Edge(f, side)
 	return v * (f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
 end
 
+-- Elk AH-bezoek weer naast het AH (Johan, 2026-12-20): verslepen geldt alleen voor dit bezoek.
 local function Place()
 	if not win then return end
-	local pos = ns.DB.ahListPos
 	win:ClearAllPoints()
-	if pos then
-		win:SetPoint(pos.point or "CENTER", UIParent, pos.rel or pos.point or "CENTER", pos.x or 0, pos.y or 0)
-		return "own spot"
-	end
 	local ah = AHOpen()
 	if not ah then win:SetPoint("CENTER", UIParent, "CENTER", 0, 0); return "center" end
 	-- de boodschappenlijst van CarefreeBuddy staat (als je die hebt) zelf ook rechts van het AH
@@ -211,8 +258,9 @@ local function Place()
 		-- op een smal scherm schuift die deels over het AH heen: telt ook als "ernaast"
 		if not (l and r and br) or (l < r + 30 and br > r) then beside, where = buddy, "next to Buddy" end
 	end
+	local ww = win:GetWidth() or W
 	local right, left, screen = Edge(beside, "GetRight"), Edge(ah, "GetLeft"), UIParent:GetWidth() or 0
-	if right and left and right + W + 4 > screen and left >= W + 4 then
+	if right and left and right + ww + 4 > screen and left >= ww + 4 then
 		win:SetPoint("TOPRIGHT", ah, "TOPLEFT", -4, 0) -- rechts geen plek: links van het AH
 		return "left of AH"
 	end
@@ -221,13 +269,17 @@ local function Place()
 end
 
 local function Build()
-	win = ns.NewWindow("CarefreeBagLowList", T("Running low"), W, 120) -- versleepbaar en blijft binnen beeld
+	local size = ns.DB.ahListSize
+	win = ns.NewWindow("CarefreeBagLowList", T("Running low"), size and size.w or W, 120) -- versleepbaar, blijft binnen beeld
 	win:SetFrameStrata("HIGH")
+	-- dichte achtergrond: de dialoogachtergrond van WoW is half doorzichtig (Johan: verwarrend bij het AH)
+	win.solid = win:CreateTexture(nil, "BACKGROUND", nil, -8)
+	win.solid:SetColorTexture(0.05, 0.05, 0.05, 1)
+	win.solid:SetPoint("TOPLEFT", win, "TOPLEFT", 11, -12)
+	win.solid:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -12, 11)
 	win:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
-		local point, _, rel, x, y = self:GetPoint(1)
-		ns.DB.ahListPos = { point = point, rel = rel, x = x, y = y }
-		Log("ah list: moved")
+		Log("ah list: moved (this visit)")
 	end)
 	win.hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	win.hint:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, -30)
@@ -235,7 +287,30 @@ local function Build()
 	win.hint2 = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	win.hint2:SetPoint("TOPLEFT", win.hint, "BOTTOMLEFT", 0, -2)
 	win.hint2:SetText(T("Shift + mouse wheel: change how many you keep."))
-	win.more = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	-- lijst in een scrollvak
+	win.scroll = CreateFrame("ScrollFrame", nil, win)
+	win.content = CreateFrame("Frame", nil, win.scroll)
+	win.content:SetSize((size and size.w or W) - 2 * ns.PAD, 1)
+	win.scroll:SetScrollChild(win.content)
+	win.scroll:EnableMouseWheel(true)
+	win.scroll:SetScript("OnMouseWheel", Wheel)
+	-- kop van de groep Enough: klik = open/dicht (onthouden in DB.ahEnoughOpen)
+	local h = CreateFrame("Button", nil, win.content)
+	h:SetHeight(HEAD)
+	h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	h.icon = h:CreateTexture(nil, "ARTWORK")
+	h.icon:SetSize(14, 14)
+	h.icon:SetPoint("LEFT", h, "LEFT", 6, 0)
+	h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	h.text:SetPoint("LEFT", h.icon, "RIGHT", 6, 0)
+	h:EnableMouseWheel(true)
+	h:SetScript("OnMouseWheel", Wheel)
+	h:SetScript("OnClick", function()
+		ns.DB.ahEnoughOpen = not ns.DB.ahEnoughOpen
+		Log("ah list: Enough " .. (ns.DB.ahEnoughOpen and "opened" or "closed"))
+		ns.Try("ah list", Fill)
+	end)
+	win.head = h
 	win.all = ns.MakeButton(win, T("Search all"), 130)
 	win.all:SetPoint("BOTTOM", win, "BOTTOM", 0, 14)
 	win.all:SetScript("OnClick", function()
@@ -243,81 +318,107 @@ local function Build()
 		for _, it in ipairs(list) do if it.buy and it.name then names[#names + 1] = it.name end end
 		Search(names)
 	end)
+	-- hoek rechtsonder: grootte slepen (onthouden in DB.ahListSize; de hoogte is het maximum, korter als alles past)
+	win:SetResizable(true)
+	if win.SetResizeBounds then pcall(win.SetResizeBounds, win, W, TOP + ROW + 44, 700, 1400)
+	elseif win.SetMinResize then pcall(win.SetMinResize, win, W, TOP + ROW + 44); pcall(win.SetMaxResize, win, 700, 1400) end
+	win:SetScript("OnSizeChanged", function(self, w) if w then self.content:SetWidth(w - 2 * ns.PAD) end end)
+	local grip = CreateFrame("Button", nil, win)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -7, 7)
+	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+	grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+	grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+	grip:SetScript("OnMouseDown", function(_, btn)
+		if btn ~= "LeftButton" then return end
+		GameTooltip:Hide()
+		sizing = true
+		win:StartSizing("BOTTOMRIGHT")
+	end)
+	grip:SetScript("OnMouseUp", function()
+		if not sizing then return end
+		sizing = false
+		win:StopMovingOrSizing()
+		local w, hh = math.floor(win:GetWidth() or W), math.floor(win:GetHeight() or MAX_H)
+		ns.DB.ahListSize = { w = w, h = hh }
+		Log(("ah list: resized to %dx%d"):format(w, hh))
+		ns.Try("ah list", Fill)
+	end)
+	ns.Tooltip(grip, T("Resize"), T("Drag to change the size of this list."))
+	win.grip = grip
 end
 
 function Fill()
 	list = ns.LowList(touched)
-	-- zolang het venster open is blijft elke regel op zijn plek; nieuwe regels komen onderaan
-	if order then
-		local fresh = {}
-		for i, it in ipairs(list) do fresh[it.id] = i end
-		table.sort(list, function(a, b)
-			local pa, pb = order[a.id], order[b.id]
-			if pa and pb then return pa < pb end
-			if pa or pb then return pa ~= nil end
-			return fresh[a.id] < fresh[b.id]
-		end)
+	-- groep per regel: 1 = nog kopen, 2 = Enough (genoeg, in de post, of uit). Wat je dit bezoek veranderde
+	-- blijft in zijn groep tot het venster dicht gaat.
+	for _, it in ipairs(list) do
+		local s = it.buy and 1 or 2
+		if touched[it.id] and sect[it.id] then s = sect[it.id] end
+		sect[it.id], it.sect = s, s
 	end
+	-- zolang het venster open is blijft elke regel op zijn plek; nieuwe regels komen onderaan hun groep
+	local fresh = {}
+	for i, it in ipairs(list) do fresh[it.id] = i end
+	table.sort(list, function(a, b)
+		if a.sect ~= b.sect then return a.sect < b.sect end
+		local pa, pb = order and order[a.id], order and order[b.id]
+		if pa and pb then return pa < pb end
+		if pa or pb then return pa ~= nil end
+		return fresh[a.id] < fresh[b.id]
+	end)
 	order = {}
 	for i, it in ipairs(list) do order[it.id] = i end
-	local buy = 0
-	for _, it in ipairs(list) do if it.buy then buy = buy + 1 end end
+	local buy, enough = 0, 0
+	for _, it in ipairs(list) do
+		if it.buy then buy = buy + 1 end
+		if it.sect == 2 then enough = enough + 1 end
+	end
 	if #list == 0 then
 		if win then win:Hide() end
 		return buy
 	end
 	if not win then Build() end
-	local y = -60
-	for i = 1, math.max(#rows, math.min(#list, MAX_ROWS)) do
-		local it = i <= MAX_ROWS and list[i] or nil
-		if it then
-			local r = Row(i)
-			r.item = it
-			r.icon:SetTexture(it.icon)
-			r.icon:SetDesaturated(it.off)
-			r.strike:SetShown(it.off)
-			local name = it.name or ("item " .. it.id)
-			if it.off then r.name:SetText(GREY .. name .. "|r")
-			else r.name:SetText(it.link and it.link:gsub("[%[%]]", "") or name) end
-			-- rechts: wat je hebt / wilt; uit = "off", 0 = "bank" (alles gaat naar de bank)
-			if it.off then r.count:SetText(GREY .. (ns.Stock()[it.id] == 0 and T("bank") or T("off")) .. "|r")
-			else r.count:SetText(((it.done or not it.buy) and "|cff40ff40" or "|cffff9933") .. it.have .. "/" .. it.want .. "|r") end
-			-- tweede regeltje: in de post (groen), anders vendor en waar je het nog hebt liggen (grijs)
-			local note
-			if it.off then note = T("Not on this list next time.")
-			elseif it.mail > 0 then note = "|cff40ff40" .. T("Bought: %d in your mail"):format(it.mail) .. "|r"
-			else
-				local parts = {}
-				if it.vendor then parts[#parts + 1] = T("Also sold by a vendor") end
-				local where = ns.ElsewhereText(it.id)
-				if where and where ~= "" then parts[#parts + 1] = where end
-				note = #parts > 0 and table.concat(parts, " · ") or nil
-			end
-			r.note:SetText(note or "")
-			r.name:ClearAllPoints()
-			if note then r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
-			else r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0) end
-			r.name:SetPoint("RIGHT", r.count, "LEFT", -6, 0)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, y)
-			r:Show()
-			y = y - ROW
-		elseif rows[i] then
-			rows[i].item = nil
-			rows[i]:Hide()
-		end
+	local y, n = 0, 0
+	local function Put(it)
+		n = n + 1
+		local r = Row(n)
+		FillRow(r, it)
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, y)
+		r:SetPoint("TOPRIGHT", win.content, "TOPRIGHT", 0, y)
+		r:Show()
+		y = y - ROW
 	end
-	win.more:SetShown(#list > MAX_ROWS)
-	if #list > MAX_ROWS then
-		win.more:SetText("+" .. (#list - MAX_ROWS))
-		win.more:ClearAllPoints()
-		win.more:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, y - 2)
-		y = y - 16
+	for _, it in ipairs(list) do if it.sect == 1 then Put(it) end end
+	local open = ns.DB.ahEnoughOpen and true or false
+	local h = win.head
+	h:SetShown(enough > 0)
+	if enough > 0 then
+		h:ClearAllPoints()
+		h:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, y - (n > 0 and 4 or 0))
+		h:SetPoint("TOPRIGHT", win.content, "TOPRIGHT", 0, y - (n > 0 and 4 or 0))
+		h.icon:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+		h.text:SetText(T("Enough (%d)"):format(enough))
+		y = y - HEAD - (n > 0 and 4 or 0)
+		if open then for _, it in ipairs(list) do if it.sect == 2 then Put(it) end end end
 	end
+	for i = n + 1, #rows do rows[i].item = nil; rows[i]:Hide() end
+	win.contentH = -y
+	win.content:SetHeight(math.max(win.contentH, 1))
 	-- alles in één keer zoeken kan alleen met Auctionator
 	local canAll = Auctionator() ~= nil and buy > 1
 	win.all:SetShown(canAll)
-	win:SetHeight(-y + (canAll and 44 or 16))
+	local bottom = canAll and 44 or 24 -- onder de lijst: knop "Search all" of alleen de sleephoek
+	win.scroll:ClearAllPoints()
+	win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, -TOP)
+	win.scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -ns.PAD, bottom)
+	local size = ns.DB.ahListSize
+	local maxH = size and size.h or MAX_H
+	local hh = math.max(TOP + math.min(win.contentH, ROW) + bottom, math.min(TOP + win.contentH + bottom, maxH))
+	if not sizing then win:SetHeight(hh) end
+	win.viewH = (sizing and win:GetHeight() or hh) - TOP - bottom
+	ScrollBy(0)
 	return buy
 end
 
@@ -337,12 +438,15 @@ local watched
 local function Open()
 	if not ns.DB.enabled then Why("not shown: CarefreeBag is off"); return end
 	if not AHOpen() then Why("not shown: no AH window found"); return end
-	touched, order = {}, nil -- nieuw bezoek: wat je uitzette is nu echt weg, volgorde opnieuw
+	touched, order, sect = {}, nil, {} -- nieuw bezoek: wat je uitzette is nu echt weg, volgorde opnieuw
+	if win then win.offset = 0 end
 	local buy = Fill()
-	if #list == 0 then Why("not shown: nothing low"); return end
+	if #list == 0 then Why("not shown: no items with Keep N"); return end
+	win.offset = 0
 	local where = Place()
 	win:Show()
-	Why(("shown: %d to buy, %d in the mail (%s)"):format(buy, #list - buy, where))
+	ScrollBy(0)
+	Why(("shown: %d to buy, %d enough (%s, Enough %s)"):format(buy, #list - buy, where, ns.DB.ahEnoughOpen and "open" or "closed"))
 	-- Buddy's lijst gaat later open of juist dicht: opnieuw ernaast
 	local buddy = rawget(_G, "CarefreeBuddyShopping")
 	if buddy and not watched and buddy.HookScript then

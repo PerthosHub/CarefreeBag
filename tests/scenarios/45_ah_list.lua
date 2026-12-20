@@ -24,14 +24,22 @@ AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
 local function OpenAH() AuctionHouseFrame:Show(); E("AUCTION_HOUSE_SHOW") end
 local function CloseAH() AuctionHouseFrame:Hide(); E("AUCTION_HOUSE_CLOSED") end
 
--- niets tekort: geen venster, wel een reden in de log
+-- geen Keep N: geen venster, wel een reden in de log
+OpenAH()
+check(not (CarefreeBagLowList and CarefreeBagLowList:IsShown()) and Logged("ah list: not shown: no items with Keep N"), "geen Keep N: geen lijstje, reden in de log")
+CloseAH()
+
+-- niets tekort: venster met alleen de groep Enough (dicht); klik op de kop = open, onthouden
 stock[159] = 20; OpenAH()
-check(not (CarefreeBagLowList and CarefreeBagLowList:IsShown()) and Logged("ah list: not shown: nothing low"), "niets tekort: geen lijstje, reden in de log")
+local win = CarefreeBagLowList
+check(win and win:IsShown() and win.head.shown and win.head.text.text == "Enough (1)" and not Row("Spring Water"), "niets tekort: alleen 'Enough (1)', dicht")
+check(win.solid and win.solid.shown ~= false, "dichte achtergrond")
+win.head:Fire("OnClick")
+check(CarefreeBagDB.ahEnoughOpen and Row("Spring Water") and Row("Spring Water").count.text:find("20/20", 1, true) and Logged("ah list: Enough opened"), "kop klikken: groep open, 20/20")
 CloseAH()
 
 -- tekort: lijstje naast het AH, gebonden items niet
 stock[118] = 5; stock[159] = 40; stock[777] = 5; OpenAH()
-local win = CarefreeBagLowList
 check(win and win:IsShown(), "tekort: lijstje open")
 check(win.points[1][1] == "TOPLEFT" and win.points[1][2] == AuctionHouseFrame, "naast het AH")
 check(Row("Healing Potion").count.text:find("2/5", 1, true) and Row("Spring Water").count.text:find("20/40", 1, true), "wat je hebt / wilt")
@@ -64,7 +72,7 @@ C_AuctionHouse.ConfirmCommoditiesPurchase(118, 3); E("COMMODITY_PURCHASE_FAILED"
 check(not NS.CharEntry().ahMail[118], "kopen mislukt: niet geteld")
 C_AuctionHouse.ConfirmCommoditiesPurchase(118, 3); E("COMMODITY_PURCHASE_SUCCEEDED")
 local r = Row("Healing Potion")
-check(r.item.done and r.note.text:find("Bought: 3 in your mail", 1, true) and r.count.text:find("2/5", 1, true), "gekocht: in de post, tas nog 2/5")
+check(r.item.done and r.item.sect == 2 and r.note.text:find("Bought: 3 in your mail", 1, true) and r.count.text:find("2/5", 1, true), "gekocht: in de post (groep Enough), tas nog 2/5")
 win.all:Fire("OnClick")
 check(got == "CarefreeBag:Spring Water", "Search all slaat gekochte items over")
 C_AuctionHouse.PlaceBid(55, 100); E("AUCTION_HOUSE_PURCHASE_COMPLETED", 55)
@@ -82,7 +90,7 @@ MailFrame.shown = true; E("MAIL_INBOX_UPDATE")
 check(NS.CharEntry().ahMail[118] == 3 and not NS.CharEntry().ahMail[159], "mailbox open: wat er echt in zit telt")
 INBOX = {}; BAGS[0][1].count = 5; E("MAIL_INBOX_UPDATE"); MailFrame.shown = false; E("BAG_UPDATE_DELAYED")
 OpenAH()
-check(not Row("Healing Potion") and Row("Spring Water"), "opgehaald: uit het lijstje")
+check(Row("Healing Potion") and Row("Healing Potion").item.enough and Row("Healing Potion").item.sect == 2 and Row("Spring Water").item.sect == 1, "opgehaald: naar de groep Enough")
 CloseAH()
 
 -- verkoopt een vendor het onbeperkt: wel in het lijstje, met "Also sold by a vendor" (Johan, 2026-12-18)
@@ -167,7 +175,21 @@ function CarefreeBuddyShopping:GetRight() return 1000 end
 CarefreeBuddyShopping:Show(); OpenAH()
 check(win.points[1][1] == "TOPRIGHT" and win.points[1][2] == AuctionHouseFrame, "smal scherm met Buddy: links van het AH")
 CarefreeBuddyShopping:Hide()
--- zelf versleept: die plek
-win:Fire("OnDragStop"); CloseAH(); OpenAH()
-check(win.points[1][2] == UIParent and CarefreeBagDB.ahListPos, "zelf versleept: plek onthouden")
+-- verslepen geldt alleen voor dit bezoek: volgende keer weer naast het AH
+win:ClearAllPoints(); win:SetPoint("CENTER", UIParent, "CENTER", 10, 10); win:Fire("OnDragStop"); CloseAH(); OpenAH()
+check(win.points[1][2] == AuctionHouseFrame and not CarefreeBagDB.ahListPos, "versleept: volgend bezoek weer naast het AH")
+
+-- groter/kleiner slepen: onthouden; past niet alles, dan scrollen (Shift + wiel blijft het aantal)
+for id = 200, 215 do ITEMS[id] = { name = "Filler " .. id, quality = 1, stack = 20, bind = 0, icon = 9, price = 5 }; stock[id] = 3 end
+CloseAH(); OpenAH()
+win.grip:Fire("OnMouseDown", "LeftButton"); win:SetSize(320, 250); win.grip:Fire("OnMouseUp")
+check(CarefreeBagDB.ahListSize and CarefreeBagDB.ahListSize.w == 320 and CarefreeBagDB.ahListSize.h == 250 and Logged("ah list: resized to 320x250"), "sleephoek: grootte onthouden")
+check(win:GetHeight() == 250 and win.contentH > win.viewH, "te lang: venster blijft 250 hoog, lijst scrollt")
+win.scroll:Fire("OnMouseWheel", -1)
+check(win.offset == 30, "muiswiel: lijst schuift een regel")
+for _ = 1, 100 do win.scroll:Fire("OnMouseWheel", -1) end
+check(win.offset == win.contentH - win.viewH, "niet verder dan het einde")
+CloseAH(); OpenAH()
+check(win:GetWidth() == 320 and win.offset == 0, "volgend bezoek: zelfde breedte, weer bovenaan")
+for id = 200, 215 do stock[id] = nil end
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

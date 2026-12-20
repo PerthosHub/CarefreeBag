@@ -4,6 +4,8 @@
 ### ✨ New
 - 🛒 **Shopping list at the Auction House.** Low on items you always carry (Auto-restock & stash)? A small list now opens next to the Auction House. Click an item to search for it, or search them all at once with Auctionator.
 - 🖱️ **Change amounts right in that list.** Hold Shift and scroll over an item to change how many you keep. Scroll below 0 and the item turns grey: next time it is gone from the list.
+- ✅ **See what you already have.** Items you have enough of, or bought and still in your mail, go to a group "Enough" at the bottom. Click it to open or close it.
+- ↘️ **Resize the list.** Drag the corner at the bottom right. Too many items? Scroll with the mouse wheel.
 - 🏪 **Vendor items are marked.** Can you also buy it from a vendor? The list tells you.
 - 📬 **See what is still in your mail.** Items you bought turn green in that list until you pick them up. It also shows what you still have in your bank or on your other characters.
 - ↔️ **Drag your bags to any size.** Grab the corner at the bottom right to make your bags wider or narrower, and higher or lower. Not everything fits? Scroll with the mouse wheel.
