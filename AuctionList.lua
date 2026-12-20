@@ -144,8 +144,20 @@ end
 local function ScrollBy(d)
 	if not win then return end
 	local max = math.max(0, (win.contentH or 0) - (win.viewH or 0))
-	win.offset = math.min(max, math.max(0, (win.offset or 0) + (d or 0)))
+	local was = win.offset or 0
+	win.offset = math.min(max, math.max(0, was + (d or 0)))
 	win.scroll:SetVerticalScroll(win.offset)
+	-- één logregel per bezoek: wordt het scrollen gebruikt?
+	if win.offset ~= was and not win.scrolled then win.scrolled = true; Log("ah list: scrolled") end
+end
+
+-- Na verslepen of groter maken hangt WoW het venster zelf ergens aan vast, soms aan de onderkant.
+-- Dan zou elke hoogte-wijziging de bovenkant verschuiven: dus weer vast aan linksboven.
+local function Pin()
+	local l, t = win:GetLeft(), win:GetTop()
+	if not (l and t) then return end
+	win:ClearAllPoints()
+	win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
 end
 local function Wheel(_, delta) ScrollBy(-(delta or 0) * ROW) end
 
@@ -189,7 +201,12 @@ local function Row(i)
 	-- Zonder Shift: de lijst schuiven.
 	r:EnableMouseWheel(true)
 	r:SetScript("OnMouseWheel", function(self, delta)
-		if not IsShiftKeyDown() then Wheel(self, delta); return end
+		if not IsShiftKeyDown() then
+			Wheel(self, delta)
+			-- de tooltip hoort bij de regel die net onder de muis vandaan schoof
+			if GameTooltip.IsOwned and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+			return
+		end
 		if not self.item then return end
 		local id = self.item.id
 		touched[id] = true
@@ -279,7 +296,12 @@ local function Build()
 	win.solid:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -12, 11)
 	win:SetScript("OnDragStop", function(self)
 		self:StopMovingOrSizing()
+		Pin()
 		Log("ah list: moved (this visit)")
+	end)
+	-- dicht terwijl je de hoek sleept (Escape, AH dicht): dan komt er geen OnMouseUp meer
+	win:HookScript("OnHide", function(self)
+		if sizing then sizing = false; self:StopMovingOrSizing(); Log("ah list: resize stopped (window closed)") end
 	end)
 	win.hint = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	win.hint:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, -30)
@@ -335,10 +357,11 @@ local function Build()
 		sizing = true
 		win:StartSizing("BOTTOMRIGHT")
 	end)
-	grip:SetScript("OnMouseUp", function()
-		if not sizing then return end
+	grip:SetScript("OnMouseUp", function(_, btn)
+		if not sizing or (btn and btn ~= "LeftButton") then return end
 		sizing = false
 		win:StopMovingOrSizing()
+		Pin()
 		local w, hh = math.floor(win:GetWidth() or W), math.floor(win:GetHeight() or MAX_H)
 		ns.DB.ahListSize = { w = w, h = hh }
 		Log(("ah list: resized to %dx%d"):format(w, hh))
@@ -439,7 +462,7 @@ local function Open()
 	if not ns.DB.enabled then Why("not shown: CarefreeBag is off"); return end
 	if not AHOpen() then Why("not shown: no AH window found"); return end
 	touched, order, sect = {}, nil, {} -- nieuw bezoek: wat je uitzette is nu echt weg, volgorde opnieuw
-	if win then win.offset = 0 end
+	if win then win.offset, win.scrolled = 0, nil end
 	local buy = Fill()
 	if #list == 0 then Why("not shown: no items with Keep N"); return end
 	win.offset = 0

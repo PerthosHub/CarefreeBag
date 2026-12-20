@@ -191,5 +191,18 @@ for _ = 1, 100 do win.scroll:Fire("OnMouseWheel", -1) end
 check(win.offset == win.contentH - win.viewH, "niet verder dan het einde")
 CloseAH(); OpenAH()
 check(win:GetWidth() == 320 and win.offset == 0, "volgend bezoek: zelfde breedte, weer bovenaan")
+check(Logged("ah list: scrolled"), "scrollen: logregel")
+-- Shift + wiel op een regel in Enough: blijft in Enough, ook als hij nu tekort is
+SHIFT = true
+local hp = Row("Healing Potion")
+hp:Fire("OnMouseWheel", 1); RunTimers()
+check(stock[118] == 10 and Row("Healing Potion") == hp and hp.item.buy and hp.item.sect == 2, "Enough-regel omhoog: blijft in Enough tot het venster dicht gaat")
+hp:Fire("OnMouseWheel", -1); RunTimers()
+SHIFT = false
+-- AH dicht terwijl je de hoek sleept: daarna past het venster zich weer gewoon aan
+win.grip:Fire("OnMouseDown", "LeftButton"); win:SetHeight(999); CloseAH()
+check(Logged("ah list: resize stopped (window closed)"), "dicht tijdens slepen: slepen gestopt")
+OpenAH()
+check(win:GetHeight() == 250, "volgend bezoek: hoogte weer zelf ingesteld")
 for id = 200, 215 do stock[id] = nil end
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

@@ -3,6 +3,12 @@
 Verhuisd uit `CLAUDE.md` (2026-11-30) om tokens te sparen. Nieuwste bovenaan. Alleen lezen als het nodig is.
 
 ## Versies
+- **Uit Stand van zaken (verhuisd 2026-12-20):**
+  - **Logs + stats + CurseForge bekeken (2026-12-11), 1.19.1 uitgebracht (2026-12-11, CurseForge + Wago "Success", CurseForge keurt nog goed; Johan nog te testen in het spel):**
+    - Blokkade-melding krijgt context `[combat; open: vendor,...; click: ...; before: ...]` (Start.lua `BlockContext`), gaat ook zo mee in de stats; geen "free slots"-getal meer (stats tellen per unieke tekst). Aanleiding: Paco Pacoa (deDE, 1.18.0) 71× `UNKNOWN()`; bij Johan niets meer sinds 05-12.
+    - Log-ruis weg: AH-regels één keer per reden in `DB.log` (niet `DB.events`), set-wissel = één regel, `pad:`-regels pas als de controller echt gebruikt wordt (`padActive`; gp=1 staat bij iedereen aan).
+    - #29 één poging: B (PAD2) of controller-tasknop sluit de open tas (`ns.PadListen`, `OnGamePadButtonDown`), log "pad: button X while bag open", stats `pc`. In 1.19.2: controller-tasknop opende de tas meteen weer, ook bij het loslaten (`ns.padClosedAt`, alleen voor de tasknop), stats-tekst zonder seconden. Onzeker: gaan andere controllerknoppen door naar WoW terwijl de tas open is? De log zegt het. Johans keuze: verder geen controller-werk (niet te testen). Antwoord op CurseForge geplaatst (2026-12-11): test of B nu werkt, anders "werkt niet met een controller". **Reactie afwachten**; werkt het niet, dan stoppen met controller-werk.
+    - Weinig gebruikt (nu niets mee doen): zoeken, CFB-mail, Bank & alts, To Bank (bij niemand aan).
 - **Uit Stand van zaken (verhuisd 2026-12-11):**
   - **"Keep it!" (prijsvoorspelling, Invest.lua) weggehaald (2026-12-08, Johans keuze):** AH-log 30-11 → 8-12 liet zien dat de doelprijzen 2-15x te hoog waren en de helft van de items daalde. Ook uit de changelog gehaald. `DB.invest` wordt bij het laden gewist (Core.lua). Niet opnieuw bouwen zonder echte prijsdata.
   - **#34 "Show stacks together" : 1.17.0 uitgebracht (2026-12-08, CurseForge + Wago "Success", CurseForge keurt nog goed; #34 gesloten; Johan: werkt in het spel).** Gebruikersverzoek. Vinkje in Advanced settings, per karakter (`ch.stacksApart = true` = uit; `ns.StacksTogether()`, Core.lua), standaard aan. Uit = elke stapel een eigen vakje in tas (`GroupItems`) én bankpaneel (snapshot onthoudt losse stapels in `r.st`; oude snapshots pas na opnieuw bezoeken). Halve stapels samenvoegen (Chores.lua) blijft. Log "stacks together: on/off", stats `sa`. Test 41 + 24.
