@@ -4,6 +4,8 @@ local _, ns = ...
 ns.L = ns.L or {}
 
 ns.L.nl = {
+	["AI prompt"] = "AI-vraag",
+	["Expand or collapse link"] = "Link uit- of inklappen",
 	["These items are not in your quest log. Hover over an item for details."] = "Deze items staan niet in je questlog. Wijs een item aan voor meer informatie.",
 	["Choose action"] = "Kies actie",
 	["Look up on Wowhead"] = "Zoek op Wowhead",
@@ -429,6 +431,8 @@ ns.L.nl = {
 }
 
 ns.L.de = {
+	["AI prompt"] = "KI-Anfrage",
+	["Expand or collapse link"] = "Link aus- oder einklappen",
 	["These items are not in your quest log. Hover over an item for details."] = "Diese Gegenstände stehen nicht im Questlog. Fahre für Details mit der Maus darüber.",
 	["Choose action"] = "Aktion wählen",
 	["Look up on Wowhead"] = "Auf Wowhead suchen",
@@ -855,6 +859,8 @@ ns.L.de = {
 }
 
 ns.L.fr = {
+	["AI prompt"] = "Question à l’IA",
+	["Expand or collapse link"] = "Développer ou réduire le lien",
 	["These items are not in your quest log. Hover over an item for details."] = "Ces objets ne figurent pas dans ton journal de quêtes. Survole-les pour en savoir plus.",
 	["Choose action"] = "Choisir une action",
 	["Look up on Wowhead"] = "Voir sur Wowhead",
@@ -1281,6 +1287,8 @@ ns.L.fr = {
 }
 
 ns.L.es = {
+	["AI prompt"] = "Pregunta a la IA",
+	["Expand or collapse link"] = "Expandir o contraer el enlace",
 	["These items are not in your quest log. Hover over an item for details."] = "Estos objetos no están en tu registro de misiones. Pasa el ratón por encima para ver detalles.",
 	["Choose action"] = "Elegir acción",
 	["Look up on Wowhead"] = "Buscar en Wowhead",
@@ -1707,6 +1715,8 @@ ns.L.es = {
 }
 
 ns.L.pt = {
+	["AI prompt"] = "Pergunta à IA",
+	["Expand or collapse link"] = "Expandir ou recolher o link",
 	["These items are not in your quest log. Hover over an item for details."] = "Estes itens não estão no registro de missões. Passe o mouse sobre eles para ver detalhes.",
 	["Choose action"] = "Escolher ação",
 	["Look up on Wowhead"] = "Ver no Wowhead",
@@ -2133,6 +2143,8 @@ ns.L.pt = {
 }
 
 ns.L.it = {
+	["AI prompt"] = "Domanda all’IA",
+	["Expand or collapse link"] = "Espandi o comprimi il link",
 	["These items are not in your quest log. Hover over an item for details."] = "Questi oggetti non sono nel registro missioni. Passaci sopra con il mouse per i dettagli.",
 	["Choose action"] = "Scegli azione",
 	["Look up on Wowhead"] = "Cerca su Wowhead",
@@ -2559,6 +2571,8 @@ ns.L.it = {
 }
 
 ns.L.ru = {
+	["AI prompt"] = "Запрос к ИИ",
+	["Expand or collapse link"] = "Развернуть или свернуть ссылку",
 	["These items are not in your quest log. Hover over an item for details."] = "Этих предметов нет в журнале заданий. Наведи курсор на предмет для подробностей.",
 	["Choose action"] = "Выбрать действие",
 	["Look up on Wowhead"] = "Найти на Wowhead",

@@ -123,26 +123,10 @@ local function BuildAdvanced()
 	local adv = CreateFrame("Frame", nil, config)
 	config.adv = adv
 
-	-- Breedte van de tas
-	local colsHover = CreateFrame("Frame", nil, adv)
-	colsHover:SetSize(260, 24)
-	colsHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, 0)
-	colsHover:EnableMouse(true)
-	config.colsLabel = colsHover:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	config.colsLabel:SetPoint("LEFT", colsHover, "LEFT", 4, 0)
-	Tooltip(colsHover, T("Bag width"), T("How many items fit next to each other in the bag window (5 to 30)."))
-	local function SetCols(n) ns.DB.maxCols = math.max(5, math.min(30, n)); ResetOrder(); ns.Refresh(); ns.RefreshConfig() end
-	local minus = MakeButton(adv, "-", 24)
-	minus:SetPoint("TOPRIGHT", adv, "TOPRIGHT", -32, 0)
-	minus:SetScript("OnClick", function() SetCols(ns.DB.maxCols - 1) end)
-	local plus = MakeButton(adv, "+", 24)
-	plus:SetPoint("LEFT", minus, "RIGHT", 2, 0)
-	plus:SetScript("OnClick", function() SetCols(ns.DB.maxCols + 1) end)
-
 	-- Aantal vakjes van de kleine tas "Recent loot" (MiniBag.lua)
 	local miniHover = CreateFrame("Frame", nil, adv)
 	miniHover:SetSize(260, 24)
-	miniHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, -30)
+	miniHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, 0)
 	miniHover:EnableMouse(true)
 	config.miniLabel = miniHover:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	config.miniLabel:SetPoint("LEFT", miniHover, "LEFT", 4, 0)
@@ -154,7 +138,7 @@ local function BuildAdvanced()
 		ns.RefreshConfig()
 	end
 	local mMinus = MakeButton(adv, "-", 24)
-	mMinus:SetPoint("TOPRIGHT", adv, "TOPRIGHT", -32, -30)
+	mMinus:SetPoint("TOPRIGHT", adv, "TOPRIGHT", -32, 0)
 	mMinus:SetScript("OnClick", function() SetMini(ns.MiniSlots() - 1) end)
 	local mPlus = MakeButton(adv, "+", 24)
 	mPlus:SetPoint("LEFT", mMinus, "RIGHT", 2, 0)
@@ -163,7 +147,7 @@ local function BuildAdvanced()
 	-- Items die je bij volle tassen altijd houdt ("Never destroy this item" in het venster Bags full)
 	local keptHover = CreateFrame("Frame", nil, adv)
 	keptHover:SetSize(300, 24)
-	keptHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, -60)
+	keptHover:SetPoint("TOPLEFT", adv, "TOPLEFT", 6, -30)
 	keptHover:EnableMouse(true)
 	config.keptLabel = keptHover:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	config.keptLabel:SetPoint("LEFT", keptHover, "LEFT", 4, 0)
@@ -171,7 +155,7 @@ local function BuildAdvanced()
 		T("When your bags are full and loot does not fit, CarefreeBag offers to destroy your cheapest item. Items you marked with 'Never destroy this item' are never offered."),
 		T("Clear: all these items can be offered again. Whole groups are set with the 'Always keep' tick per group. Only for this character."))
 	config.keptClear = MakeButton(adv, T("Clear"), 80)
-	config.keptClear:SetPoint("TOPRIGHT", adv, "TOPRIGHT", 0, -60)
+	config.keptClear:SetPoint("TOPRIGHT", adv, "TOPRIGHT", 0, -30)
 	config.keptClear:SetScript("OnClick", function()
 		local k = ns.Kept()
 		for id in pairs(k) do k[id] = nil end
@@ -181,7 +165,7 @@ local function BuildAdvanced()
 	Tooltip(config.keptClear, T("Clear"), T("These items may be destroyed again when your bags are full. Only for this character."))
 
 	-- Vinkjes: dingen die CarefreeBag vanzelf doet (allemaal standaard aan of eenmalig gevraagd)
-	local y = -90
+	local y = -60
 	local aiLabel = adv:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	aiLabel:SetPoint("TOPLEFT", adv, "TOPLEFT", 8, y - 6)
 	aiLabel:SetText(T("AI answer language"))
@@ -715,7 +699,6 @@ ns.RefreshConfig = function()
 		or T("WoW language") .. " (" .. LangName(ns.ClientLanguage()) .. ")")
 	if config.questIDs then config.questIDs:SetEnabled(ns.DB.statsShare == true) end
 	for _, cb in ipairs(config.checks) do cb:SetChecked(cb.get() and true or false) end
-	config.colsLabel:SetText(T("Bag width: %d columns"):format(ns.DB.maxCols))
 	config.miniLabel:SetText(T("Recent loot: %d slots"):format(ns.MiniSlots()))
 	local nKept = 0
 	for _ in pairs(ns.Kept()) do nKept = nKept + 1 end

@@ -140,52 +140,94 @@ local function Address(item, ai)
 end
 
 local copy
-local function Lookup(item, ai)
-	if not copy then
-		copy = ns.NewWindow("CarefreeBagQuestLink", T("Copy link"), 590, 150)
-		copy:SetFrameStrata("FULLSCREEN_DIALOG")
-		copy:SetPoint("CENTER", UIParent, "CENTER")
-		local prompt = copy:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		prompt:SetPoint("TOPLEFT", 22, -38)
-		prompt:SetWidth(546)
-		prompt:SetJustifyH("LEFT")
-		prompt:SetWordWrap(true)
-		copy.prompt = prompt
-		local label = copy:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		label:SetWidth(546)
-		label:SetText(T("Press Ctrl+C, then paste the link in your browser."))
-		copy.label = label
-		local scroll = CreateFrame("ScrollFrame", nil, copy, "UIPanelScrollFrameTemplate")
-		scroll:SetWidth(510)
-		local edit = CreateFrame("EditBox", nil, scroll)
-		edit:SetFontObject("GameFontHighlightSmall")
-		edit:SetMultiLine(true)
-		edit:SetWidth(510)
-		edit:SetMaxLetters(0)
-		edit:SetAutoFocus(false)
-		edit:SetScript("OnEscapePressed", function() copy:Hide() end)
-		edit:SetScript("OnMouseUp", function(self) self:HighlightText() end)
-		scroll:SetScrollChild(edit)
-		copy.edit, copy.scroll = edit, scroll
+local function LinkField(parent, template)
+	local edit = CreateFrame("EditBox", nil, parent, template)
+	edit:SetFontObject("GameFontHighlightSmall")
+	edit:SetMaxLetters(0)
+	edit:SetAutoFocus(false)
+	edit:SetScript("OnEscapePressed", function() copy:Hide() end)
+	edit:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+	return edit
+end
+
+-- Beide weergaven kopiëren dezelfde ononderbroken URL, ook na opnieuw uitklappen.
+local function ShowLink(expanded)
+	copy.expanded = expanded
+	copy.single:SetShown(not expanded)
+	copy.scroll:SetShown(expanded)
+	copy.toggle:SetNormalTexture(expanded and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+	copy.toggle:SetPushedTexture(expanded and "Interface\\Buttons\\UI-MinusButton-Down" or "Interface\\Buttons\\UI-PlusButton-Down")
+	copy.edit = expanded and copy.multi or copy.single
+	copy.edit:SetText(copy.url)
+	local height = 24
+	if expanded then
+		height = math.min(240, math.max(42, copy.multi:GetHeight() + 8, math.ceil(#copy.url / 56) * 15))
+		copy.scroll:SetHeight(height)
 	end
-	local url, question = Address(item, ai)
-	copy:Show()
-	copy.prompt:SetText(question or "")
-	local y = 38 + (question and (copy.prompt:GetStringHeight() + 14) or 0)
-	copy.label:ClearAllPoints()
-	copy.label:SetPoint("TOP", 0, -y)
-	y = y + copy.label:GetStringHeight() + 12
-	copy.scroll:ClearAllPoints()
-	copy.scroll:SetPoint("TOPLEFT", 24, -y)
-	copy.edit:SetText(url)
-	-- Alleen visueel afbreken. Ctrl+C moet één ononderbroken adres opleveren.
-	local height = math.min(240, math.max(28, copy.edit:GetHeight() + 8, math.ceil(#url / 68) * 15))
-	copy.scroll:SetHeight(height)
-	copy:SetHeight(y + height + 20)
+	copy:SetHeight(copy.top + height + 20)
 	copy.edit:SetFocus()
 	copy.edit:SetCursorPosition(0)
 	copy.edit:HighlightText()
-	copy.scroll:SetVerticalScroll(0)
+	if expanded then copy.scroll:SetVerticalScroll(0) end
+end
+
+local function Lookup(item, ai)
+	if not copy then
+		copy = ns.NewWindow("CarefreeBagQuestLink", T("Copy link"), 510, 106)
+		copy:SetFrameStrata("FULLSCREEN_DIALOG")
+		copy:SetPoint("CENTER", UIParent, "CENTER")
+		local bg = copy:CreateTexture(nil, "BACKGROUND", nil, 1)
+		bg:SetPoint("TOPLEFT", 11, -12)
+		bg:SetPoint("BOTTOMRIGHT", -11, 12)
+		bg:SetColorTexture(0.035, 0.025, 0.018, 0.97)
+
+		local hover = CreateFrame("Frame", nil, copy)
+		hover:SetPoint("TOP", copy, "TOP", 0, 12)
+		hover:SetSize(190, 36)
+		hover:EnableMouse(true)
+		hover:SetScript("OnEnter", function(self)
+			if not copy.question then return end
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(T("AI prompt"))
+			GameTooltip:AddLine(copy.question, 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		hover:SetScript("OnHide", function(self)
+			if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+		end)
+		copy.hover = hover
+		local label = copy:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		label:SetPoint("TOP", 0, -33)
+		label:SetWidth(466)
+		label:SetText(T("Press Ctrl+C, then paste the link in your browser."))
+		copy.top = 43 + label:GetStringHeight()
+
+		copy.single = LinkField(copy, "InputBoxTemplate")
+		copy.single:SetPoint("TOPLEFT", 26, -copy.top)
+		copy.single:SetSize(428, 24)
+		local scroll = CreateFrame("ScrollFrame", nil, copy, "UIPanelScrollFrameTemplate")
+		scroll:SetPoint("TOPLEFT", 26, -copy.top)
+		scroll:SetWidth(408)
+		copy.scroll = scroll
+		copy.multi = LinkField(scroll)
+		copy.multi:SetMultiLine(true)
+		copy.multi:SetWidth(408)
+		scroll:SetScrollChild(copy.multi)
+		local toggle = CreateFrame("Button", nil, copy)
+		toggle:SetPoint("TOPRIGHT", -20, -copy.top)
+		toggle:SetSize(24, 24)
+		toggle:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
+		toggle:SetScript("OnClick", function() ShowLink(not copy.expanded) end)
+		ns.Tooltip(toggle, T("Expand or collapse link"))
+		copy.toggle = toggle
+	end
+	copy.url, copy.question = Address(item, ai)
+	copy:SetHeaderText(ai and (T("AI prompt") .. "  (?)") or T("Copy link"))
+	copy.hover:SetShown(ai)
+	copy.toggle:SetShown(ai)
+	copy:Show()
+	ShowLink(false)
 end
 
 -- Weggooien (alle stapels van dit item), na een vraag. Mag alleen tijdens een echte klik: de knop

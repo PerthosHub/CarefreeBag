@@ -72,7 +72,7 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.21.0 in ontwikkeling, nog niet uitgebracht.** Questvenster vereenvoudigd, testscenario’s lokaal groen. Test in Forever via Leftovers en echt opnieuw inloggen. Controleer knoppen, oranje rand, beide links en beroepen. Bij uitgeschakelde bank/verkoop eerst toestemming voor de hele groep. Keep N heeft voorrang.
+- **1.21.0 in ontwikkeling, nog niet uitgebracht.** Tasbreedte via slepen, kolomregel weg. Test in Forever via Leftovers de AI-vraag boven de titel, de uitklapbare link en Ctrl+C. Controleer de melding bij eerste login na 72 uur. Bij uitgeschakelde bank/verkoop eerst toestemming voor de hele groep. Keep N heeft voorrang.
 - `/cfb stats` toont gekozen acties en de tien meest getoonde item-ID’s. Algemene telling volgt statsShare, ID’s alleen met het extra vinkje shareQuestIDs. Q-regels bevatten geen zoektekst. Sluiten zonder opgegeven reden telt als Escape.
 - **1.20.0 uitgebracht (2026-12-20; Johan: alles getest en werkt):** AH-lijstje (Running low: Shift + muiswiel, groep Enough, scrollen, sleephoek, dichte achtergrond), tas slepen rechtsonder (#33), korte tooltips (#31). Controleer bij de volgende chat: CurseForge heeft het bestand goedgekeurd, en de log (`grep "ah list:"`) bij gebruik. Details in `GESCHIEDENIS.md`.
 - Kort: "Keep it!" weg (niet opnieuw bouwen zonder echte prijsdata), 1.17.0-1.19.0 uitgebracht en werken; details in `GESCHIEDENIS.md`.

@@ -247,19 +247,33 @@ check(CarefreeBagQuestLink.edit:GetText() == "https://www.wowhead.com/forever/it
 function GetLocale() return "enUS" end
 CarefreeBagDB.lang = "nl"
 Row(5006):Choose("ai")
-check(CarefreeBagQuestLink.prompt:GetText():find("In English"), "standaard taal van WoW")
+check(CarefreeBagQuestLink.question:find("In English"), "standaard taal van WoW")
 CarefreeBagDB.lang = "en"
 SlashCmdList.CAREFREEBAG(""); RunTimers()
+check(not CarefreeBagConfig.colsLabel and CarefreeBagConfig.miniLabel, "alleen de kolomregel weg")
 CarefreeBagConfig.aiLanguage:Fire("OnClick")
 for _, entry in ipairs(MENU) do if entry.text == "Nederlands" then entry.fn() end end
 check(CarefreeBagDB.aiLang == "nl" and CarefreeBagDB.lang == "en", "alleen de AI-taal gewijzigd")
 CarefreeBagConfig:Hide()
 Row(5006):Choose("ai")
-check(CarefreeBagQuestLink.prompt:GetText():find("maximaal 50 woorden"), "leesbare vraag met limiet")
-local url = CarefreeBagQuestLink.edit:GetText()
+check(CarefreeBagQuestLink.question:find("maximaal 50 woorden"), "leesbare vraag met limiet")
+local link = CarefreeBagQuestLink
+local url, compact = link.edit:GetText(), link:GetHeight()
+check(link.edit == link.single and not link.scroll:IsShown() and link.toggle:IsShown(), "link op één regel")
+local prev, tooltip = GameTooltip.AddLine, {}
+GameTooltip.AddLine = function(_, line) tooltip[#tooltip+1] = line end
+link.hover:Fire("OnEnter")
+link.hover:Fire("OnLeave")
+GameTooltip.AddLine = prev
+check(tooltip[1] == "AI prompt" and tooltip[2] == link.question, "vraag bij aanwijzen titel")
+link.toggle:Fire("OnClick")
+check(link.scroll:IsShown() and link:GetHeight() > compact and link.edit:GetText() == url, "volledige link uitgeklapt")
+link.toggle:Fire("OnClick")
+check(link:GetHeight() == compact and link.edit:GetText() == url, "ingeklapt zelfde adres")
 check(url:find("udm=50",1,true) and url:find("Nederlands") and url:find("5006") and url:find("Mining%%20123") and url:find("Cooking") and not url:find("Thrall"), "Nederlandse AI-vraag met beroepen")
 CarefreeBagDB.lang = "en"
-CarefreeBagQuestLink:Hide()
+link.toggle:Fire("OnClick")
+link:Hide()
 Row(5006):Choose("sell")
 check(not CarefreeBagDB.autoSell and not CFC().assign[5006], "wacht op verkooptoestemming")
 StaticPopupDialogs.CAREFREEBAG_QUEST_ROUTE.OnAccept(nil, POPUPS[#POPUPS].data); RunTimers()
