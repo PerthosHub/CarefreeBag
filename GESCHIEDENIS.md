@@ -3,6 +3,9 @@
 Verhuisd uit `CLAUDE.md` (2026-11-30) om tokens te sparen. Nieuwste bovenaan. Alleen lezen als het nodig is.
 
 ## Versies
+- **1.21.0 uitgebracht (2026-12-21).** Johan heeft de weergave in Forever goedgekeurd. Questmenu per item, uitstel 72 uur, aparte AI-taal en compacte kopieerlink met vraag bij aanwijzen. Tasbreedte via slepen. Keep N heeft voorrang op verkoop en bank.
+  - Alle 47 lokale scenario’s geslaagd. Tests 18 en 24 controleren o.a. herinneringen via Leftovers en behoud van uitstel bij een ontbrekende realm.
+  - `/cfb stats` toont acties en de tien meest getoonde item-ID’s. Algemene telling volgt statsShare, ID’s alleen met het extra vinkje shareQuestIDs. Q-regels bevatten geen zoektekst. Sluiten zonder opgegeven reden telt als Escape.
 - **1.20.0 uitgebracht (2026-12-20), uit Stand van zaken:**
   - #31 tooltip kort: `ns.TipBrand()` (Data.lua) geeft "CFB:", met Shift "CarefreeBag:" + de hele zin. Quest- en lootregels beginnen nog met "CarefreeBag:".
   - #33 slepen rechtsonder (`CarefreeBagResizeGrip`, BagWindow.lua): breedte = `DB.maxCols`, hoogte = maximum `DB.maxViewH` (nil = vanzelf, tot 80%; ook weer nil als je hem zo groot sleept dat alles past). Log "resize: ...". Test 44.

@@ -61,6 +61,7 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 - GitHub Actions draait de tests bij elke push; de release-workflow test eerst en brengt alleen uit als alles slaagt.
 
 ## Uitbrengen
+Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens `.claude/rond-af.md`, tenzij Johan anders vraagt.
 0. **Een update mag nooit instellingen resetten** (Johans afspraak, 2026-11-21), tenzij het echt niet anders kan (dan in de changelog zeggen). Test `24_update_keeps_settings.lua` laadt opgeslagen gegevens van een speler (ook zonder realm) en moet slagen. Nieuwe instelling, nieuwe vraag of omzetting van oude gegevens? Zet hem in `SAVED()` en controleer hem in `KeptAll()`. Na installeren in het spel: groepen en items nog op hun plek, geen eerste-keer-vragen.
 1. `CHANGELOG.md` bijwerken, `VERSION` in `Core.lua`.
    **Changelog-stijl (Johans afspraak, issue #11):** per versie eerst `### ✨ New` (wat spelers merken, belangrijkste bovenaan), dan `### 🔧 Fixes` en andere kleine wijzigingen onderaan. Elke regel begint met een emoji en een **dikgedrukte** kern van een paar woorden, daarna één of twee korte zinnen in makkelijk Engels. Geen interne namen of technische details.
@@ -72,9 +73,7 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.21.0-dev afgerond, nog niet uitgebracht.** Johan heeft de weergave in Forever goedgekeurd. Questmenu per item, uitstel 72 uur, aparte AI-taal en compacte kopieerlink met de vraag bij aanwijzen. Tasbreedte via slepen. Keep N heeft voorrang op verkoop en bank.
-- Alle 47 lokale scenario’s geslaagd, inclusief tests 18 en 24. Via Leftovers herstelt ‘Remind me next login’ de getoonde restjes. Bij een onzekere realm wachten met het wissen van demping tot het karakter vaststaat. Controleer in het spel nog de eerste login na 72 uur. Publiceren alleen op verzoek.
-- `/cfb stats` toont gekozen acties en de tien meest getoonde item-ID’s. Algemene telling volgt statsShare, ID’s alleen met het extra vinkje shareQuestIDs. Q-regels bevatten geen zoektekst. Sluiten zonder opgegeven reden telt als Escape.
+- **1.21.0 uitgebracht (2026-12-21, 0a82853).** Releaseworkflow 50872147547 groen, beide uploads gelukt. Controleer de eerste login na 72 uur in het spel. Details in `GESCHIEDENIS.md`.
 - **1.20.0 uitgebracht (2026-12-20; Johan: alles getest en werkt):** AH-lijstje (Running low: Shift + muiswiel, groep Enough, scrollen, sleephoek, dichte achtergrond), tas slepen rechtsonder (#33), korte tooltips (#31). Controleer bij de volgende chat: CurseForge heeft het bestand goedgekeurd, en de log (`grep "ah list:"`) bij gebruik. Details in `GESCHIEDENIS.md`.
 - Kort: "Keep it!" weg (niet opnieuw bouwen zonder echte prijsdata), 1.17.0-1.19.0 uitgebracht en werken; details in `GESCHIEDENIS.md`.
 - **1.19.1 (2026-12-11):** logs, stats en controller-poging (#29); details in `GESCHIEDENIS.md`.
