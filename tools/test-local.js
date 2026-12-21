@@ -1,23 +1,27 @@
 // Lokaal testen zonder Lua (Windows): draait alle tests/scenarios met fengari (Lua in JavaScript).
 // Gebruik (vanuit de repo):  node tools/test-local.js
-// De eerste keer installeert het fengari in een eigen map in %TEMP% (niet in de repo).
+// Eerste keer online installeren in tools/.test-runtime, daarna offline testen.
 // Let op: fengari is Lua 5.3, het spel en de CI gebruiken Lua 5.1. Groen hier = bijna altijd groen in de CI;
 // de echte controle blijft GitHub Actions (lua5.1 + check_globals.py) na de push.
 const fs = require("fs");
-const os = require("os");
 const path = require("path");
 const { execSync } = require("child_process");
 
 const repo = path.resolve(__dirname, "..");
-const home = path.join(os.tmpdir(), "cbu-fengari");
+const home = path.join(__dirname, ".test-runtime");
 const mod = path.join(home, "node_modules", "fengari");
-if (!fs.existsSync(mod)) {
+if (!fs.existsSync(path.join(mod, "package.json"))) {
 	fs.mkdirSync(home, { recursive: true });
 	// eigen package.json, anders installeert npm in een bovenliggende map
 	const pkg = path.join(home, "package.json");
 	if (!fs.existsSync(pkg)) fs.writeFileSync(pkg, JSON.stringify({ name: "cbu-fengari", private: true }));
 	console.log("fengari installeren in " + home + " ...");
-	execSync("npm install --no-audit --no-fund fengari@0.1.4", { cwd: home, stdio: "inherit" });
+	try {
+		execSync("npm install --ignore-scripts --no-audit --no-fund --fetch-retries=0 --save-exact fengari@0.1.4", { cwd: home, stdio: "inherit" });
+	} catch {
+		console.error("Installatie mislukt. Open PowerShell in " + repo + " met internettoegang en voer uit: node tools/test-local.js");
+		process.exit(1);
+	}
 }
 const { lua, lauxlib, lualib, to_luastring } = require(mod);
 process.chdir(repo);

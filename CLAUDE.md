@@ -54,7 +54,8 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 - Teksten in het spel zijn Engels + vertalingen (code-commentaar Nederlands).
 
 ## Testen
-- Lokaal op Windows: `node tools/test-local.js` (fengari, geen Lua nodig; de vertaal- en globals-check draaien dan in de CI).
+- Voer na elke codewijziging vóór afronding vanuit de projectmap `node tools/test-local.js` uit. Onderzoek fouten, test opnieuw na herstel en meld de uitslag. Benoem ook welke visuele controles in WoW nog openstaan.
+- Fengari staat op Johans Windows-pc in `tools/.test-runtime/` en werkt offline. Bij een nieuwe checkout installeert het script Fengari automatisch met eenmalige internettoegang. De runtime blijft buiten Git en de release. De onderstaande Lua 5.1- en Python-controles draaien in CI.
 - `lua5.1 tests/run.lua`, `python3 tests/check_locales.py` en `python3 tests/check_globals.py` (alle drie moeten slagen).
 - `tests/run.lua`: alle scenario's in `tests/scenarios/`, elk in een schone omgeving met de nagebootste WoW-API (`tests/mock.lua`, `LoadAddon()` leest de `.toc`).
 - Een scenario met `-- flavors: classic retail` als eerste regel draait per WoW-versie (`FLAVOR`).
