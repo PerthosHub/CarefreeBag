@@ -33,7 +33,7 @@ local function SAVED()
         cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage" }, { key = "tobank", name = "To Bank" } },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
         bankAutoOff = true,
-        hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true }, questOffered = { [5003] = true },
+        hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true, [4599] = 1900000000 }, questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 },
         miniOpen = true, miniRecent = { 2589, 4599, 7777 }, miniGone = { [7777] = { k = "sold", n = 3 } }, stacksApart = true,
         snap = { name = "Thrall Frostwolf", class = "SHAMAN", bags = {}, bagsTime = 1000, bank = { { id = 2589, n = 20 } }, bankTime = 900 },
@@ -69,6 +69,7 @@ local function KeptAll(NS, label)
   check(ch.hideBagSlots == true and not asked("CAREFREEBAG_BAGBAR"), label .. ": tassenbalk-vraag niet opnieuw")
   check(ch.snap.bank and #ch.snap.bank >= 1, label .. ": onthouden bank blijft")
   check(ch.questMuted[2589] and db.aiLang == "fr" and db.shareQuestIDs and not db.chars[ALT].questMuted, label .. ": meldingen en item-ID keuze blijven per karakter/account")
+  check(ch.questMuted[4599] == 1900000000, label .. ": tijdstip van uitstel blijft gelijk")
   check(ch.questOffered and ch.questOffered[5003], label .. ": al gevraagde quest-items blijven onthouden")
   check(ch.stacksApart == true and NS.StacksTogether() == false, label .. ": 'Show stacks together' uit blijft uit")
   check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and db.ahListPos.x == 50 and db.ahEnoughOpen and db.ahListSize.h == 400 and db.vendorItems[159], label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
@@ -96,6 +97,20 @@ check(CarefreeBagDB.lastVersion ~= "1.10.1", "versie bijgewerkt")
 -- 2. Volgende login: WoW geeft geen realm (zo ging het mis op 2026-11-21)
 REALM = ""
 KeptAll(Load(), "geen realm")
+do
+  local ns = Load()
+  local own = CarefreeBagDB.chars[ME]
+  local stack = BAGS[0][2]
+  BAGS[0][2] = nil
+  DRIVER:Fire("OnEvent", "BAG_UPDATE_DELAYED"); RunTimers()
+  check(ns.charKeyUnsure and own.questMuted[2589], "geen onzekere karakterdata wissen")
+  BAGS[0][2] = stack
+  REALM = "Some Realm 1 PvE"
+  NOW = NOW + 2
+  DRIVER:Fire("OnEvent", "BAG_UPDATE_DELAYED"); RunTimers()
+  check(not own.questMuted[2589] and own.questMuted[4599] == 1900000000, "na realmherstel opnieuw gevonden item weer melden")
+  REALM = ""
+end
 
 -- 3. Geen realm en nog geen lastRealm (gegevens van vóór deze fix): eigen sleutel teruggevonden
 CarefreeBagDB = SAVED()
@@ -104,12 +119,14 @@ KeptAll(Load(), "geen realm, oude gegevens")
 -- 4. Herstel: de fout is al gebeurd (sleutel "Naam-" met sjabloongroepen en een nieuwere snapshot)
 CarefreeBagDB = SAVED()
 CarefreeBagDB.chars["Thrall Frostwolf-"] = { cats = { { key = "consum", preset = "consum" } }, hideBagSlots = true,
+  questMuted = { [4599] = true, [5555] = 1900000010 },
   assign = { [5555] = "drinks", [6666] = "consum", [2589] = "consum" }, keep = { [7777] = true },
   snap = { name = "Thrall Frostwolf", bags = {}, bagsTime = 1, bank = { { id = 2589, n = 3 }, { id = 4599, n = 1 } }, bankTime = 2000 } }
 CarefreeBagDB.chars["Thrall Stormrage-"] = { assign = {}, cats = {}, snap = { name = "Thrall Stormrage", bags = {}, bagsTime = 3000 } }
 REALM = "Some Realm 1 PvE"
 local NS = Load()
 local ch = CarefreeBagDB.chars[ME]
+check(ch.questMuted[5555] == 1900000010 and ch.questMuted[4599] == 1900000000, "herstel voegt uitstel samen zonder overschrijven")
 check(ch.snap.bank and #ch.snap.bank == 2 and ch.snap.bankTime == 2000, "herstel: nieuwere bank-snapshot overgenomen")
 check(ch.assign[5555] == "drinks" and ch.keep[7777], "herstel: tijdens de fout gesleept/bewaard (naar een eigen groep) blijft")
 check(ch.assign[6666] == nil and ch.assign[2589] == "drinks", "herstel: niets naar sjabloongroepen, eigen indeling wint")

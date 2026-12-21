@@ -8,6 +8,9 @@
 - ↔️ **Bag width.** Drag the bottom-right corner to resize your bag. The separate column setting has been removed.
 - 📊 **Reminder statistics.** Usage stats count which actions you choose. Sharing item IDs is optional and off by default in Advanced settings. The question you copy is never part of these stats.
 
+### 🔧 Fixes
+- 🔔 **Changed your mind?** Open Leftovers and choose “Remind me next login” to restore reminders for the items shown. Items marked “Always keep” stay that way.
+
 ## 1.20.0
 ### ✨ New
 - 🛒 **Shopping list at the Auction House.** Low on items you always carry (Auto-restock & stash)? A small list now opens next to the Auction House. Click an item to search for it, or search them all at once with Auctionator.

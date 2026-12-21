@@ -72,7 +72,8 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.21.0 in ontwikkeling, nog niet uitgebracht.** Tasbreedte via slepen, kolomregel weg. Test in Forever via Leftovers de AI-vraag boven de titel, de uitklapbare link en Ctrl+C. Controleer de melding bij eerste login na 72 uur. Bij uitgeschakelde bank/verkoop eerst toestemming voor de hele groep. Keep N heeft voorrang.
+- **1.21.0-dev afgerond, nog niet uitgebracht.** Johan heeft de weergave in Forever goedgekeurd. Questmenu per item, uitstel 72 uur, aparte AI-taal en compacte kopieerlink met de vraag bij aanwijzen. Tasbreedte via slepen. Keep N heeft voorrang op verkoop en bank.
+- Alle 47 lokale scenario’s geslaagd, inclusief tests 18 en 24. Via Leftovers herstelt ‘Remind me next login’ de getoonde restjes. Bij een onzekere realm wachten met het wissen van demping tot het karakter vaststaat. Controleer in het spel nog de eerste login na 72 uur. Publiceren alleen op verzoek.
 - `/cfb stats` toont gekozen acties en de tien meest getoonde item-ID’s. Algemene telling volgt statsShare, ID’s alleen met het extra vinkje shareQuestIDs. Q-regels bevatten geen zoektekst. Sluiten zonder opgegeven reden telt als Escape.
 - **1.20.0 uitgebracht (2026-12-20; Johan: alles getest en werkt):** AH-lijstje (Running low: Shift + muiswiel, groep Enough, scrollen, sleephoek, dichte achtergrond), tas slepen rechtsonder (#33), korte tooltips (#31). Controleer bij de volgende chat: CurseForge heeft het bestand goedgekeurd, en de log (`grep "ah list:"`) bij gebruik. Details in `GESCHIEDENIS.md`.
 - Kort: "Keep it!" weg (niet opnieuw bouwen zonder echte prijsdata), 1.17.0-1.19.0 uitgebracht en werken; details in `GESCHIEDENIS.md`.

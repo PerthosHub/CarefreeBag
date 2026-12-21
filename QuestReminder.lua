@@ -23,10 +23,18 @@ end
 -- Niet meer bij inloggen geldt alleen zolang dit karakter dit item nog draagt.
 -- true = niet meer melden, getal = eerste mogelijke inlogtijd (ook offline).
 local function Clock() return GetServerTime and GetServerTime() or time() end
+-- Zonder zekere realm alleen onthouden wat verdween, nog geen karakterdata wissen.
+local removed = {}
 local function Muted()
 	local ch = ns.CharEntry()
 	if not ch then return {} end
 	ch.questMuted = ch.questMuted or {}
+	if not ns.charKeyUnsure and not ns.viewKey and next(removed) then
+		for id, old in pairs(removed) do
+			if old.ch == ch and ch.questMuted[id] == old.value then ch.questMuted[id] = nil end
+		end
+		removed = {}
+	end
 	return ch.questMuted
 end
 
@@ -275,6 +283,7 @@ local function Choose(item, what)
 	if what == "sell" or what == "bank" then Route(item, what == "bank"); return end
 	if what == "destroy" then AskDestroy(item); return end
 	Muted()[id] = nil
+	removed[id] = nil
 	skipNow[id] = nil
 	if what == "days" then
 		Muted()[id] = Clock() + 3 * 86400
@@ -362,17 +371,22 @@ local function Build()
 	local width = (W - ns.PAD * 2 - 8) / 2
 	win.later = ns.MakeButton(win, T("Remind me next login"), width)
 	win.later:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -4, 14)
-	win.later:SetScript("OnClick", function() Finish("later") end)
-	win.never = ns.MakeButton(win, T("Never remind at login"), width)
-	win.never:SetPoint("BOTTOMLEFT", win, "BOTTOM", 4, 14)
-	win.never:SetScript("OnClick", function()
+	local function LoginChoice(never)
 		if ns.viewKey then return end
 		local muted = Muted()
 		for _, r in ipairs(rows) do
-			if r.item and not r.item.kind then muted[r.item.itemID] = true end
+			if r.item and not r.item.kind then
+				local id = r.item.itemID
+				muted[id] = never or nil
+				removed[id], skipNow[id] = nil, nil
+			end
 		end
-		Finish("never")
-	end)
+		Finish(never and "never" or "later")
+	end
+	win.later:SetScript("OnClick", function() LoginChoice(false) end)
+	win.never = ns.MakeButton(win, T("Never remind at login"), width)
+	win.never:SetPoint("BOTTOMLEFT", win, "BOTTOM", 4, 14)
+	win.never:SetScript("OnClick", function() LoginChoice(true) end)
 	ns.Tooltip(win.never, T("Never remind at login"), T("Only for the items shown. The orange border stays until you remove the item."))
 	win:SetScript("OnHide", function()
 		if copy then copy:Hide() end
@@ -497,9 +511,9 @@ end
 
 -- Lijstje open en je gooit iets weg: lijstje bijwerken.
 ns.OnEvent("BAG_UPDATE_DELAYED", "quest list", function()
-	if ns.viewKey or ns.charKeyUnsure then return end
+	if ns.viewKey then return end
 	local ch = ns.CharEntry()
-	local muted = ch and ch.questMuted
+	local muted = ch and ch.questMuted and Muted()
 	if muted and next(muted) then
 		-- Een opgepakt item en een nog niet geladen tas tellen niet als weg.
 		local count = C_Item and C_Item.GetItemCount or GetItemCount
@@ -510,7 +524,10 @@ ns.OnEvent("BAG_UPDATE_DELAYED", "quest list", function()
 				for _, e in ipairs(ns.Scan()) do present[e.itemID] = true end
 			end
 			for id in pairs(muted) do
-				if (present and not present[id]) or (count and count(id, false) == 0) then muted[id] = nil end
+				if (present and not present[id]) or (count and count(id, false) == 0) then
+					if ns.charKeyUnsure then removed[id] = { ch = ch, value = muted[id] }
+					else muted[id] = nil end
+				end
 			end
 		end
 	end
