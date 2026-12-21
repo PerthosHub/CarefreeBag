@@ -24,7 +24,7 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `BlizzBagBar.lua` | WoW's eigen tassenbalk: vulbalk op de rugzakknop, andere tasvakjes + sleutelring verbergen zolang CFB dicht is (per karakter), eenmalige vraag. |
 | `QuestItems.lua` | Questlog uitlezen (geen database), `ns.QuestState` per tasvak, tooltip, markering op de vakjes, altijd houden (`ch.questKeep`), herinner me volgend level (`ch.questSnooze[itemID] = level`). Geen Alt-klik meer. |
 | `QuestStart.lua` | Venstertje "Quest found" met beveiligde knop (item gebruiken) bij loot die een quest start. |
-| `QuestReminder.lua` | Bij inloggen en via Leftovers. Eén menu per item met kopieerlinks, uitstellen, houden, bank, verkoop en weggooien. `ch.questMuted` onderdrukt alleen de inlogmelding zolang het item in de tas zit. Oud uitstel tot het volgende level blijft werken. |
+| `QuestReminder.lua` | Bij inloggen en via Leftovers. Blizzard-dropdown per item. `ch.questMuted[id]` = true zolang het item in de tas zit, of een tijdstip voor de eerste login na 72 uur. Oranje rand blijft. Oud uitstel tot het volgende level blijft werken. AI-vraag in `DB.aiLang` of standaard de clienttaal, onafhankelijk van de addon. |
 | `MiniBag.lua` | Kleine tas "Recent loot": laatste N items die erbij kwamen (`ch.miniRecent`, nieuwste eerst, max 10; op = weg), open/dicht via icoontje in de grote tas + kruisje (`ch.miniOpen`), plek `DB.miniPos`, aantal `DB.miniSlots` (3-10). Eigen tasvak-knoppen `CarefreeBagMini1..10`, vooraf gemaakt. B blijft alleen de grote tas. |
 | `Stats.lua` | Gebruiksstatistieken met toestemming: vraag bij de start, lokaal tellen, via verborgen kanaal naar de maker, `/cfb stats`. |
 | `Options.lua` | Optievenster, minimapknop. |

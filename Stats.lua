@@ -109,7 +109,7 @@ end
 
 -- Alleen bekende acties en desgewenst een numerieke item-ID. Geen link of zoektekst.
 local questActions = {
-	open = true, manual = true, shown = true, ai = true, wow = true, login = true,
+	open = true, manual = true, shown = true, days = true, ai = true, wow = true, login = true,
 	keep = true, remind = true, bank = true, sell = true, destroy = true,
 	later = true, never = true, close = true, escape = true, toggle = true,
 }

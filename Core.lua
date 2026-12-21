@@ -18,8 +18,8 @@ end
 -- Teksten: Engels in de code; vertalingen (nl, de, fr, ...) staan in Locales.lua.
 local L = ns.L or {}
 ns.L = L
-function ns.T(s)
-	local t = ns.DB and L[ns.DB.lang]
+function ns.T(s, lang)
+	local t = ns.DB and L[lang or ns.DB.lang]
 	return (t and t[s]) or s
 end
 
@@ -32,7 +32,7 @@ function ns.LangName(code)
 	return "English"
 end
 -- Taal van de WoW-client (er bestaat geen Nederlandse client, dus nl kies je zelf).
-local function DetectLang()
+function ns.ClientLanguage()
 	local map = { deDE = "de", frFR = "fr", esES = "es", esMX = "es", itIT = "it", ptBR = "pt", ptPT = "pt", ruRU = "ru" }
 	return map[GetLocale and GetLocale() or ""] or "en"
 end
@@ -193,7 +193,7 @@ function ns.Defaults()
 	CarefreeBagDB = CarefreeBagDB or {}
 	ns.DB = CarefreeBagDB
 	-- Taal: bestaande installaties (van voor 0.6.0) waren Nederlands.
-	if ns.DB.lang == nil then ns.DB.lang = fresh and DetectLang() or "nl" end
+	if ns.DB.lang == nil then ns.DB.lang = fresh and ns.ClientLanguage() or "nl" end
 	if not L[ns.DB.lang] and ns.DB.lang ~= "en" then ns.DB.lang = "en" end
 	-- Auto Sell: nieuwe gebruikers krijgen bij de eerste vendor een vraag.
 	if ns.DB.autoSellAsked == nil then ns.DB.autoSellAsked = (not fresh) and ns.DB.autoSell ~= nil end

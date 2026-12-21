@@ -21,6 +21,8 @@ local function StillListed(id)
 end
 
 -- Niet meer bij inloggen geldt alleen zolang dit karakter dit item nog draagt.
+-- true = niet meer melden, getal = eerste mogelijke inlogtijd (ook offline).
+local function Clock() return GetServerTime and GetServerTime() or time() end
 local function Muted()
 	local ch = ns.CharEntry()
 	if not ch then return {} end
@@ -133,33 +135,57 @@ local function Address(item, ai)
 		"lvl " .. (UnitLevel and UnitLevel("player") or "?"), UnitRace and UnitRace("player") or "?",
 		UnitClass and UnitClass("player") or "?", UnitFactionGroup and UnitFactionGroup("player") or "?" }
 	if ok and jobs ~= "" then info[#info + 1] = jobs end
-	local question = T("%s. I have %s (ID %d). Will I need it for future quests or professions? How hard is it to get again? Briefly advise in English: keep, sell or destroy. Flag uncertainty."):format(table.concat(info, ", "), name, item.itemID)
-	return "https://www.google.com/search?udm=50&q=" .. question:gsub("([^%w%-_%.~])", function(c) return ("%%%02X"):format(c:byte()) end)
+	local question = T("%s. %s (ID %d). In English, max 50 words: first explain what this is and what it is used for. Then mention only relevant quests, professions and how hard it is to replace, so I can decide whether to keep it. Flag uncertainty.", ns.DB.aiLang or ns.ClientLanguage()):format(table.concat(info, ", "), name, item.itemID)
+	return "https://www.google.com/search?udm=50&q=" .. question:gsub("([^%w%-_%.~])", function(c) return ("%%%02X"):format(c:byte()) end), question
 end
 
 local copy
 local function Lookup(item, ai)
 	if not copy then
-		copy = ns.NewWindow("CarefreeBagQuestLink", T("Copy link"), 440, 116)
+		copy = ns.NewWindow("CarefreeBagQuestLink", T("Copy link"), 590, 150)
 		copy:SetFrameStrata("FULLSCREEN_DIALOG")
 		copy:SetPoint("CENTER", UIParent, "CENTER")
+		local prompt = copy:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+		prompt:SetPoint("TOPLEFT", 22, -38)
+		prompt:SetWidth(546)
+		prompt:SetJustifyH("LEFT")
+		prompt:SetWordWrap(true)
+		copy.prompt = prompt
 		local label = copy:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		label:SetPoint("TOP", 0, -35)
-		label:SetWidth(404)
+		label:SetWidth(546)
 		label:SetText(T("Press Ctrl+C, then paste the link in your browser."))
-		local edit = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
-		edit:SetSize(388, 24)
-		edit:SetPoint("BOTTOM", 0, 20)
+		copy.label = label
+		local scroll = CreateFrame("ScrollFrame", nil, copy, "UIPanelScrollFrameTemplate")
+		scroll:SetWidth(510)
+		local edit = CreateFrame("EditBox", nil, scroll)
+		edit:SetFontObject("GameFontHighlightSmall")
+		edit:SetMultiLine(true)
+		edit:SetWidth(510)
 		edit:SetMaxLetters(0)
 		edit:SetAutoFocus(false)
 		edit:SetScript("OnEscapePressed", function() copy:Hide() end)
 		edit:SetScript("OnMouseUp", function(self) self:HighlightText() end)
-		copy.edit = edit
+		scroll:SetScrollChild(edit)
+		copy.edit, copy.scroll = edit, scroll
 	end
+	local url, question = Address(item, ai)
 	copy:Show()
-	copy.edit:SetText(Address(item, ai))
+	copy.prompt:SetText(question or "")
+	local y = 38 + (question and (copy.prompt:GetStringHeight() + 14) or 0)
+	copy.label:ClearAllPoints()
+	copy.label:SetPoint("TOP", 0, -y)
+	y = y + copy.label:GetStringHeight() + 12
+	copy.scroll:ClearAllPoints()
+	copy.scroll:SetPoint("TOPLEFT", 24, -y)
+	copy.edit:SetText(url)
+	-- Alleen visueel afbreken. Ctrl+C moet één ononderbroken adres opleveren.
+	local height = math.min(240, math.max(28, copy.edit:GetHeight() + 8, math.ceil(#url / 68) * 15))
+	copy.scroll:SetHeight(height)
+	copy:SetHeight(y + height + 20)
 	copy.edit:SetFocus()
+	copy.edit:SetCursorPosition(0)
 	copy.edit:HighlightText()
+	copy.scroll:SetVerticalScroll(0)
 end
 
 -- Weggooien (alle stapels van dit item), na een vraag. Mag alleen tijdens een echte klik: de knop
@@ -207,38 +233,44 @@ local function Choose(item, what)
 	if what == "sell" or what == "bank" then Route(item, what == "bank"); return end
 	if what == "destroy" then AskDestroy(item); return end
 	Muted()[id] = nil
-	if what == "login" then
+	skipNow[id] = nil
+	if what == "days" then
+		Muted()[id] = Clock() + 3 * 86400
+		win.dismissed[id] = true
+	elseif what == "login" then
 		skipNow[id] = true
 		win.dismissed[id] = true
 	elseif what == "keep" then ns.QuestSetKeep(id, true, item.link)
 	elseif what == "remind" then
-		skipNow[id] = nil
 		if item.kind == "kept" then ns.QuestSetKeep(id, false, item.link)
 		elseif item.kind == "snoozed" then ns.QuestSetSnooze(id, false, item.link) end
 	end
 	Refill()
 end
 
-local function OpenMenu(r)
+local function MenuChoices(r)
 	local item = r.item
-	if not item then return end
+	if not item then return {} end
 	local list = {}
-	local function Add(label, key)
-		list[#list + 1] = { text = label, fn = function() Choose(item, key) end }
+	local function Add(label, key, divider)
+		list[#list + 1] = { text = label, divider = divider, fn = function() Choose(item, key) end }
 	end
 	Add(T("Look up on Wowhead"), "wow")
 	Add(T("Ask Google AI"), "ai")
-	if item.kind or item.muted then Add(T("Remind me"), "remind") end
-	if not item.kind then Add(T("Remind me later"), "login") end
+	if item.kind or item.muted then Add(T("Remind me"), "remind", true) end
+	if not item.kind then
+		Add(T("Remind me next login"), "login", not item.muted)
+		Add(T("Remind in 3 days"), "days")
+	end
 	if item.kind ~= "kept" then Add(T("Always keep"), "keep") end
 	-- Een bestaande Keep N-regel blijft voorrang houden.
 	if not (ns.Stock and ns.Stock()[item.itemID] ~= nil) then
-		Add(T("Move to bank"), "bank")
+		Add(T("Move to bank"), "bank", true)
 		if item.price > 0 then Add(T("Sell at vendor"), "sell") end
 	end
-	Add(T("Destroy"), "destroy")
+	Add(T("Destroy"), "destroy", true)
 	r.menuChoices = list
-	ns.ChoiceMenu(r.opt, item.link and item.link:match("%[(.-)%]") or nil, list)
+	return list
 end
 
 local function Row(i)
@@ -249,22 +281,9 @@ local function Row(i)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(22, 22)
 	r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
-	r.opt = CreateFrame("Button", nil, r)
-	local background = r.opt:CreateTexture(nil, "BACKGROUND")
-	background:SetAllPoints()
-	background:SetColorTexture(0, 0, 0, 0.48)
-	r.opt:SetHeight(24)
+	r.opt = ns.ActionDropdown(r, 164, function() return MenuChoices(r) end)
 	r.opt:SetPoint("RIGHT", r, "RIGHT")
-	local arrow = r.opt:CreateTexture(nil, "ARTWORK")
-	arrow:SetSize(24, 24)
-	arrow:SetPoint("RIGHT")
-	arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-	local label = r.opt:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	label:SetPoint("CENTER", r.opt, "CENTER", -10, 0)
-	label:SetText(T("Choose action"))
-	r.opt:SetWidth(math.max(120, (label:GetStringWidth() or 120) + 32))
-	r.opt:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-	r.opt:SetScript("OnClick", function() OpenMenu(r) end)
+	r.opt:SetDefaultText(T("Choose action"))
 	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
 	r.name:SetPoint("RIGHT", r.opt, "LEFT", -6, 0)
@@ -359,6 +378,7 @@ function ns.QuestReminderFill()
 		if item and i <= MAX_ROWS then
 			local r = Row(i)
 			r.item = item
+			if r.opt.GenerateMenu then r.opt:GenerateMenu() end
 			r.icon:SetTexture(item.icon)
 			local name = item.link or tostring(item.itemID)
 			if not win.seen[item.itemID] then
@@ -366,7 +386,9 @@ function ns.QuestReminderFill()
 				win.seen[item.itemID] = true
 			end
 			local note
-			if item.muted then note = T("No login reminder") end
+			if type(item.muted) == "number" then
+				note = T("Reminder after %s"):format(date("%d/%m %H:%M", item.muted))
+			elseif item.muted then note = T("No login reminder") end
 			if item.kind == "kept" then
 				note = T("always kept")
 			elseif item.kind == "snoozed" then
@@ -400,7 +422,8 @@ end
 function ns.QuestReminderRows() return rows end
 
 -- Bij inloggen (niet bij /reload of laadschermen): even wachten tot questlog en tassen er zijn.
-function ns.QuestReminderLogin()
+function ns.QuestReminderLogin(loginTime)
+	loginTime = loginTime or Clock()
 	C_Timer.After(6, function()
 		if InCombatLockdown and InCombatLockdown() then return end
 		-- questlog vers uitlezen: bij inloggen was het eerst nog leeg (dan leek alles een restje)
@@ -409,8 +432,13 @@ function ns.QuestReminderLogin()
 		if n == 0 and not retried then
 			-- leeg questlog: misschien echt leeg, misschien nog niet geladen. Eén keer later opnieuw.
 			retried = true
-			ns.QuestReminderLogin()
+			ns.QuestReminderLogin(loginTime)
 			return
+		end
+		if ns.viewKey then return end
+		local muted = Muted()
+		for id, untilTime in pairs(muted) do
+			if type(untilTime) == "number" and loginTime >= untilTime then muted[id] = nil end
 		end
 		local list = ns.QuestLeftovers()
 		Log(("quest reminder: %d leftover quest items"):format(#list))

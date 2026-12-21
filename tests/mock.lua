@@ -54,6 +54,12 @@ function Methods:SetMatchesSearch(v) self.matchesSearch = v end
 
 function CreateFrame(kind, name, parent, template)
   local o = newObj(kind, name, parent)
+  if kind == "DropdownButton" then
+    function o:SetupMenu(gen)
+      self:SetScript("OnClick", function() MenuUtil.CreateContextMenu(self, gen) end)
+    end
+    function o:SetDefaultText(text) self:SetText(text) end
+  end
   if template and template:find("ContainerFrameItemButtonTemplate") then o.shown = false end
   if name then _G[name] = o end
   ALLFRAMES[#ALLFRAMES+1] = o
@@ -159,7 +165,7 @@ MenuUtil = { CreateContextMenu = function(owner, gen)
   function root:CreateDivider() end
   function root:CreateCheckbox(t, get, set) items[#items+1] = { kind = "check", text = t, get = get, set = set } end
   function root:CreateRadio(t, get, set) items[#items+1] = { kind = "radio", text = t, get = get, set = set } end
-  function root:CreateButton(t) local sub = setmetatable({}, { __index = root }); return sub end
+  function root:CreateButton(t, fn) if fn then items[#items+1] = { kind = "button", text = t, fn = fn } end; local sub = setmetatable({}, { __index = root }); return sub end
   gen(owner, root); MENU = items end }
 
 -- Blizzard-bagfuncties

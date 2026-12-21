@@ -3,8 +3,8 @@
 ## 1.21.0
 ### ✨ New
 - 🎒 **One menu per quest item.** Choose what to keep, send to the bank, sell at the next vendor or destroy. You still get a confirmation before destroying anything.
-- 🔔 **Quieter logins.** Skip the items shown until next login or silence them while they stay in your bags. The orange border and the Leftovers list stay available. Pick the item up again after removing it and reminders return.
-- 🔎 **Check before you decide.** Copy a Wowhead link or a Google AI question in your language. Paste it in your browser to check future quests, professions and how hard the item is to get again.
+- 🔔 **Quieter logins.** Snooze an item until your first login after three days, or silence the items shown while they stay in your bags. The orange border and the Leftovers list stay available.
+- 🔎 **Check before you decide.** Preview the question and copy the full Google AI or Wowhead link into your browser. AI answers use your WoW language by default. Choose another language in Advanced settings.
 - 📊 **Reminder statistics.** Usage stats count which actions you choose. Sharing item IDs is optional and off by default in Advanced settings. The question you copy is never part of these stats.
 
 ## 1.20.0

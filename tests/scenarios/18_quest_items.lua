@@ -122,7 +122,7 @@ check(not Row(5002).main and not Row(5002).name:GetText():find("no value"), "all
 Row(5002).opt:Fire("OnClick")
 local texts = {}; for _, c in ipairs(Row(5002).menuChoices) do texts[#texts + 1] = c.text end
 texts = table.concat(texts, ", ")
-check(texts == "Look up on Wowhead, Ask Google AI, Remind me later, Always keep, Move to bank, Destroy", "menu: de andere keuzes: " .. texts)
+check(texts == "Look up on Wowhead, Ask Google AI, Remind me next login, Remind in 3 days, Always keep, Move to bank, Destroy", "menu: de andere keuzes: " .. texts)
 Row(5002):Choose("keep"); RunTimers()
 check(CFC().questKeep and CFC().questKeep[5002], "Always keep: onthouden (per karakter)")
 check(Btn(5002).questKind == "kept" and not Btn(5002).cfbQuest.border:IsShown() and not Btn(5002).desat, "gehouden: geen markering meer")
@@ -244,8 +244,18 @@ function GetProfessions() return 1, nil, 3 end
 function GetProfessionInfo(i) return i == 1 and "Mining" or "Cooking", nil, 123 end
 Row(5006):Choose("wow")
 check(CarefreeBagQuestLink.edit:GetText() == "https://www.wowhead.com/forever/item=5006", "Wowhead Forever")
+function GetLocale() return "enUS" end
 CarefreeBagDB.lang = "nl"
 Row(5006):Choose("ai")
+check(CarefreeBagQuestLink.prompt:GetText():find("In English"), "standaard taal van WoW")
+CarefreeBagDB.lang = "en"
+SlashCmdList.CAREFREEBAG(""); RunTimers()
+CarefreeBagConfig.aiLanguage:Fire("OnClick")
+for _, entry in ipairs(MENU) do if entry.text == "Nederlands" then entry.fn() end end
+check(CarefreeBagDB.aiLang == "nl" and CarefreeBagDB.lang == "en", "alleen de AI-taal gewijzigd")
+CarefreeBagConfig:Hide()
+Row(5006):Choose("ai")
+check(CarefreeBagQuestLink.prompt:GetText():find("maximaal 50 woorden"), "leesbare vraag met limiet")
 local url = CarefreeBagQuestLink.edit:GetText()
 check(url:find("udm=50",1,true) and url:find("Nederlands") and url:find("5006") and url:find("Mining%%20123") and url:find("Cooking") and not url:find("Thrall"), "Nederlandse AI-vraag met beroepen")
 CarefreeBagDB.lang = "en"
@@ -261,11 +271,30 @@ check(POPUPS[#POPUPS].which == "CAREFREEBAG_DESTROY" and #DELETED == 0, "Destroy
 StaticPopupDialogs.CAREFREEBAG_DESTROY.OnAccept(nil, POPUPS[#POPUPS].data); RunTimers()
 check(DELETED[1] == 5007 and BAGS[0][9] == nil and not Row(5007), "ja: weggegooid, weg uit het lijstje")
 Row(5008):Choose("login"); RunTimers()
-check(calls.ai == 1 and calls.wow == 1 and calls.bank == 1 and calls.sell == 1 and calls.destroy == 1 and calls.login == 1, "alle keuzes geteld")
+check(calls.ai == 2 and calls.wow == 1 and calls.bank == 1 and calls.sell == 1 and calls.destroy == 1 and calls.login == 1, "alle keuzes geteld")
 check(not Row(5008) and #NS.QuestLeftovers() == 0 and #NS.QuestLeftovers(true) > 0, "volgende login: nu niet meer in het lijstje (via Leftovers nog wel)")
 NS.QuestReminderOpen()
 CarefreeBagQuestReminder.why = "X button"; CarefreeBagQuestReminder:Hide()
 NS.QuestReminderOpen()
 CarefreeBagQuestReminder:Hide()
 check(calls.close == 1 and calls.escape == 1, "kruisje en Escape apart")
+local now = 1800000000
+function GetServerTime() return now end
+NS.QuestReminderOpen()
+Row(5008):Choose("days")
+check(not Row(5008) and CFC().questMuted[5008] == now + 259200, "3 dagen uitgesteld")
+if CarefreeBagQuestReminder:IsShown() then CarefreeBagQuestReminder:Hide() end
+NS.QuestReminderOpen()
+check(Row(5008).name:GetText():find("Reminder after"), "via Leftovers nog zichtbaar")
+CarefreeBagQuestReminder:Hide()
+now = now + 259199
+NS.QuestReminderLogin()
+now = now + 6
+RunTimers()
+check(not CarefreeBagQuestReminder:IsShown(), "vóór 72 uur geen melding")
+now = now + 86401
+E("BAG_UPDATE_DELAYED")
+check(not CarefreeBagQuestReminder:IsShown(), "geen onderbreking tijdens spelen")
+NS.QuestReminderLogin(); RunTimers()
+check(Row(5008) and CarefreeBagQuestReminder:IsShown() and not CFC().questMuted[5008], "eerste login na 3 dagen")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

@@ -503,11 +503,43 @@ end
 -- eigen menu als die er niet is. choices = { { text = "...", fn = function() end }, ... };
 -- een regel zonder fn is een kopje. Gebruikt door QuestReminder.lua.
 local choiceMenu
+function ns.ActionDropdown(parent, width, choices)
+	-- Forever en retail. De inhoud wordt steeds voor de huidige rij opgebouwd.
+	if MenuUtil then
+		local ok, dropdown = pcall(CreateFrame, "DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+		if ok and dropdown and dropdown.SetupMenu and dropdown.SetDefaultText then
+			dropdown:SetWidth(width)
+			dropdown:SetupMenu(function(_, root)
+				for _, c in ipairs(choices()) do
+					if c.divider and root.CreateDivider then root:CreateDivider() end
+					root:CreateButton(c.text, c.fn)
+				end
+			end)
+			return dropdown
+		end
+		if ok and dropdown then dropdown:Hide() end
+	end
+	-- Oudere clients zonder Blizzard_Menu.
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(width, 24)
+	local arrow = b:CreateTexture(nil, "ARTWORK")
+	arrow:SetSize(24, 24)
+	arrow:SetPoint("RIGHT")
+	arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+	local label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	label:SetPoint("RIGHT", arrow, "LEFT", -5, 0)
+	b.SetDefaultText = function(_, text) label:SetText(text) end
+	b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	b:SetScript("OnClick", function() ns.ChoiceMenu(b, nil, choices()) end)
+	return b
+end
+
 function ns.ChoiceMenu(anchor, title, choices)
 	if MenuUtil and MenuUtil.CreateContextMenu then
 		local ok = pcall(MenuUtil.CreateContextMenu, anchor, function(_, root)
 			if title then root:CreateTitle(title) end
 			for _, c in ipairs(choices) do
+				if c.divider and root.CreateDivider then root:CreateDivider() end
 				if c.fn then root:CreateButton(c.text, function() c.fn() end) else root:CreateTitle(c.text) end
 			end
 		end)
@@ -533,6 +565,7 @@ function ns.ChoiceMenu(anchor, title, choices)
 			b.label:SetPoint("LEFT", b, "LEFT", 6, 0)
 			m.buttons[i] = b
 		end
+		if c.divider then y = y - 6 end
 		b.label:SetText(c.text)
 		b:SetScript("OnClick", function() m:Hide(); if c.fn then c.fn() end end)
 		b:ClearAllPoints()

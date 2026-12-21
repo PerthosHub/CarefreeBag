@@ -182,6 +182,23 @@ local function BuildAdvanced()
 
 	-- Vinkjes: dingen die CarefreeBag vanzelf doet (allemaal standaard aan of eenmalig gevraagd)
 	local y = -90
+	local aiLabel = adv:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	aiLabel:SetPoint("TOPLEFT", adv, "TOPLEFT", 8, y - 6)
+	aiLabel:SetText(T("AI answer language"))
+	config.aiLanguage = ns.ActionDropdown(adv, 235, function()
+		local list = {}
+		local function Add(code, label)
+			list[#list + 1] = { text = label, fn = function()
+				ns.DB.aiLang = code
+				ns.RefreshConfig()
+			end }
+		end
+		Add(nil, T("WoW language") .. " (" .. LangName(ns.ClientLanguage()) .. ")")
+		for _, lang in ipairs(LANGS) do Add(lang[1], lang[2]) end
+		return list
+	end)
+	config.aiLanguage:SetPoint("TOPRIGHT", adv, "TOPRIGHT", 0, y)
+	y = y - ROW_H
 	config.bagsCb = AddCheck(adv, 4, y, T("Equip better bags automatically"),
 		T("A bag with more slots goes on right away (not in combat). Same number of slots: soulbound bags first, BoE bags last, because equipping binds them. Right-click a bag to swap it yourself."),
 		function() return ns.DB.autoBags end, function(v)
@@ -694,6 +711,8 @@ end
 
 ns.RefreshConfig = function()
 	if not config or not config:IsShown() then return end
+	config.aiLanguage:SetDefaultText(ns.DB.aiLang and LangName(ns.DB.aiLang)
+		or T("WoW language") .. " (" .. LangName(ns.ClientLanguage()) .. ")")
 	if config.questIDs then config.questIDs:SetEnabled(ns.DB.statsShare == true) end
 	for _, cb in ipairs(config.checks) do cb:SetChecked(cb.get() and true or false) end
 	config.colsLabel:SetText(T("Bag width: %d columns"):format(ns.DB.maxCols))
