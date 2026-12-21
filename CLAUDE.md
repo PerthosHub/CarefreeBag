@@ -24,7 +24,7 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `BlizzBagBar.lua` | WoW's eigen tassenbalk: vulbalk op de rugzakknop, andere tasvakjes + sleutelring verbergen zolang CFB dicht is (per karakter), eenmalige vraag. |
 | `QuestItems.lua` | Questlog uitlezen (geen database), `ns.QuestState` per tasvak, tooltip, markering op de vakjes, altijd houden (`ch.questKeep`), herinner me volgend level (`ch.questSnooze[itemID] = level`). Geen Alt-klik meer. |
 | `QuestStart.lua` | Venstertje "Quest found" met beveiligde knop (item gebruiken) bij loot die een quest start. |
-| `QuestReminder.lua` | Lijstje quest-restjes: bij inloggen, en via "Leftovers: N" in de kop van de groep Quest (`ns.QuestReminderOpen`, dan ook gehouden/uitgestelde items met "Remind me"). Per item "Always keep" / "Next level", onderaan "All next level" / "Remind me later". |
+| `QuestReminder.lua` | Bij inloggen en via Leftovers. Eén menu per item met kopieerlinks, uitstellen, houden, bank, verkoop en weggooien. `ch.questMuted` onderdrukt alleen de inlogmelding zolang het item in de tas zit. Oud uitstel tot het volgende level blijft werken. |
 | `MiniBag.lua` | Kleine tas "Recent loot": laatste N items die erbij kwamen (`ch.miniRecent`, nieuwste eerst, max 10; op = weg), open/dicht via icoontje in de grote tas + kruisje (`ch.miniOpen`), plek `DB.miniPos`, aantal `DB.miniSlots` (3-10). Eigen tasvak-knoppen `CarefreeBagMini1..10`, vooraf gemaakt. B blijft alleen de grote tas. |
 | `Stats.lua` | Gebruiksstatistieken met toestemming: vraag bij de start, lokaal tellen, via verborgen kanaal naar de maker, `/cfb stats`. |
 | `Options.lua` | Optievenster, minimapknop. |
@@ -72,6 +72,8 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
+- **1.21.0 in ontwikkeling, nog niet uitgebracht.** Questvenster vereenvoudigd, testscenario’s lokaal groen. Test in Forever via Leftovers en echt opnieuw inloggen. Controleer knoppen, oranje rand, beide links en beroepen. Bij uitgeschakelde bank/verkoop eerst toestemming voor de hele groep. Keep N heeft voorrang.
+- `/cfb stats` toont gekozen acties en de tien meest getoonde item-ID’s. Algemene telling volgt statsShare, ID’s alleen met het extra vinkje shareQuestIDs. Q-regels bevatten geen zoektekst. Sluiten zonder opgegeven reden telt als Escape.
 - **1.20.0 uitgebracht (2026-12-20; Johan: alles getest en werkt):** AH-lijstje (Running low: Shift + muiswiel, groep Enough, scrollen, sleephoek, dichte achtergrond), tas slepen rechtsonder (#33), korte tooltips (#31). Controleer bij de volgende chat: CurseForge heeft het bestand goedgekeurd, en de log (`grep "ah list:"`) bij gebruik. Details in `GESCHIEDENIS.md`.
 - Kort: "Keep it!" weg (niet opnieuw bouwen zonder echte prijsdata), 1.17.0-1.19.0 uitgebracht en werken; details in `GESCHIEDENIS.md`.
 - **1.19.1 (2026-12-11):** logs, stats en controller-poging (#29); details in `GESCHIEDENIS.md`.

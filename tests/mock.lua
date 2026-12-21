@@ -94,7 +94,7 @@ function SetItemButtonQuality() end
 function ClearItemButtonOverlay() end
 StaticPopupDialogs = {}
 POPUPS = {}
-function StaticPopup_Show(w, a1) log("POPUP " .. w); POPUPS[#POPUPS+1] = { which = w, arg = a1 } end
+function StaticPopup_Show(w, a1, a2, data) log("POPUP " .. w); POPUPS[#POPUPS+1] = { which = w, arg = a1, data = data } end
 RELOADED = 0
 function ReloadUI() RELOADED = RELOADED + 1 end
 DISABLED = {}

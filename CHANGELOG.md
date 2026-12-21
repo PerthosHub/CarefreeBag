@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.0
+### ✨ New
+- 🎒 **One menu per quest item.** Choose what to keep, send to the bank, sell at the next vendor or destroy. You still get a confirmation before destroying anything.
+- 🔔 **Quieter logins.** Skip the items shown until next login or silence them while they stay in your bags. The orange border and the Leftovers list stay available. Pick the item up again after removing it and reminders return.
+- 🔎 **Check before you decide.** Copy a Wowhead link or a Google AI question in your language. Paste it in your browser to check future quests, professions and how hard the item is to get again.
+- 📊 **Reminder statistics.** Usage stats count which actions you choose. Sharing item IDs is optional and off by default in Advanced settings. The question you copy is never part of these stats.
+
 ## 1.20.0
 ### ✨ New
 - 🛒 **Shopping list at the Auction House.** Low on items you always carry (Auto-restock & stash)? A small list now opens next to the Auction House. Click an item to search for it, or search them all at once with Auctionator.

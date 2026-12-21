@@ -1,26 +1,48 @@
 -- CarefreeBag: QuestReminder.lua
 -- Bij inloggen: een venster met de quest-items die waarschijnlijk weg kunnen (niet in je questlog).
--- Per item één knop met het advies (Johan, #25: minder knoppen): heeft het een prijs, dan
--- "Auto Sell" (wordt bij de volgende vendor verkocht), anders "Destroy" (met een vraag vooraf).
--- De andere keuzes staan in het ▼-menu: weggooien, volgende login, volgend level, altijd houden.
--- Onderaan "Remind me later" (volgende login) en, bij meerdere items, "All next level".
--- Hetzelfde venster opent ook via het oranje "leftovers" in de kop van de groep Quest; dan staan
--- ook de items erin die je altijd houdt of hebt uitgesteld, met een knop "Remind me" om dat terug te draaien.
--- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
+-- Het menu blijft ook bereikbaar via Leftovers, inclusief eerder uitgestelde items.
 local ADDON, ns = ...
 -- uit eerdere bestanden:
 local Log, T = ns.Log, ns.T
 
-local W, ROW, MAX_ROWS = 430, 26, 8
+local W, ROW, MAX_ROWS = 540, 30, 8
 local win
 local rows = {}
 local retried = false -- leeg questlog bij inloggen: één keer later opnieuw kijken
 local skipNow = {}    -- "Remind me next login": deze sessie niet meer in het lijstje
 
--- Verkoopt Auto Sell echt? Groep aan, en niet "nee" gezegd op de vraag bij de eerste vendor.
-local function AutoSellWorks()
-	return ns.On and ns.On("grey") and not (ns.DB.autoSellAsked and not ns.DB.autoSell)
+-- Bij een bevestiging kan de tas of het questlog intussen veranderd zijn.
+local function StillListed(id)
+	if ns.viewKey or ns.charKeyUnsure or not win or not win:IsShown() then return false end
+	for _, item in ipairs(ns.QuestLeftovers(win.all)) do
+		if item.itemID == id and not win.dismissed[id] then return true end
+	end
+	return false
 end
+
+-- Niet meer bij inloggen geldt alleen zolang dit karakter dit item nog draagt.
+local function Muted()
+	local ch = ns.CharEntry()
+	if not ch then return {} end
+	ch.questMuted = ch.questMuted or {}
+	return ch.questMuted
+end
+
+local function Ready(bank)
+	if bank then return ns.On("toBank") and ns.BankAuto() end
+	return ns.On("grey") and ns.DB.autoSell
+end
+
+local function Track(action, item, onlyItem)
+	if ns.StatsQuest then ns.StatsQuest(action, item and item.itemID, onlyItem) end
+end
+
+local function Finish(reason)
+	win.why = reason
+	win:Hide()
+end
+
+local function Refill() ns.QuestReminderFill() end
 
 -- Alle quest-restjes in je tassen, één regel per item. all = ook wat je altijd houdt of hebt
 -- uitgesteld (achteraan, item.kind = "kept"/"snoozed"). Tweede waarde: hoeveel daarvan restjes zijn.
@@ -28,18 +50,19 @@ function ns.QuestLeftovers(all)
 	local list, rest, at = {}, {}, {}
 	if not (ns.Scan and ns.QuestState) then return list, 0 end
 	local assign = ns.Assign()
-	local selling = AutoSellWorks()
+	local muted = Muted()
+	local selling, banking = Ready(false), Ready(true)
 	for _, e in ipairs(ns.Scan()) do
-		if assign[e.itemID] == "grey" and selling then
-			-- al naar Auto Sell (wordt bij de vendor verkocht): geen herinnering meer nodig
+		if (assign[e.itemID] == "grey" and selling) or (assign[e.itemID] == "toBank" and banking) then
+			-- Al ingedeeld voor de eerstvolgende vendor of bank.
 		elseif not e.key and at[e.itemID] then
 			at[e.itemID].count = at[e.itemID].count + (e.count or 1) -- meer stapels van hetzelfde item
 		elseif not e.key then
 			local s = ns.QuestState(e.bag, e.slot, e.itemID, e.link, e.quest)
-			local left = ns.QuestLeftover(s) and (all or not skipNow[e.itemID])
+			local left = ns.QuestLeftover(s) and (all or (not skipNow[e.itemID] and not muted[e.itemID]))
 			if left or (all and s and (s.kind == "kept" or s.kind == "snoozed")) then
 				local item = { itemID = e.itemID, bag = e.bag, slot = e.slot, link = e.link, icon = e.info and e.info.iconFileID,
-					kind = not left and s.kind or nil, level = s.level, price = e.price or 0, count = e.count or 1 }
+					muted = muted[e.itemID], kind = not left and s.kind or nil, level = s.level, price = not (e.info and e.info.hasNoValue) and e.price or 0, count = e.count or 1 }
 				at[e.itemID] = item
 				if left then list[#list + 1] = item else rest[#rest + 1] = item end
 			end
@@ -52,27 +75,97 @@ end
 
 local function Money(m) return GetMoneyString and GetMoneyString(math.floor(m), true) or tostring(m) end
 
--- Kan het naar Auto Sell? Alleen met een vendorprijs en als Auto Sell echt verkoopt.
-local function CanSell(item) return (item.price or 0) > 0 and AutoSellWorks() end
+local function Route(item, bank)
+	local id = item.itemID
+	if not bank and item.price <= 0 then return end
+	local function Apply()
+		if not StillListed(id) or ns.Stock()[id] ~= nil then return end
+		local group = bank and "toBank" or "grey"
+		ns.DB.fixedOn[group] = true
+		if bank then ns.SetBankAuto(true)
+		else ns.DB.autoSell, ns.DB.autoSellAsked = true, true end
+		ns.Hidden()[id] = nil
+		ns.Assign()[id] = group
+		Log("quest leftover " .. id .. " -> " .. group)
+		if ns.RefreshConfig then ns.RefreshConfig() end
+		if ns.Refresh then ns.Refresh() end
+		if bank and ns.bankOpen and ns.BankMoveSoon then ns.BankMoveSoon("dropped") end
+		Refill()
+	end
+	if Ready(bank) then Apply(); return end
+	local key = "CAREFREEBAG_QUEST_ROUTE"
+	StaticPopupDialogs[key] = {
+		text = bank and T("Enable To Bank? All items in this group will move when you open the bank.")
+			or T("Enable Auto Sell? All eligible items in this group will sell at the next vendor."),
+		button1 = T("OK"), button2 = T("Cancel"), timeout = 0, hideOnEscape = true,
+		OnAccept = function(_, fn) if fn then fn() end end,
+	}
+	StaticPopup_Show(key, nil, nil, Apply)
+end
 
-local function Refill() if ns.QuestReminderFill then ns.QuestReminderFill() end end
+local function Professions()
+	local list = {}
+	if GetProfessions and GetProfessionInfo then
+		for _, index in pairs({ GetProfessions() }) do
+			local name, _, rank = GetProfessionInfo(index)
+			if name then list[#list + 1] = name .. " " .. (rank or "") end
+		end
+	elseif GetNumSkillLines and GetSkillLineInfo then
+		local prof = false
+		for i = 1, GetNumSkillLines() do
+			local name, header, _, rank = GetSkillLineInfo(i)
+			if header then prof = name == TRADE_SKILLS or name == SECONDARY_SKILLS
+			elseif prof and name then list[#list + 1] = name .. " " .. (rank or "") end
+		end
+	end
+	return table.concat(list, ", ")
+end
 
--- Naar Auto Sell: wordt bij de volgende vendor vanzelf verkocht.
-local function ToAutoSell(item)
-	ns.Assign()[item.itemID] = "grey"
-	ns.Print(T("%s goes to Auto Sell: sold at the next vendor."):format(item.link or tostring(item.itemID)))
-	Log("quest leftover to auto sell " .. tostring(item.itemID))
-	if ns.Refresh then pcall(ns.Refresh) end
-	Refill()
+local function Address(item, ai)
+	local build = GetBuildInfo and { GetBuildInfo() } or {}
+	local version, toc = build[1], build[4]
+	local family = math.floor((toc or 0) / 100)
+	local path = ({ [160] = "forever/", [115] = "classic/", [205] = "tbc/", [505] = "mop-classic/" })[family] or ""
+	if not ai then return "https://www.wowhead.com/" .. path .. "item=" .. item.itemID end
+	local name = item.link and item.link:match("%[(.-)%]") or ""
+	local ok, jobs = pcall(Professions)
+	local info = { "WoW " .. (path == "forever/" and "Forever " or path:gsub("/", " ")) .. (version or ""),
+		"lvl " .. (UnitLevel and UnitLevel("player") or "?"), UnitRace and UnitRace("player") or "?",
+		UnitClass and UnitClass("player") or "?", UnitFactionGroup and UnitFactionGroup("player") or "?" }
+	if ok and jobs ~= "" then info[#info + 1] = jobs end
+	local question = T("%s. I have %s (ID %d). Will I need it for future quests or professions? How hard is it to get again? Briefly advise in English: keep, sell or destroy. Flag uncertainty."):format(table.concat(info, ", "), name, item.itemID)
+	return "https://www.google.com/search?udm=50&q=" .. question:gsub("([^%w%-_%.~])", function(c) return ("%%%02X"):format(c:byte()) end)
+end
+
+local copy
+local function Lookup(item, ai)
+	if not copy then
+		copy = ns.NewWindow("CarefreeBagQuestLink", T("Copy link"), 440, 116)
+		copy:SetFrameStrata("FULLSCREEN_DIALOG")
+		copy:SetPoint("CENTER", UIParent, "CENTER")
+		local label = copy:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		label:SetPoint("TOP", 0, -35)
+		label:SetWidth(404)
+		label:SetText(T("Press Ctrl+C, then paste the link in your browser."))
+		local edit = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
+		edit:SetSize(388, 24)
+		edit:SetPoint("BOTTOM", 0, 20)
+		edit:SetMaxLetters(0)
+		edit:SetAutoFocus(false)
+		edit:SetScript("OnEscapePressed", function() copy:Hide() end)
+		edit:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+		copy.edit = edit
+	end
+	copy:Show()
+	copy.edit:SetText(Address(item, ai))
+	copy.edit:SetFocus()
+	copy.edit:HighlightText()
 end
 
 -- Weggooien (alle stapels van dit item), na een vraag. Mag alleen tijdens een echte klik: de knop
 -- in WoW's vraagvenster is die klik.
-local destroyItem
-local function DestroyNow()
-	local item = destroyItem
-	destroyItem = nil
-	if not item then return end
+local function DestroyNow(_, item)
+	if not item or not StillListed(item.itemID) then return end
 	local n = 0
 	for _, e in ipairs(ns.Scan()) do
 		if e.itemID == item.itemID and not e.key and not e.info.isLocked then
@@ -96,54 +189,55 @@ end
 
 local function AskDestroy(item)
 	if not (StaticPopupDialogs and StaticPopup_Show) then return end
-	destroyItem = item
 	StaticPopupDialogs["CAREFREEBAG_DESTROY"] = {
 		text = T("Destroy %s?\nYou cannot get it back."),
 		button1 = T("Destroy"), button2 = T("Cancel"),
 		OnAccept = DestroyNow,
-		OnCancel = function() destroyItem = nil end,
 		timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 	}
-	StaticPopup_Show("CAREFREEBAG_DESTROY", item.link or tostring(item.itemID))
+	StaticPopup_Show("CAREFREEBAG_DESTROY", item.link or tostring(item.itemID), nil, item)
 end
 
--- Alle keuzes voor één item (knop en ▼-menu gebruiken dezelfde).
 local function Choose(item, what)
-	if not item then return end
-	if what == "sell" then ToAutoSell(item)
-	elseif what == "destroy" then AskDestroy(item)
-	elseif what == "login" then
-		skipNow[item.itemID] = true
-		ns.Print(T("%s: reminder again the next time you log in."):format(item.link or tostring(item.itemID)))
-		Refill()
-	elseif what == "snooze" then ns.QuestSetSnooze(item.itemID, true, item.link); Refill()
-	elseif what == "keep" then ns.QuestSetKeep(item.itemID, true, item.link); Refill()
+	if not item or ns.viewKey then return end
+	local id = item.itemID
+	Track(what, item)
+	Log("quest choice: " .. what .. " " .. id)
+	if what == "ai" or what == "wow" then Lookup(item, what == "ai"); return end
+	if what == "sell" or what == "bank" then Route(item, what == "bank"); return end
+	if what == "destroy" then AskDestroy(item); return end
+	Muted()[id] = nil
+	if what == "login" then
+		skipNow[id] = true
+		win.dismissed[id] = true
+	elseif what == "keep" then ns.QuestSetKeep(id, true, item.link)
 	elseif what == "remind" then
-		-- terugdraaien (lijstje via "Leftovers"): weer herinneren
-		if item.kind == "kept" then ns.QuestSetKeep(item.itemID, false, item.link)
-		elseif item.kind == "snoozed" then ns.QuestSetSnooze(item.itemID, false, item.link) end
-		Refill()
+		skipNow[id] = nil
+		if item.kind == "kept" then ns.QuestSetKeep(id, false, item.link)
+		elseif item.kind == "snoozed" then ns.QuestSetSnooze(id, false, item.link) end
 	end
-end
-
--- Het advies van een item: de knop, en een korte grijze tekst achter de naam.
-local function Advice(item)
-	if item.kind then return "remind", T("Remind me") end
-	if CanSell(item) then return "sell", T("Auto Sell"), T("worth %s"):format(Money(item.price * item.count)) end
-	return "destroy", T("Destroy"), T("no value")
+	Refill()
 end
 
 local function OpenMenu(r)
 	local item = r.item
-	if not item or item.kind then return end
-	local main = Advice(item)
+	if not item then return end
 	local list = {}
-	if main ~= "destroy" then list[#list + 1] = { text = T("Destroy"), fn = function() Choose(item, "destroy") end } end
-	if main ~= "sell" and CanSell(item) then list[#list + 1] = { text = T("Move to Auto Sell"), fn = function() Choose(item, "sell") end } end
-	list[#list + 1] = { text = T("Remind me next login"), fn = function() Choose(item, "login") end }
-	if ns.QuestCanSnooze() then list[#list + 1] = { text = T("Remind me next level"), fn = function() Choose(item, "snooze") end } end
-	list[#list + 1] = { text = T("Always keep"), fn = function() Choose(item, "keep") end }
-	r.menuChoices = list -- voor de tests
+	local function Add(label, key)
+		list[#list + 1] = { text = label, fn = function() Choose(item, key) end }
+	end
+	Add(T("Look up on Wowhead"), "wow")
+	Add(T("Ask Google AI"), "ai")
+	if item.kind or item.muted then Add(T("Remind me"), "remind") end
+	if not item.kind then Add(T("Remind me later"), "login") end
+	if item.kind ~= "kept" then Add(T("Always keep"), "keep") end
+	-- Een bestaande Keep N-regel blijft voorrang houden.
+	if not (ns.Stock and ns.Stock()[item.itemID] ~= nil) then
+		Add(T("Move to bank"), "bank")
+		if item.price > 0 then Add(T("Sell at vendor"), "sell") end
+	end
+	Add(T("Destroy"), "destroy")
+	r.menuChoices = list
 	ns.ChoiceMenu(r.opt, item.link and item.link:match("%[(.-)%]") or nil, list)
 end
 
@@ -155,24 +249,27 @@ local function Row(i)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(22, 22)
 	r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
-	-- ▼: de andere keuzes
 	r.opt = CreateFrame("Button", nil, r)
-	r.opt:SetSize(24, 24)
-	r.opt:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-	r.opt:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-	r.opt:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Down")
-	r.opt:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	local background = r.opt:CreateTexture(nil, "BACKGROUND")
+	background:SetAllPoints()
+	background:SetColorTexture(0, 0, 0, 0.48)
+	r.opt:SetHeight(24)
+	r.opt:SetPoint("RIGHT", r, "RIGHT")
+	local arrow = r.opt:CreateTexture(nil, "ARTWORK")
+	arrow:SetSize(24, 24)
+	arrow:SetPoint("RIGHT")
+	arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+	local label = r.opt:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	label:SetPoint("CENTER", r.opt, "CENTER", -10, 0)
+	label:SetText(T("Choose action"))
+	r.opt:SetWidth(math.max(120, (label:GetStringWidth() or 120) + 32))
+	r.opt:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
 	r.opt:SetScript("OnClick", function() OpenMenu(r) end)
-	ns.Tooltip(r.opt, T("More choices"), T("Destroy, remind me next login or next level, or always keep."))
-	-- de knop met het advies
-	r.main = ns.MakeButton(r, T("Destroy"), 96)
-	r.main:SetPoint("RIGHT", r.opt, "LEFT", -2, 0)
-	r.main:SetScript("OnClick", function() Choose(r.item, r.action) end)
 	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-	r.name:SetPoint("RIGHT", r.main, "LEFT", -6, 0)
+	r.name:SetPoint("RIGHT", r.opt, "LEFT", -6, 0)
 	r.name:SetJustifyH("LEFT")
-	r.name:SetWordWrap(false)
+	r.name:SetWordWrap(true)
 	-- voor de tests: een keuze maken zonder menu
 	r.Choose = function(self, what) Choose(self.item, what) end
 	-- zo ziet de tooltip (QuestItems.lua) welk tasvak het is
@@ -199,40 +296,63 @@ local function Build()
 	win.text:SetWidth(W - 2 * ns.PAD)
 	win.text:SetJustifyH("LEFT")
 	win.text:SetWordWrap(true)
-	win.text:SetText(T("Not in your quest log anymore, so you probably don't need these. Hover an item to see why you may still need it."))
+	win.text:SetText(T("These items are not in your quest log. Hover over an item for details."))
 	win.more = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	win.later = ns.MakeButton(win, T("Remind me later"), 170)
+	local width = (W - ns.PAD * 2 - 8) / 2
+	win.later = ns.MakeButton(win, T("Remind me next login"), width)
 	win.later:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -4, 14)
-	win.later:SetScript("OnClick", function() win:Hide() end)
-	ns.Tooltip(win.later, T("Remind me later"), T("You see this list again the next time you log in."))
-	-- Alles uitstellen tot het volgende level (alleen bij meer dan één item)
-	win.snoozeAll = ns.MakeButton(win, T("All next level"), 170)
-	win.snoozeAll:SetPoint("BOTTOMLEFT", win, "BOTTOM", 4, 14)
-	win.snoozeAll:SetScript("OnClick", function()
-		local list = ns.QuestLeftovers()
-		for _, item in ipairs(list) do ns.QuestSetSnooze(item.itemID, true, item.link, true) end
-		local lvl = tonumber(UnitLevel and UnitLevel("player")) or 0
-		ns.Print(T("%d quest items: reminder again at level %d."):format(#list, lvl + 1))
-		win:Hide()
+	win.later:SetScript("OnClick", function() Finish("later") end)
+	win.never = ns.MakeButton(win, T("Never remind at login"), width)
+	win.never:SetPoint("BOTTOMLEFT", win, "BOTTOM", 4, 14)
+	win.never:SetScript("OnClick", function()
+		if ns.viewKey then return end
+		local muted = Muted()
+		for _, r in ipairs(rows) do
+			if r.item and not r.item.kind then muted[r.item.itemID] = true end
+		end
+		Finish("never")
 	end)
-	ns.Tooltip(win.snoozeAll, T("All next level"), T("No reminders for these items until you are a level higher."))
+	ns.Tooltip(win.never, T("Never remind at login"), T("Only for the items shown. The orange border stays until you remove the item."))
+	win:SetScript("OnHide", function()
+		if copy then copy:Hide() end
+		local reason = win.why == "X button" and "close" or win.why or "escape"
+		if reason ~= "empty" then
+			Track(reason)
+			for _, r in ipairs(rows) do
+				if r.item and not r.item.kind then Track(reason, r.item, true) end
+			end
+		end
+		Log("quest window: " .. reason)
+		win.why = nil
+	end)
+end
+
+local function Open(all)
+	if ns.viewKey then return end
+	if not win then Build() end
+	win.all, win.dismissed, win.seen = all, {}, {}
+	win:Show()
+	ns.QuestReminderFill()
+	if win:IsShown() then
+		Track(all and "manual" or "open")
+		local n = 0
+		for _ in pairs(win.seen) do n = n + 1 end
+		Track(n)
+	end
 end
 
 -- Venster (opnieuw) vullen; niets meer over = dicht.
 function ns.QuestReminderFill()
-	if not win then return end
-	local list, nLeft = ns.QuestLeftovers(win.all)
+	if not win or not win:IsShown() then return end
+	local list = {}
+	for _, item in ipairs(ns.QuestLeftovers(win.all)) do
+		if not win.dismissed[item.itemID] then list[#list + 1] = item end
+	end
 	if #list == 0 then
 		for _, r in ipairs(rows) do r.item = nil; r:Hide() end
-		win:Hide()
+		Finish("empty")
 		return
 	end
-	-- op max level kun je niet hoger: dan alleen "Remind me later", in het midden
-	local can = ns.QuestCanSnooze() and nLeft > 1
-	win.snoozeAll:SetShown(can)
-	win.later:ClearAllPoints()
-	if can then win.later:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -4, 14)
-	else win.later:SetPoint("BOTTOM", win, "BOTTOM", 0, 14) end
 	local y = -32 - (win.text:GetStringHeight() or 24) - 8
 	for i = 1, math.max(#rows, math.min(#list, MAX_ROWS)) do
 		local item = list[i]
@@ -241,24 +361,24 @@ function ns.QuestReminderFill()
 			r.item = item
 			r.icon:SetTexture(item.icon)
 			local name = item.link or tostring(item.itemID)
-			local action, label, note = Advice(item)
+			if not win.seen[item.itemID] then
+				Track("shown", item)
+				win.seen[item.itemID] = true
+			end
+			local note
+			if item.muted then note = T("No login reminder") end
 			if item.kind == "kept" then
 				note = T("always kept")
 			elseif item.kind == "snoozed" then
 				note = T("from level %d"):format(item.level or 0)
 			end
+			if item.price > 0 then name = name .. "  " .. Money(item.price * item.count) end
 			if note then name = name .. "  |cff888888" .. note .. "|r" end
 			r.name:SetText(name)
-			r.action = action
-			r.main:SetText(label)
-			r.opt:SetShown(not item.kind)
-			r.main:ClearAllPoints()
-			if item.kind then r.main:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-			else r.main:SetPoint("RIGHT", r.opt, "LEFT", -2, 0) end
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, y)
 			r:Show()
-			y = y - ROW
+			y = y - math.max(ROW, (r.name:GetStringHeight() or 0) + 6)
 		elseif rows[i] then
 			rows[i].item = nil
 			rows[i]:Hide()
@@ -295,23 +415,34 @@ function ns.QuestReminderLogin()
 		local list = ns.QuestLeftovers()
 		Log(("quest reminder: %d leftover quest items"):format(#list))
 		if #list == 0 then return end
-		if not win then Build() end
-		win.all = false
-		win:Show()
-		ns.QuestReminderFill()
+		Open(false)
 	end)
 end
 
 -- Via het oranje "leftovers" in de kop van de groep Quest (BagWindow.lua): alles, ook wat je houdt.
 function ns.QuestReminderOpen()
-	if not win then Build() end
-	if win:IsShown() and win.all then win:Hide(); return end
-	win.all = true
-	win:Show()
-	ns.QuestReminderFill()
+	if win and win:IsShown() and win.all then Finish("toggle"); return end
+	Open(true)
 end
 
 -- Lijstje open en je gooit iets weg: lijstje bijwerken.
 ns.OnEvent("BAG_UPDATE_DELAYED", "quest list", function()
+	if ns.viewKey or ns.charKeyUnsure then return end
+	local ch = ns.CharEntry()
+	local muted = ch and ch.questMuted
+	if muted and next(muted) then
+		-- Een opgepakt item en een nog niet geladen tas tellen niet als weg.
+		local count = C_Item and C_Item.GetItemCount or GetItemCount
+		if not (CursorHasItem and CursorHasItem()) and (C_Container.GetContainerNumSlots(0) or 0) > 0 then
+			local present
+			if not count then
+				present = {}
+				for _, e in ipairs(ns.Scan()) do present[e.itemID] = true end
+			end
+			for id in pairs(muted) do
+				if (present and not present[id]) or (count and count(id, false) == 0) then muted[id] = nil end
+			end
+		end
+	end
 	if win and win:IsShown() then ns.QuestReminderFill() end
 end)

@@ -50,6 +50,12 @@ NS.StatsCount("dr"); NS.StatsCount("dr"); NS.StatsCount("sg", 150)
 check(CarefreeBagDB.stats.f.dr == 2 and CarefreeBagDB.stats.f.sg == 150, "tellers per functie")
 CarefreeBagDB.autoSell = true
 
+NS.StatsQuest(4)
+NS.StatsQuest("wow", 5001)
+check(CarefreeBagDB.stats.f.qfour == 1 and CarefreeBagDB.stats.f.qwow == 1 and not CarefreeBagDB.stats.f.qwow5001, "standaard geen item-ID")
+NS.SetQuestIDs(true)
+for i = 1, 53 do NS.StatsQuest("shown", 7000 + i) end
+NS.StatsQuest("ai", 7001)
 -- Nep-makers
 NS.STATS_COLLECTORS[NS.NameHash("Perthos Test")] = true
 E("CHAT_MSG_ADDON", "CFBStats", "H|Perthos Test", "CHANNEL", "Evil-Realm"); RunTimers()
@@ -63,7 +69,12 @@ local S, Er, X = Chan("^S|"), Chan("^E|"), Chan("^X|")
 check(#S == 1 and #Er == 1 and #X == 1, "pakketje in het kanaal: S, E, X")
 check(S[1]:find("|o=2|") and S[1]:find("|id=%x+|") and S[1]:find("|c=16001|") and S[1]:find("|li=1|"), "S-regel met tellers: " .. tostring(S[1]))
 check(Er[1]:find("^E|%d+|2|Loot.lua:10: boom$"), "E-regel: " .. tostring(Er[1]))
-check(X[1]:find("^X|%d+|1$"), "X-regel: " .. tostring(X[1]))
+local Q = Chan("^Q|")
+check(#Q > 1 and table.concat(Q):find("qai7001=1") and not table.concat(Q):find("5001"), "aparte regels met gekozen items")
+for _, line in ipairs(Q) do check(#line <= 245, "questregel past") end
+NS.SetQuestIDs(false)
+check(not table.concat(CarefreeBagDB.statsOutbox.lines):find("qai7001"), "geen ID bij opnieuw versturen na uitzetten")
+check(X[1]:find("^X|%d+|1|" .. #Q .. "$"), "X-regel: " .. tostring(X[1]))
 local O, F = Chan("^O|"), Chan("^F|")
 check(#O == 1 and O[1]:find("|as=1|") and O[1]:find("|ab=0|") and O[1]:find("|g=%d+|") and O[1]:find("|ob=0|gp=0|cp=0|pb=0$"), "O-regel met opties: " .. tostring(O[1]))
 check(#F == 1 and F[1]:find("|dr=2|") and F[1]:find("|sg=150|") and F[1]:find("|sw=0|") and F[1]:find("|pe=0|") and F[1]:find("|mo=0|mr=0|mb=0|tm=0$") and O[1]:find("|tb=0|"), "F-regel met tellers: " .. tostring(F[1]))
@@ -99,5 +110,6 @@ RunTimers()
 check(CarefreeBagDB.statsShare == false and CarefreeBagDB.stats == nil and JOINED == nil, "uit: gewist en kanaal uit")
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
 NS.StatsCount("dr")
+NS.StatsQuest("ai", 5002)
 check(CarefreeBagDB.stats == nil and CarefreeBagDB.statsID == nil, "uit: niets geteld, ook geen nummer meer")
 check(CarefreeBagDB.lastError == "Interface/AddOns/CarefreeBag/Loot.lua:10: boom", "alleen de eigen testfout: " .. tostring(CarefreeBagDB.lastError))

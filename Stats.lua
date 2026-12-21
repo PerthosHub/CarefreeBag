@@ -107,6 +107,86 @@ function ns.StatsCount(key, n)
 	s.f[key] = (s.f[key] or 0) + (n or 1)
 end
 
+-- Alleen bekende acties en desgewenst een numerieke item-ID. Geen link of zoektekst.
+local questActions = {
+	open = true, manual = true, shown = true, ai = true, wow = true, login = true,
+	keep = true, remind = true, bank = true, sell = true, destroy = true,
+	later = true, never = true, close = true, escape = true, toggle = true,
+}
+-- Aantallen zichtbare regels zijn geen item-ID's.
+local sizes = { "one", "two", "three", "four", "five", "six", "seven", "eight" }
+for _, key in ipairs(sizes) do questActions[key] = true end
+function ns.StatsQuest(action, id, onlyItem)
+	if type(action) == "number" then action = sizes[action] end
+	if not Sharing() or not questActions[action] then return end
+	local key = "q" .. action
+	if not onlyItem then ns.StatsCount(key) end
+	if id and ns.DB.shareQuestIDs then ns.StatsCount(key .. id) end
+end
+
+function ns.SetQuestIDs(v)
+	ns.DB.shareQuestIDs = v and ns.DB.statsShare or false
+	if ns.DB.shareQuestIDs then return end
+	local s = ns.DB.stats
+	for k in pairs(s and s.f or {}) do
+		if k:match("^q%a+%d+$") then s.f[k] = nil end
+	end
+	-- Ook bij opnieuw verzenden mogen de eerder gebundelde IDs niet meer mee.
+	local box = ns.DB.statsOutbox
+	if box then
+		for i, line in ipairs(box.lines) do
+			if line:match("^Q|") then box.lines[i] = line:gsub("|q%a+%d+=%d+", "") end
+		end
+	end
+end
+
+-- Extra regels houden het bestaande F-bericht klein, ook met veel verschillende items.
+local function QuestLines(lines, seq, counts)
+	local prefix = "Q|" .. seq
+	local line, n = prefix, 0
+	for k, v in pairs(counts or {}) do
+		if k:match("^q%a+%d*$") then
+			local part = "|" .. k .. "=" .. v
+			if #line + #part > 245 then
+				lines[#lines + 1], n = line, n + 1
+				line = prefix
+			end
+			line = line .. part
+		end
+	end
+	if line ~= prefix then lines[#lines + 1], n = line, n + 1 end
+	return n
+end
+
+local function QuestReport(all)
+	local totals = {}
+	for _, r in pairs(all) do
+		for key, n in pairs(r.f or {}) do
+			local action, id = key:match("^q(%a+)(%d*)$")
+			if questActions[action] then
+				local row = totals[id] or {}
+				row[action] = (row[action] or 0) + n
+				totals[id] = row
+			end
+		end
+	end
+	local order = {}
+	for id in pairs(totals) do order[#order + 1] = id end
+	table.sort(order, function(a, b)
+		if a == b then return false end
+		if a == "" or b == "" then return a == "" end
+		return (totals[a].shown or 0) > (totals[b].shown or 0)
+	end)
+	for i = 1, math.min(11, #order) do
+		local id, parts = order[i], {}
+		for key, n in pairs(totals[id]) do
+			parts[#parts + 1] = key .. "=" .. n
+		end
+		table.sort(parts)
+		print("  Quest " .. id .. "  " .. table.concat(parts, ", "))
+	end
+end
+
 -- Aangeroepen door ns.SetError (Core.lua).
 function ns.StatsError(msg)
 	if not Sharing() then return end
@@ -624,7 +704,8 @@ local function MakeOutbox()
 		lines[#lines + 1] = ("E|%s|%d|%s"):format(seq, errs[i].n, errs[i].msg):sub(1, 250)
 		nE = nE + 1
 	end
-	lines[#lines + 1] = "X|" .. seq .. "|" .. nE
+	local nQ = QuestLines(lines, seq, s.f)
+	lines[#lines + 1] = "X|" .. seq .. "|" .. nE .. (nQ > 0 and ("|" .. nQ) or "")
 	ns.DB.statsOutbox = { seq = seq, lines = lines }
 	s.logins, s.opens, s.minutes, s.mails, s.days, s.errors, s.f = 0, 0, 0, 0, 0, {}, {}
 	s.lastDay = Today() -- vandaag is al geteld
@@ -650,7 +731,7 @@ local function SendPacket()
 	for i, line in ipairs(box.lines) do
 		C_Timer.After(0.5 * i, function()
 			if not Sharing() then sendPending = false; return end -- net uitgezet: niets meer versturen
-			SendChannel(line)
+			if ns.DB.statsOutbox == box then SendChannel(box.lines[i]) end
 			if i == #box.lines then sendPending = false end
 		end)
 	end
@@ -766,13 +847,23 @@ local function OnCollector(msg, sender)
 		incoming[sender].opts = Fields(parts) -- opties aan/uit (vanaf 1.12.2)
 	elseif kind == "F" and incoming[sender] and incoming[sender].seq == seq then
 		incoming[sender].feat = Fields(parts) -- tellers per functie (vanaf 1.12.2)
+	elseif kind == "Q" and incoming[sender] and incoming[sender].seq == seq then
+		local box = incoming[sender]
+		box.nQ = (box.nQ or 0) + 1
+		box.feat = box.feat or {}
+		for key, value in pairs(Fields(parts)) do
+			local action, id = key:match("^q(%a+)(%d*)$")
+			if questActions[action] and #id <= 9 and value:match("^%d+$") and #value <= 9 then
+				box.feat[key] = tonumber(value)
+			end
+		end
 	elseif kind == "E" and incoming[sender] and incoming[sender].seq == seq then
 		local text = msg:match("^E|[^|]*|[^|]*|(.*)$") or ""
 		table.insert(incoming[sender].errors, { n = tonumber(parts[3]) or 1, msg = text })
 	elseif kind == "X" and incoming[sender] and incoming[sender].seq == seq then
 		local box = incoming[sender]
 		incoming[sender] = nil
-		if #box.errors ~= (tonumber(parts[3]) or -1) then
+		if #box.errors ~= (tonumber(parts[3]) or -1) or (box.nQ or 0) ~= (tonumber(parts[4]) or 0) then
 			Dev(T("Incomplete data from %s"):format(sender))
 			return
 		end
@@ -841,6 +932,7 @@ function ns.SetStatsShare(v)
 		-- Uit = niets meer bewaren of versturen, en het kanaal uit. Eerst nog één afmelding
 		-- ("N|nummer"), zodat de maker weet dat het een keuze was en niet dat je gestopt bent.
 		local id = ns.DB.statsID
+		ns.DB.shareQuestIDs = false
 		ns.DB.stats, ns.DB.statsOutbox, ns.DB.statsID, sessionStart = nil, nil, nil, nil
 		if joined and not IsCollector() then
 			joined = false
@@ -898,6 +990,7 @@ function ns.StatsReport()
 	for msg, n in pairs(errors) do list[#list + 1] = { msg = msg, n = n } end
 	table.sort(list, function(a, b) return a.n > b.n end)
 	for _, line in ipairs(Overview() or {}) do print("  " .. line) end
+	QuestReport(all)
 	if #list > 0 then print("  " .. T("Most seen errors:")) end
 	for i = 1, math.min(5, #list) do print("    " .. list[i].n .. "x " .. list[i].msg) end
 end

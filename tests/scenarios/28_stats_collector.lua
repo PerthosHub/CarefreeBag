@@ -39,13 +39,15 @@ local function Packet(seq, withError, kind)
   if withError then
     E("CHAT_MSG_ADDON", "CFBStats", "O|" .. seq .. "|as=1|ab=0|lp=1|oc=1|ms=1|bf=1|hb=0|mq=1|en=1|g=4|ob=1", kind, "Bob-Realm")
     E("CHAT_MSG_ADDON", "CFBStats", "F|" .. seq .. "|ls=2|lp=1|ll=1|sl=3|sg=1500|cm=4|bk=5|sr=6|dr=7|sw=1", kind, "Bob-Realm")
+    E("CHAT_MSG_ADDON", "CFBStats", "Q|" .. seq .. "|qopen=1|qshown5001=2|qbank5001=1", kind, "Bob-Realm")
     E("CHAT_MSG_ADDON", "CFBStats", "E|" .. seq .. "|2|Loot.lua:10: a|b", kind, "Bob-Realm")
   end
-  E("CHAT_MSG_ADDON", "CFBStats", "X|" .. seq .. "|1", kind, "Bob-Realm")
+  E("CHAT_MSG_ADDON", "CFBStats", "X|" .. seq .. (withError and "|1|1" or "|1"), kind, "Bob-Realm")
 end
 Packet("111", true)
 local r = CarefreeBagDB.collected and CarefreeBagDB.collected.abc123
 check(r and r.opens == 7 and r.logins == 3 and r.minutes == 50 and r.mails == 1 and r.days == 2, "pakketje bewaard")
+check(r.f.qopen == 1 and r.f.qshown5001 == 2 and r.f.qbank5001 == 1, "acties per item")
 check(r.version == "1.12.1" and r.name == "Bob-Realm" and r.chars == 2, "versie, afzender, karakters")
 check(r.errors["Loot.lua:10: a|b"] == 2, "fout bewaard (ook met | erin)")
 check(r.opts and r.opts.as == "1" and r.opts.ab == "0" and r.f and r.f.dr == 7 and r.f.sg == 1500, "opties en tellers bewaard")

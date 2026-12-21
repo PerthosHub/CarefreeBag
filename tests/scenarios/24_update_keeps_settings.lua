@@ -23,7 +23,7 @@ local function SAVED()
     mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, maxViewH = 300, vendorItems = { [159] = true }, ahListPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 50, y = -60 }, ahEnoughOpen = true, ahListSize = { w = 320, h = 400 }, autoBags = false,
     bagFill = true, lootPanel = false, mailSubject = false,
     miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
-    statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
+    shareQuestIDs = true, statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
     fixedOn = { boe = false, quest = true, keys = true, grey = true },
     cats = { { key = "consum", preset = "consum" }, { key = "prof", preset = "prof" }, { key = "gear", preset = "gear" } },
     chars = {
@@ -33,7 +33,7 @@ local function SAVED()
         cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage" }, { key = "tobank", name = "To Bank" } },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
         bankAutoOff = true,
-        hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questOffered = { [5003] = true },
+        hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true }, questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 },
         miniOpen = true, miniRecent = { 2589, 4599, 7777 }, miniGone = { [7777] = { k = "sold", n = 3 } }, stacksApart = true,
         snap = { name = "Thrall Frostwolf", class = "SHAMAN", bags = {}, bagsTime = 1000, bank = { { id = 2589, n = 20 } }, bankTime = 900 },
@@ -68,6 +68,7 @@ local function KeptAll(NS, label)
   check(ch.hidden[1234] and ch.keep[4599] and ch.panelSide == "left", label .. ": verborgen/bewaard/paneelkant blijven")
   check(ch.hideBagSlots == true and not asked("CAREFREEBAG_BAGBAR"), label .. ": tassenbalk-vraag niet opnieuw")
   check(ch.snap.bank and #ch.snap.bank >= 1, label .. ": onthouden bank blijft")
+  check(ch.questMuted[2589] and db.shareQuestIDs and not db.chars[ALT].questMuted, label .. ": meldingen en item-ID keuze blijven per karakter/account")
   check(ch.questOffered and ch.questOffered[5003], label .. ": al gevraagde quest-items blijven onthouden")
   check(ch.stacksApart == true and NS.StacksTogether() == false, label .. ": 'Show stacks together' uit blijft uit")
   check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and db.ahListPos.x == 50 and db.ahEnoughOpen and db.ahListSize.h == 400 and db.vendorItems[159], label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")

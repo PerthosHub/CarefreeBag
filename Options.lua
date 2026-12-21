@@ -228,6 +228,10 @@ local function BuildAdvanced()
 		config.statsCb = AddCheck(adv, 4, y, T("Help improve CarefreeBag"), ns.StatsDetails(),
 			function() return ns.DB.statsShare == true end, function(v) ns.SetStatsShare(v) end)
 		y = y - ROW_H
+		config.questIDs = AddCheck(adv, 20, y, T("Share quest item IDs"),
+			T("Include item IDs with reminder actions in usage stats. Never sends the Google question."),
+			function() return ns.DB.statsShare and ns.DB.shareQuestIDs end, ns.SetQuestIDs)
+		y = y - ROW_H
 	elseif ns.StatsSupported and ns.StatsSupported() then
 		-- Alleen de maker: dev-venster aan/uit (`/cfb stats` opent het altijd)
 		config.statsDevCb = AddCheck(adv, 4, y, T("Show stats window (dev)"), T("Only for the developer: shows who shares stats and what comes in."),
@@ -690,6 +694,7 @@ end
 
 ns.RefreshConfig = function()
 	if not config or not config:IsShown() then return end
+	if config.questIDs then config.questIDs:SetEnabled(ns.DB.statsShare == true) end
 	for _, cb in ipairs(config.checks) do cb:SetChecked(cb.get() and true or false) end
 	config.colsLabel:SetText(T("Bag width: %d columns"):format(ns.DB.maxCols))
 	config.miniLabel:SetText(T("Recent loot: %d slots"):format(ns.MiniSlots()))
