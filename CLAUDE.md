@@ -20,11 +20,13 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `Chores.lua` | Stapels samenvoegen, Auto Sell bij de vendor, clams openen. |
 | `Stock.lua` | "Keep N" per item (`ch.stock[itemID]`): Shift + muiswiel, vendor koopt bij, bank vult aan/neemt de rest (0 = alles naar de bank), "Running low" in de chat. |
 | `AuctionList.lua` | Lijstje "Running low" naast het AH: klik = zoeken (Auctionator, anders WoW), "Search all", gekocht maar nog in de post (`ch.ahMail[itemID]`), plek na slepen `DB.ahListPos`. |
-| `Mail.lua` | Post naar alts per groep (vraag Ja/Overslaan, of "zonder vragen"). Rechtsklik bij mail of trade = alle stapels van het vakje (`MailAttachRest`, `TradeAddRest`). |
-| `BlizzBagBar.lua` | WoW's eigen tassenbalk: vulbalk op de rugzakknop, andere tasvakjes + sleutelring verbergen zolang CFB dicht is (per karakter), eenmalige vraag. |
+| `Mail.lua` | Post per groep (handmatig, klaarzetten of versturen). Nieuw adres begint handmatig. Rechtsklik bij mail of trade = alle stapels van het vakje (`MailAttachRest`, `TradeAddRest`). |
+| `BlizzBagBar.lua`, `RecentMenu.lua` | Voorbeelden en balkkeuze per karakter. Aantal vakjes geldt alleen voor het losse venster. |
+| `BagScroll.lua`, `CategoryBar.lua`, `CategoryPopup.lua` | Scrollen, compacte categorieën en interactieve inhoud. |
+| `CategoryIcons.lua`, `CategoryIconRules.lua`, `CategoryMenu.lua` | Eenmalige suggesties, pictogramkiezer en gedeeld rechtermuisknopmenu. |
 | `QuestItems.lua` | Questlog uitlezen (geen database), `ns.QuestState` per tasvak, tooltip, markering op de vakjes, altijd houden (`ch.questKeep`), herinner me volgend level (`ch.questSnooze[itemID] = level`). Geen Alt-klik meer. |
 | `QuestStart.lua` | Venstertje "Quest found" met beveiligde knop (item gebruiken) bij loot die een quest start. |
-| `QuestReminder.lua` | Bij inloggen en via Leftovers. Blizzard-dropdown per item. `ch.questMuted[id]` = true zolang het item in de tas zit, of een tijdstip voor de eerste login na 72 uur. Oranje rand blijft. Oud uitstel tot het volgende level blijft werken. AI-vraag in `DB.aiLang` of standaard de clienttaal, onafhankelijk van de addon. |
+| `QuestReminder.lua`, `QuestItemMenu.lua` | Bij inloggen en via Shift-rechtsklik. Blizzard-dropdown per item. `ch.questMuted[id]` = true zolang het item in de tas zit, of een tijdstip voor de eerste login na 72 uur. Oranje rand blijft. Oud uitstel tot het volgende level blijft werken. AI-vraag in `DB.aiLang` of standaard de clienttaal, onafhankelijk van de addon. |
 | `MiniBag.lua` | Kleine tas "Recent loot": laatste N items die erbij kwamen (`ch.miniRecent`, nieuwste eerst, max 10; op = weg), open/dicht via icoontje in de grote tas + kruisje (`ch.miniOpen`), plek `DB.miniPos`, aantal `DB.miniSlots` (3-10). Eigen tasvak-knoppen `CarefreeBagMini1..10`, vooraf gemaakt. B blijft alleen de grote tas. |
 | `Stats.lua` | Gebruiksstatistieken met toestemming: vraag bij de start, lokaal tellen, via verborgen kanaal naar de maker, `/cfb stats`. |
 | `Options.lua` | Optievenster, minimapknop. |
@@ -74,10 +76,9 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.21.0 uitgebracht (2026-12-21, 0a82853).** Releaseworkflow 50872147547 groen, beide uploads gelukt. Controleer de eerste login na 72 uur in het spel. Details in `GESCHIEDENIS.md`.
-- **1.20.0 uitgebracht (2026-12-20; Johan: alles getest en werkt):** AH-lijstje (Running low: Shift + muiswiel, groep Enough, scrollen, sleephoek, dichte achtergrond), tas slepen rechtsonder (#33), korte tooltips (#31). Controleer bij de volgende chat: CurseForge heeft het bestand goedgekeurd, en de log (`grep "ah list:"`) bij gebruik. Details in `GESCHIEDENIS.md`.
-- Kort: "Keep it!" weg (niet opnieuw bouwen zonder echte prijsdata), 1.17.0-1.19.0 uitgebracht en werken; details in `GESCHIEDENIS.md`.
-- **1.19.1 (2026-12-11):** logs, stats en controller-poging (#29); details in `GESCHIEDENIS.md`.
+- **1.22.0** Compacte groepen, sleutelring, tassenbalk met previews, drie poststanden en questmenu. Johan heeft de bediening van Recent loot in Forever gecontroleerd. De laatste wijziging voegt per stand een keuze toe voor de tassen bij openen.
+- Installatie vanaf 1.21 vereist een volledige herstart. Test in het spel nog post naar een eigen alt, met name meerdere brieven en het stoppen van de wachtrij.
+- #35 Mystery Goo blijft geparkeerd. Automatische verkoop- en bankbestemmingen voor eigen groepen zijn voor later.
 - **Stapel vast bij de bank: in 1.19.2 (2026-12-16; Johan: ga ervan uit dat het werkt, niet getest ná het versturen van post):** na het mailen blijft `SendMailFrame:IsShown()` waar, ook met de mailbox dicht. Rechtsklik bij de bank stopte de tweede stapel (Dark Iron Residue, 18945) dan in een onzichtbare mail en die bleef op slot, ook na `/reload`. Nu `SendTabOpen()` in Mail.lua (test 17). Een bestaand slot gaat pas weg als WoW helemaal opnieuw start. Log: `not added, mailbox is closed` = de fix greep in; `waiting for locked item <id>` = er zit toch iets vast.
 - **Verdwenen item (2026-12-13, in 1.19.2; GEPARKEERD tot Johan het in het spel test):** Alcaz Willcrusher (276732) gewonnen met need om 09:23:06, 13 s later weg zonder vendor/bank/handel/aantrekken; geen log zei hoe (CarefreeChat-log had de roll). Nu logt MiniBag.lua `destroyed: [naam] after WoW's question / no question (by Addon/Bestand)` en `gear: on ... | off ...` (één regel per wissel); spookje zegt dan "destroyed". Bij een volgende verdwijning: `grep "destroyed:\|gear:"` in de log.
 - **🖥️ Cloudwerk van 2026-12-02 nakijken** (Johans wens; daarna weghalen): commits `48594c0`/`e977721` (gamepad-logging, stats) doorlezen; in het spel `/cfb stats` toont "Gamepad: ..."; release `v1.15.3` "Success"?; cloudomgeving "ClaudeCloud" (curseforge/wago toegestaan) laten of weghalen; bericht uit #29 op CurseForge plakken. (Claude-attributie: opgelost in `ab7b12f`.)

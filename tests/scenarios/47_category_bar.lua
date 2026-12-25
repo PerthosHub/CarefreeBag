@@ -1,0 +1,173 @@
+-- flavors: classic retail forever
+local function check(c, msg) assert(c, "MISLUKT: " .. msg); print("ok  " .. msg) end
+UIParent:SetSize(1280, 800)
+local backpack = CreateFrame("Button", "MainMenuBarBackpackButton", UIParent)
+backpack:SetSize(40, 40)
+function backpack:GetEffectiveScale() return 0.8 end
+ITEMS = {
+  [2447] = { name = "Peacebloom", quality = 1, stack = 20, bind = 0, icon = 4, class = 7 },
+  [2589] = { name = "Linen Cloth", quality = 1, stack = 20, bind = 0, icon = 4, class = 7 },
+}
+BAGS[0] = { n = 20, [1] = { itemID = 2447, count = 6 }, [2] = { itemID = 2589, count = 3 } }
+LOADED_ADDONS = {}
+local ns = {}
+LoadAddon(ns)
+local function event(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
+event("ADDON_LOADED", "CarefreeBag"); event("PLAYER_LOGIN")
+SlashCmdList.CAREFREEBAG("show"); event("BAG_UPDATE_DELAYED")
+local function refresh() ns.Refresh(); RunTimers() end
+local m, ch = ns.main, CFC()
+local initial = m:GetHeight()
+ch.collapsed.prof = true
+refresh()
+local b = CarefreeBagCategory1
+check(b.entry.sec.key == "prof" and b.count.text == 2, "aantal vakken, niet de stapelgrootte")
+check(b:GetWidth() == 25.6 and b:GetHeight() == 25.6, "80% van geschaalde rugzak")
+local bagSlot = CreateFrame("Button", "CharacterBag0Slot", UIParent)
+bagSlot:SetSize(32, 32)
+local normal = bagSlot:CreateTexture(nil, "ARTWORK")
+normal:SetSize(40, 40)
+function normal:GetAtlas() return "test-bag-border" end
+function bagSlot:GetNormalTexture() return normal end
+function b.border:SetAtlas(atlas) self.atlas = atlas end
+function backpack:GetEffectiveScale() return 1 end
+event("UI_SCALE_CHANGED")
+check(b:GetWidth() == 32, "schaalt direct mee")
+check(b.border.atlas == "test-bag-border" and b.border:GetWidth() == 40, "originele tasrand met WoW-verhoudingen")
+ns.ToggleConfig()
+CarefreeBagConfig.scaleUp:Fire("OnClick"); RunTimers()
+check(b:GetWidth() == 34 and ns.CategoryScale() == 85, "groter via geavanceerde instellingen")
+CarefreeBagConfig.scaleDown:Fire("OnClick"); RunTimers()
+ns.ToggleConfig()
+function backpack:GetEffectiveScale() return 0.8 end
+event("UI_SCALE_CHANGED")
+check(b:GetWidth() == 25.6, "terug op 80%")
+check(ns.CategoryIcon("toBank"):find("Banker"), "zelfde bankicoon als boven in de tas")
+check(m.money.points[1][5] == m.freeBar.points[1][5], "breed venster houdt alles in dezelfde rij")
+ns.DB.maxCols = 5
+refresh()
+check(m.money.points[1][5] > m.freeBar.points[1][5], "eerst alleen geld naar boven")
+function m.money:GetStringWidth() return 44 end
+function m.freeBar.text:GetStringWidth() return 70 end
+ch.collapsed.grey = true
+ch.collapsed.quest = true
+refresh()
+check(m.money.points[1][5] < m.freeBar.points[1][5], "alleen geld past naast iconen")
+ch.collapsed.grey, ch.collapsed.quest = nil, nil
+m.money.GetStringWidth, m.freeBar.text.GetStringWidth = nil, nil
+ns.DB.maxCols = 14
+refresh()
+check(m:GetHeight() < initial, "tas krimpt")
+check(not CarefreeBagItem1:IsShown(), "geen losse vakjes na inklappen")
+COMBAT = true
+b:Fire("OnEnter")
+local p = CarefreeBagCategoryPopup
+check(p:IsShown() and p.anchor == b, "direct open")
+local item = CarefreeBagItem1
+check(item:IsShown() and item:GetBagID() == 0 and item:GetID() == item.group.rep.slot and item.secKey == "prof", "echt vakje uit de tas")
+function p:IsMouseOver() return true end
+p:Fire("OnUpdate")
+check(p:IsShown(), "van icoon naar inhoud")
+for i = 3, 18 do
+  ITEMS[i] = { name = "Cloth " .. i, quality = 1, stack = 20, bind = 0, icon = 4, class = 7 }
+  BAGS[0][i] = { itemID = i, count = 1 }
+end
+function b:GetTop() return 720 end
+function b:GetBottom() return 688 end
+event("BAG_UPDATE_DELAYED")
+check(p.points[1][1] == "TOP" and p.scrollMax == 0, "bij de bovenrand opent het venster naar beneden")
+function b:GetTop() return 40 end
+function b:GetBottom() return 8 end
+UIParent:SetHeight(130)
+event("BAG_UPDATE_DELAYED")
+check(p.scrollMax > 0 and p.scrollBar:IsShown() and p.points[1][1] == "BOTTOM", "lange groep krijgt scrollruimte")
+function p.scroll:SetVerticalScroll(v) self.offset = v end
+p.scroll:Fire("OnMouseWheel", -1)
+check(p.scroll.offset == ns.TILE + ns.GAP, "muiswiel schuift een rij")
+UIParent:SetHeight(800)
+for i = 3, 18 do BAGS[0][i] = nil end
+BAGS[0][2] = nil
+event("BAG_UPDATE_DELAYED")
+check(p:IsShown() and b.count.text == 1 and not CarefreeBagItem2:IsShown(), "inhoud ververst")
+function p:IsMouseOver() return false end
+p:Fire("OnUpdate")
+check(not p:IsShown() and not item:IsShown(), "direct dicht")
+COMBAT = false
+local released
+IconDataProviderMixin, IconDataProviderExtraType = {}, { Spellbook = 1 }
+function CreateAndInitFromMixin()
+  return {
+    GetNumIcons = function() return 100 end,
+    GetIconByIndex = function(_, i) return 90000+i end,
+    Release = function() released = true end
+  }
+end
+b:Fire("OnClick", "RightButton")
+check(MENU[2].text == "Change icon" and MENU[3].text:find("Sort"), "rechtsklik geeft sortering en iconen")
+MENU[2].fn()
+local menu = CarefreeBagIcons
+local old = ns.CategoryIcon("prof")
+menu.next:Fire("OnClick")
+check(menu.page == 2 and menu.buttons[1].texture > 90000, "WoW-iconen na suggesties")
+menu.prev:Fire("OnClick")
+menu.buttons[2]:Fire("OnClick"); RunTimers()
+check(released, "icoonbron vrijgegeven")
+CreateAndInitFromMixin = nil
+function GetMacroIcons(t) for i = 1, 50 do t[i] = "INV_Potion_" .. i end end
+check(ns.CategoryIcon("prof") ~= old and ch.cats[2].icon and not menu:IsShown(), "eigen icoon opgeslagen")
+check(ns.SuggestIcon("Mana Pots") ~= ns.SuggestIcon("POTS") and ns.SuggestIcon("pot") == ns.SuggestIcon("POTS"), "specifieke namen eerst")
+check(not ns.SuggestIcon("Spotlight") and ns.SuggestIcon("Raid: Buffs") and ns.SuggestIcon("Enchanting"), "hele woorden")
+ch.collapsed.grey = true
+ns.searchText = "peace"
+refresh()
+local sell = CarefreeBagCategory2
+check(b.match:IsShown() and not sell.match:IsShown(), "zoekresultaat alleen bij juiste icoon")
+check(sell.entry.sec.key == "grey" and sell.count.text == "", "lege groep blijft staan")
+sell:Fire("OnEnter")
+check(p.plus:IsShown() and p.plus.section == "grey" and p.plus.text.text == "+", "lege groep toont plusvakje")
+check(b.border:IsShown() and sell.border:IsShown(), "gelijke randen")
+sell:Fire("OnClick", "RightButton")
+MENU[2].fn()
+menu.next:Fire("OnClick")
+check(menu.page == 2 and menu.buttons[1].texture:find("INV_Potion_"), "klassieke icoonlijst")
+menu.prev:Fire("OnClick")
+menu.buttons[1]:Fire("OnClick"); RunTimers()
+check(ns.CategoryIcon("grey"):find("Auctioneer"), "vast icoon kan worden aangepast")
+sell:Fire("OnClick", "RightButton")
+local oldSell = not not ns.DB.autoSell
+for _, opt in ipairs(MENU) do
+  check(opt.text ~= "Automatic icon", "geen automatische icoonoptie")
+  if opt.kind == "check" then opt.set() end
+end
+check(ns.DB.autoSell == not oldSell and ns.CategoryIcon("grey"):find("Auctioneer"), "verkopen schakelt zonder icoon te wijzigen")
+CURSOR = { itemID = 2447 }
+sell:Fire("OnEnter")
+check(not p:IsShown(), "geen popup bij slepen")
+sell:Fire("OnReceiveDrag"); RunTimers()
+check(not p:IsShown() and ch.assign[2447] == "grey" and sell.match:IsShown(), "slepen naar gesloten categorie")
+ns.searchText = ""
+ns.DB.maxCols = 5
+for _, sec in ipairs(ns.SectionList()) do ch.collapsed[sec.key] = true end
+refresh()
+check(m.scroll:GetHeight() == 1 and m.scrollMax == 0, "alles ingeklapt zonder lege inhoud")
+check(m.freeBar:GetWidth() <= 76 and m.freeBar.points[1][5] > 48 and m.money.points[1][5] > 48, "smal venster zet balk en geld boven iconen")
+local index = 0
+for _, sec in ipairs(ns.SectionList()) do
+  if sec.key ~= "keys" then
+    index = index + 1
+    check(_G["CarefreeBagCategory"..index].entry.sec.key == sec.key, "volgorde " .. sec.key)
+  end
+end
+check(not _G["CarefreeBagCategory"..(index+1)], "zonder sleutel geen leeg icoon")
+m.hiddenBtn:Fire("OnClick"); RunTimers()
+check(not b:IsShown() and item:IsShown() and item.overlay:IsShown() and not item.overlay.eye:IsShown(), "verborgen modus opent alle groepen")
+item.overlay:Fire("OnClick"); RunTimers()
+check(item.secKey == "hidden" and item.overlay.eye:IsShown(), "verborgen item bovenaan met rood oog")
+m.hiddenBtn:Fire("OnClick"); RunTimers()
+check(b:IsShown() and m.scroll:GetHeight() == 1, "oude indeling terug")
+b:Fire("OnEnter")
+m:Hide()
+check(not p:IsShown(), "sluiten tas sluit popup")
+ns.ShowMain(); RunTimers()
+b:Fire("OnClick", "LeftButton"); RunTimers()
+check(not ch.collapsed.consum and m.scroll:GetHeight() > 1, "linksklik opent groep")

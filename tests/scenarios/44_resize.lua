@@ -9,6 +9,17 @@ end
 UIParent.w, UIParent.h = 1920, 1200
 local CX, CY = 0, 0
 function GetCursorPosition() return CX, CY end
+local make = CreateFrame
+function CreateFrame(kind, name, parent, template)
+  local f = make(kind, name, parent, template)
+  if template == "MinimalScrollBar" then
+    f.template = template
+    function f:RegisterCallback(event, fn, owner) self.move = function(value) fn(owner, value) end end
+    function f:Init(visible, step) self.visible, self.step = visible, step end
+    function f:SetScrollPercentage(value) self.value = value; self.move(value) end
+  end
+  return f
+end
 local NS = {}
 LoadAddon(NS)
 local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
@@ -37,9 +48,38 @@ CarefreeBagDB.maxViewH = 900; Drag(0, 0)
 check(CarefreeBagDB.maxViewH == 900, "alleen klikken: ingestelde hoogte blijft")
 CarefreeBagDB.maxViewH = nil
 
-Drag(-3 * STEP, 0)
+local before = main:GetWidth()
+local reads, info = 0, C_Container.GetContainerItemInfo
+function C_Container.GetContainerItemInfo(...) reads = reads + 1; return info(...) end
+CX, CY = 500, 500; grip:Fire("OnMouseDown", "LeftButton")
+for i = 1, 12 do CX = CX - STEP/4; grip:Fire("OnUpdate"); RunTimers() end
+check(main:GetWidth() == before - 3*STEP and NS.DB.maxCols == 10, "live smaller tijdens slepen")
+check(main.scrollMax > 0 and CarefreeBagItem8.points[1][4] == 0, "achtste item live naar volgende rij")
+local oldView = main.scroll:GetHeight()
+CY = 550; grip:Fire("OnUpdate")
+check(main.scroll:GetHeight() == oldView - 50, "hoogte volgt cursor")
+CY = 500; grip:Fire("OnUpdate")
+check(reads == 0, "geen itemscans tijdens twaalf muisbewegingen")
+grip:Fire("OnMouseUp", "LeftButton"); RunTimers()
+check(reads >= 60, "inhoud pas bij loslaten opnieuw gelezen")
+C_Container.GetContainerItemInfo = info
+
 check(CarefreeBagDB.maxCols == 7 and main.w == w0 - 3 * STEP, "smaller gesleept: 7 kolommen (" .. tostring(CarefreeBagDB.maxCols) .. ")")
 check(CarefreeBagDB.maxViewH and main.scrollMax > 0, "zelfde hoogte, past niet meer: scrollen")
+local bar = main.scrollBar
+check(bar.backing and main.footer.edge:IsShown(), "gedekte scrollbalk en scheiding bij scrollen")
+check(bar:IsShown() and bar.template == "MinimalScrollBar" and bar.visible < 1 and bar.step > 0, "smalle Blizzard-scrollbalk")
+function main.scroll:GetVerticalScroll() return self.offset or 0 end
+function main.scroll:SetVerticalScroll(v) self.offset = v end
+bar.move(0.5)
+local previous = main.scrollMax / 2
+check(main.scroll.offset == previous, "slepen naar halverwege")
+main.hiddenBtn:Fire("OnClick"); RunTimers()
+check(main.scroll.offset == 0, "verborgen items vanaf de bovenkant")
+main.hiddenBtn:Fire("OnClick"); RunTimers()
+check(main.scroll.offset == previous and bar.value == 0.5, "scrollpositie hersteld")
+main.scroll:Fire("OnMouseWheel", 1)
+check(bar.value < 0.5, "muiswiel en schuif blijven synchroon")
 local x1, y1 = TopLeft()
 check(math.abs(x1 - x0) < 0.01 and math.abs(y1 - y0) < 0.01, "hoek linksboven blijft op zijn plek")
 check(CarefreeBagDB.pos and select(4, main:GetPoint(1)) == CarefreeBagDB.pos.x, "plek opgeslagen")
@@ -50,6 +90,7 @@ Drag(0, -5000)
 check(main.scroll.h == 2 * STEP, "heel laag gesleept: altijd minstens twee rijen")
 Drag(0, 5000)
 check(CarefreeBagDB.maxViewH == nil, "zo hoog dat alles past: hoogte weer vanzelf")
+check(not main.footer.edge:IsShown() and not bar:IsShown(), "geen scheiding of scrollbalk als alles past")
 Drag(-5000, 0)
 check(CarefreeBagDB.maxCols == 5, "nooit smaller dan 5 kolommen")
 Drag(9000, 0)

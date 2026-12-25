@@ -95,11 +95,11 @@ check(not CarefreeBagSortMenu:IsShown() and not CarefreeBagMenuCatcher:IsShown()
 hdr.toggle:Fire("OnClick"); RunTimers()
 check(CFC().collapsed.prof and not names():find("Peacebloom"), "Professions ingeklapt: " .. names())
 hdr = nil; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then hdr = f end end
-check(hdr.fs.text:find("%(2%)"), "ingeklapt toont aantal: " .. hdr.fs.text)
-hdr.toggle:Fire("OnClick"); RunTimers()
+check(not hdr and CarefreeBagCategory1.count.text == 2, "kop vervangen door icoon met twee vakjes")
+CarefreeBagCategory1:Fire("OnClick", "LeftButton"); RunTimers()
 check(names():find("Peacebloom"), "weer uitgeklapt")
 -- auto mail in de kop
-CFC().cats[3].mailTo = "Bankie Alt"; E("BAG_UPDATE_DELAYED")
+CFC().cats[3].mailTo = "Bankie Alt"; CFC().cats[3].mailMode = "send"; E("BAG_UPDATE_DELAYED")
 local gh2; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "gear" and f.shown then gh2 = f end end
 check(gh2.mail:IsShown() and gh2.mail.fs.text:find("Auto") and not gh2.fs.text:find("Bankie"), "kop: aparte Auto-knop met envelop, naam alleen in tooltip")
 local nb; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then nb = f end end
@@ -110,6 +110,6 @@ local bh; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "boe" and f.sh
 check(bh ~= nil, "lege BoE-groep wordt getoond")
 local bp = false; for _, f in ipairs(ALLFRAMES) do if f.section == "boe" and f.shown then bp = true end end
 check(bp, "lege BoE heeft een +vakje")
-check(CarefreeBagDB.fixedOn.keys == false, "Keys staat standaard uit")
+check(CarefreeBagDB.fixedOn.keys == true, "Keys staat standaard aan")
 GOLD_MOCK = true
 print("lastError:", CarefreeBagDB.lastError)

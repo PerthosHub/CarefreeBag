@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.22.0
+### ✨ New
+- 🎒 **Collapse groups into icons.** Click the minus sign to move a group to the bottom of your bag. Hover to use its items, drop an item on the icon to sort it, or click to reopen the group.
+- 🎨 **Make it yours.** CarefreeBag suggests an icon once. Right-click a group or its icon to change it, sort items or adjust selling, banking and mail. Change icon size in Advanced.
+- 🔑 **Compact key ring.** This update turns Keys on once and puts it last in the group list, on the left of the icon bar. You can move it or turn it off again.
+- 💎 **Choose your bag bar.** Preview your bags, just the backpack or your latest loot. Choose whether your bag buttons return when you open CarefreeBag. The separate loot window has its own size controls.
+- ✉️ **Mail by group.** Choose an alt or enter a name. Manual leaves mail to you, Auto attach prepares a letter for you to send, and Auto send sends it for you. Each group gets its own letter. Existing automatic mail stays automatic. Groups that used to ask now start in Manual.
+- 📖 **Quest shortcuts.** Shift-right-click a quest item for lookup and reminder options or to open a matching quest. This replaces the Leftovers button.
+
+### 🔧 Fixes
+- ↔️ **Smoother resizing.** Watch your items rearrange as you drag. Gold and bag space move above the icons when room runs out.
+- 👁️ **Hidden items first.** Open the hidden items view to see them at the top.
+
 ## 1.21.0
 ### ✨ New
 - 🎒 **One menu per quest item.** Choose what to keep, send to the bank, sell at the next vendor or destroy. You still get a confirmation before destroying anything.

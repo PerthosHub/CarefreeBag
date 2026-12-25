@@ -19,11 +19,32 @@ CarefreeBagDB = { lang = "en", autoBags = false }
 E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN")
 SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED"); RunTimers()
 
--- #5 Keys uit (standaard): sleutel niet in het venster, ook niet bij Other
-check(CarefreeBagDB.fixedOn.keys == false, "Keys staat standaard uit")
+-- Sleutelring standaard compact, optioneel helemaal uit.
+local ring = CarefreeBagCategory1
+check(ring.entry.sec.key == "keys" and ring:GetWidth() == 18 and not Tile(9000), "compacte sleutelring zonder WoW-knop")
+local ch = NS.CS()
+ch.collapsed.prof = true
+NS.Refresh(); RunTimers()
+check(ch.order[#ch.order] == "keys" and ring.entry.sec.key == "keys" and CarefreeBagCategory2.entry.sec.key == "prof", "sleutels onderaan en uiterst links")
+table.remove(ch.order)
+table.insert(ch.order, #ch.order, "keys")
+NS.Refresh(); RunTimers()
+check(ch.order[#ch.order-1] == "keys" and ring.entry.sec.key == "prof", "eigen volgorde blijft bewaard")
+ch.collapsed.prof = nil
+NS.Refresh(); RunTimers()
+KeyRingButton = CreateFrame("Button", "KeyRingButton", UIParent)
+KeyRingButton:SetSize(25, 40)
+function KeyRingButton:GetEffectiveScale() return 0.8 end
+function KeyRingButton:GetNormalTexture() return { GetTexture = function() return 8765 end } end
+function ring.icon:SetTexture(tex) self.file = tex end
+NS.Refresh(); RunTimers()
+check(ring:GetWidth() == 16 and ring:GetHeight() == 25.6 and ring.icon.file == 8765, "WoW-sleutelknop met schaal en afbeelding")
+CarefreeBagDB.fixedOn.keys = false; E("BAG_UPDATE_DELAYED")
+check(not ring:IsShown(), "Keys uit verbergt ook icoon")
 check(not Tile(9000), "Keys uit: sleutel niet zichtbaar in CarefreeBag")
 check(BAGS[-2][1] and BAGS[-2][1].itemID == 9000, "sleutel zit gewoon nog in de keyring")
 CarefreeBagDB.fixedOn.keys = true; E("BAG_UPDATE_DELAYED"); RunTimers()
+ring:Fire("OnClick", "LeftButton"); RunTimers()
 check(Tile(9000), "Keys aan: sleutel zichtbaar")
 
 -- #9 Niets te versturen: geen mailpaneel

@@ -290,7 +290,7 @@ RawState = function(bag, slot, itemID, link, isQuest)
 		if q.isActive or byID[qid] then
 			local rec = byID[qid]
 			if rec then return { kind = "active", quest = rec } end
-			return { kind = "active" }
+			return { kind = "active", questID = qid }
 		end
 		if Completed(qid) then return { kind = "done", questID = qid } end
 		return { kind = "start", questID = qid }
@@ -302,6 +302,29 @@ RawState = function(bag, slot, itemID, link, isQuest)
 	if hit then return { kind = "active", quest = hit.quest, obj = hit.obj } end
 	if starts then return { kind = "start" } end
 	return { kind = "orphan" }
+end
+
+-- Alleen bij het openen van het menu zoeken we ook naar andere passende doelen.
+function ns.ItemQuests(e, state)
+	Index()
+	local result, seen = {}, {}
+	local function Add(q)
+		local key = q and (q.questID or q.title)
+		if not key or seen[key] then return end
+		seen[key] = true
+		result[#result+1] = q
+	end
+	Add(state.quest or (state.questID and { questID = state.questID }))
+	local name = ItemName(e.itemID, e.link)
+	if name and name ~= "" then
+		local low = name:lower()
+		for _, q in ipairs(quests) do
+			for _, o in ipairs(q.objectives or {}) do
+				if o.text:lower():find(low, 1, true) then Add(q); break end
+			end
+		end
+	end
+	return result
 end
 
 ---------------------------------------------------------------------------
@@ -365,6 +388,16 @@ function ns.QuestTooltip(tt, owner)
 	local isQuest = owner.group and owner.group.rep and owner.group.rep.quest
 	local s = ns.QuestState(bag, slot, info.itemID, info.hyperlink, isQuest)
 	if not s then return end
+	local brand, full = ns.TipBrand()
+	if not full then
+		local hint = T("Shift: quest details")
+		if s.kind == "orphan" or s.kind == "done" then
+			hint = "|cffff9933" .. T("Not in quest log") .. "|r  " .. T("Hold Shift for more.")
+		end
+		tt:AddLine(brand .. hint, 0.8, 0.8, 0.8, true)
+		tt:Show()
+		return
+	end
 	tt:AddLine(" ")
 	if s.kind == "active" then
 		if s.quest then
@@ -394,6 +427,7 @@ function ns.QuestTooltip(tt, owner)
 			tt:AddLine("  - " .. r, 0.8, 0.8, 0.8, true)
 		end
 	end
+	if owner.questClick then tt:AddLine(T("Shift + right-click: quest options."), 0.7, 0.85, 1, true) end
 	tt:Show()
 end
 
@@ -482,7 +516,7 @@ function ns.QuestMark(b, g)
 	if not kind and not b.cfbQuest then return end
 	local p = Parts(b)
 	b.questKind = kind
-	local leftover = ns.QuestLeftover(s)
+	local leftover = not b.isMini and ns.QuestLeftover(s)
 	if kind == "start" then
 		p.icon:SetTexture(START_ICON); p.icon:SetVertexColor(1, 1, 1); p.icon:SetSize(14, 14); p.icon:Show()
 	else

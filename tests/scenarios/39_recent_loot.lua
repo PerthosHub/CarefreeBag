@@ -42,7 +42,35 @@ check(S(Recent()) == "2589", "linnen vooraan: " .. S(Recent()))
 -- Openen via het icoontje in de grote tas
 SlashCmdList.CAREFREEBAG("show"); RunTimers()
 check(NS.main.miniBtn ~= nil, "icoontje in de grote tas")
-NS.main.miniBtn:Fire("OnClick")
+NS.main.miniBtn:Fire("OnClick", "RightButton")
+local menu = CarefreeBagRecentMenu
+check(menu:IsShown() and not NS.MiniIsOpen(), "rechtsklik toont opties")
+check(menu.parent == UIParent and menu.window.preview and menu.window.used == 5 and not menu.window.icons[0], "los venster met vijf vakjes zonder rugzak")
+check(menu.blizzard.caption.text ~= menu.recent.caption.text, "uitleg per keuze")
+local owner, lines
+function GameTooltip:SetOwner(frame) owner, lines = frame, {} end
+function GameTooltip:AddLine(text) lines[#lines+1] = text end
+for _, row in ipairs({menu.blizzard, menu.backpack, menu.recent, menu.window, menu.onOpen.backpack, menu.onOpen.recent, menu.minus, menu.plus}) do
+  row:Fire("OnEnter")
+  check(owner == row and GameTooltip:IsShown() and #lines >= 2 and lines[2] ~= "", "uitleg bij hover")
+  row:Fire("OnLeave")
+  check(not GameTooltip:IsShown(), "tooltip verdwijnt")
+end
+GameTooltip.SetOwner, GameTooltip.AddLine = nil, nil
+check(not menu.numbers and not menu.capacity, "alleen min, aantal en plus")
+for i = 1, 5 do menu.plus:Fire("OnClick") end
+check(NS.MiniSlots() == 10 and menu.window.used == 10 and not menu.plus.enabled, "bovengrens los venster")
+for i = 1, 7 do menu.minus:Fire("OnClick") end
+check(NS.MiniSlots() == 3 and not menu.window.icons[4]:IsShown() and not menu.minus.enabled, "ondergrens los venster")
+for i = 1, 2 do menu.plus:Fire("OnClick") end
+menu.minus:Fire("OnClick")
+check(NS.MiniSlots() == 4, "aantal via menu")
+menu.plus:Fire("OnClick")
+check(NS.MiniSlots() == 5 and menu.value.text == 5, "plus en teller")
+menu:Hide()
+NS.main.miniBtn:Fire("OnClick", "LeftButton")
+menu.window:Fire("OnClick")
+menu:Hide()
 RunTimers()
 check(NS.MiniIsOpen() and CFC().miniOpen == true, "open, en onthouden voor dit karakter")
 check(S(Shown()) == "2589", "linnen in het eerste vakje: " .. S(Shown()))

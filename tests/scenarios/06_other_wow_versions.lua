@@ -30,6 +30,7 @@ for i = 1, 50 do local b = _G["CarefreeBagItem" .. i]; if b and b:IsShown() then
 check(names["Cured Ham Steak"] and names["Linen Cloth"] and names["Grey Junk"], "items zichtbaar")
 if FLAVOR == "classic" then
   CarefreeBagDB.fixedOn.keys = true; CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED"); RunTimers()
+  CarefreeBagCategory1:Fire("OnClick", "LeftButton"); RunTimers()
   local key; for i = 1, 50 do local b = _G["CarefreeBagItem" .. i]; if b and b:IsShown() and b.group.name == "Silver Key" then key = b end end
   check(key, "sleutel uit de keyring zichtbaar in Keys")
 else

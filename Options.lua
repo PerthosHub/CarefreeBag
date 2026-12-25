@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 -- uit eerdere bestanden:
 local Assign, BLUE, CatByKey, CS, FIXED, FixOrder = ns.Assign, ns.BLUE, ns.CatByKey, ns.CS, ns.FIXED, ns.FixOrder
-local LangName, LANGS, LearnedCount, Log, MailAuto, MakeButton = ns.LangName, ns.LANGS, ns.LearnedCount, ns.Log, ns.MailAuto, ns.MakeButton
+local LangName, LANGS, LearnedCount, Log, MakeButton = ns.LangName, ns.LANGS, ns.LearnedCount, ns.Log, ns.MakeButton
 local NewCatKey, NewMenu, NewWindow, On, PRESET, PRESETS = ns.NewCatKey, ns.NewMenu, ns.NewWindow, ns.On, ns.PRESET, ns.PRESETS
 local Print, ResetOrder, SetEnabled, ShowMain, ShowMenu, SurnameSep = ns.Print, ns.ResetOrder, ns.SetEnabled, ns.ShowMain, ns.ShowMenu, ns.SurnameSep
 local T, Tooltip = ns.T, ns.Tooltip
@@ -38,6 +38,8 @@ local function NewEdit(parent, w)
 	eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 	return eb
 end
+
+ns.NewEdit = NewEdit
 
 local function Trim(t) return ((t or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 
@@ -131,12 +133,7 @@ local function BuildAdvanced()
 	config.miniLabel = miniHover:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	config.miniLabel:SetPoint("LEFT", miniHover, "LEFT", 4, 0)
 	Tooltip(miniHover, T("Recent loot"), T("How many of your newest items the small Recent loot bag shows (3 to 10)."))
-	local function SetMini(n)
-		ns.DB.miniSlots = math.max(3, math.min(10, n))
-		Log("recent loot: " .. ns.DB.miniSlots .. " slots")
-		if ns.MiniRefresh then ns.MiniRefresh() end
-		ns.RefreshConfig()
-	end
+	local SetMini = ns.SetMiniSlots
 	local mMinus = MakeButton(adv, "-", 24)
 	mMinus:SetPoint("TOPRIGHT", adv, "TOPRIGHT", -32, 0)
 	mMinus:SetScript("OnClick", function() SetMini(ns.MiniSlots() - 1) end)
@@ -207,15 +204,6 @@ local function BuildAdvanced()
 			if v and ns.OpenClams then ns.OpenClams() end
 		end)
 	y = y - ROW_H
-	-- Post: alles zonder vragen (bij de eerste mailbox wordt dit gevraagd)
-	config.mailCb = AddCheck(adv, 4, y, T("Always mail without asking"),
-		T("At the mailbox every group with a recipient is sent right away, without the Yes/Skip question."),
-		function() return ns.DB.mailAlwaysAuto end, function(v)
-			ns.DB.mailAlwaysAuto = v
-			Log("mail always without asking: " .. tostring(v))
-			if ns.UpdateMailPanel then ns.UpdateMailPanel() end
-		end)
-	y = y - ROW_H
 	config.subjectCb = AddCheck(adv, 4, y, T("Fill in the mail subject"),
 		T("When you put items or money in a mail, the subject is filled in for you: the money first, then the items with their count. More than 3 kinds of items: 'Multiple items'. Text you type yourself stays."),
 		function() return ns.DB.mailSubject ~= false end, function(v)
@@ -251,11 +239,40 @@ local function BuildAdvanced()
 			if ns.UpdateBackpackFill then ns.UpdateBackpackFill() end
 		end)
 	y = y - ROW_H
-	config.slotsCb = AddCheck(adv, 4, y, T("Hide the other bag slots"),
-		T("While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."),
-		function() local ch = ns.CharEntry(); return ch and ch.hideBagSlots == true end, function(v)
-			if ns.SetHideBagSlots then ns.SetHideBagSlots(v) end
+	local barLabel = adv:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	barLabel:SetPoint("TOPLEFT", adv, "TOPLEFT", 8, y - 6)
+	barLabel:SetText(T("Bag bar"))
+	config.barNames = { blizzard = "Blizzard", backpack = T("Backpack only"), recent = T("Recent loot") }
+	config.barChoice = ns.ActionDropdown(adv, 235, function()
+		local list = {}
+		for _, mode in ipairs({ "blizzard", "backpack", "recent" }) do
+			list[#list + 1] = { text = config.barNames[mode], fn = function()
+				ns.SetBagBarMode(mode)
+				ns.RefreshConfig()
+			end }
+		end
+		return list
+	end)
+	config.barChoice:SetPoint("TOPRIGHT", adv, "TOPRIGHT", 0, y)
+	y = y - ROW_H
+	config.lootWindow = AddCheck(adv, 4, y, T("Separate Recent loot window"),
+		T("A small bag with the items you got last. Click to show or hide it. Right-click an item there, just like in your bags."),
+		ns.MiniIsOpen, function(v) ns.MiniSetOpen(v, "settings") end)
+	y = y - ROW_H
+	config.categorySize = adv:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	config.categorySize:SetPoint("TOPLEFT", adv, "TOPLEFT", 8, y - 6)
+	local function ScaleButton(label, delta, x)
+		local b = MakeButton(adv, label, 24)
+		b:SetPoint("TOPRIGHT", adv, "TOPRIGHT", x, y)
+		b:SetScript("OnClick", function()
+			ns.DB.categoryScale = math.max(50, math.min(120, ns.CategoryScale() + delta))
+			ns.RefreshConfig()
+			ns.Refresh()
 		end)
+		return b
+	end
+	config.scaleDown = ScaleButton("-", -5, -32)
+	config.scaleUp = ScaleButton("+", 5, 0)
 	y = y - ROW_H
 	-- Stapels samen tonen (#34): alleen het tonen; halve stapels samenvoegen blijft (Chores.lua)
 	config.stacksCb = AddCheck(adv, 4, y, T("Show stacks together"),
@@ -396,19 +413,8 @@ local function RowMail(r)
 		r.mail:SetFocus()
 	end)
 	local function setMail(self)
-		if r.key == "boe" then
-			ns.DB.boeMail = Trim(self:GetText())
-		else
-			local c = r.key and CatByKey(r.key)
-			if c then
-				local v = Trim(self:GetText())
-				c.mailTo = (v ~= "") and v or nil
-			end
-		end
-		Log("mail address for " .. tostring(r.key) .. " changed")
+		ns.SetMailRecipient(r.key, Trim(self:GetText()))
 		self:ClearFocus()
-		ns.Refresh()
-		ns.RefreshConfig() -- vinkje "zonder vragen" verschijnt pas met een ontvanger
 	end
 	r.mail:SetScript("OnEnterPressed", setMail)
 	r.mail:SetScript("OnEditFocusLost", setMail)
@@ -416,14 +422,9 @@ local function RowMail(r)
 	Tooltip(r.mail, T("Mail to"), SurnameSep() and T("Full name of your alt, e.g. 'Thrall Stormrage'. Empty = no mail.")
 		or T("Name of your alt, e.g. 'Thrall', or 'Thrall-Stormrage' on another realm. Empty = no mail."))
 
-	-- Zonder vragen versturen (alleen zichtbaar als er een ontvanger is).
-	r.mailAuto = NewCheck(r.mailPop, T("Send without asking"), nil, function() return r.key and MailAuto(r.key) end, function(v)
-		if r.key == "boe" then ns.DB.boeMailAuto = v or nil
-		else local c = r.key and CatByKey(r.key); if c then c.mailAuto = v or nil end end
-		Log("mail without asking for " .. tostring(r.key) .. ": " .. tostring(v))
-	end)
-	r.mailAuto:SetPoint("TOPLEFT", r.mailPop, "TOPLEFT", 10, -54)
-	Tooltip(r.mailAuto, T("Send without asking"), T("At the mailbox this group is sent right away, without the Yes/Skip question."))
+	r.mailAuto = MakeButton(r.mailPop, "", 144)
+	r.mailAuto:SetPoint("BOTTOMLEFT", r.mailPop, "BOTTOMLEFT", 10, 10)
+	r.mailAuto:SetScript("OnClick", function(self) ns.ShowMailModes(self, r.key) end)
 end
 
 -- Een eigen groep pas verwijderen na "ja" (issue #21).
@@ -526,7 +527,7 @@ local function AddPreset(id)
 	if #CS().cats >= 12 then Print(T("at most 12 categories.")); return end
 	local key = p.id
 	if CatByKey(key) then key = NewCatKey("p" .. p.id) end
-	CS().cats[#CS().cats + 1] = { key = key, preset = p.id, name = T(p.name) }
+	CS().cats[#CS().cats + 1] = ns.InitCategoryIcon({ key = key, preset = p.id, name = T(p.name) })
 	Log("preset added: " .. p.id)
 	ResetOrder(); ns.Refresh(); ns.RefreshConfig()
 end
@@ -547,7 +548,7 @@ local function BuildAddGroup()
 		if #CS().cats >= 12 then Print(T("at most 12 categories.")); return end
 		local name = Trim(config.newEdit:GetText())
 		if name == "" then config.newEdit:SetFocus(); return end
-		CS().cats[#CS().cats + 1] = { key = NewCatKey(name), name = name }
+		CS().cats[#CS().cats + 1] = ns.InitCategoryIcon({ key = NewCatKey(name), name = name })
 		config.newEdit:SetText("")
 		config.newEdit:ClearFocus()
 		config.choice = nil
@@ -620,7 +621,7 @@ local function BuildAddGroup()
 end
 
 function ns.BuildConfig()
-	config = NewWindow("CarefreeBagConfig", T("CarefreeBag options"), CW, 600)
+	config = NewWindow("CarefreeBagConfig", T("CarefreeBag options"), CW, 600, 0.95)
 	config:SetPoint("CENTER", UIParent, "CENTER", -200, 40)
 	-- Vast links naast de tassen (zoals het bankpaneel); los slepen kan alleen als
 	-- CarefreeBag uit staat (dan zijn er geen tassen om aan vast te zitten).
@@ -659,7 +660,8 @@ local FIXED_ROW = {
 	quest = {},
 	keys = {},
 	boe = { mail = true },
-	grey = { cb1 = { "autoSell", "Sell automatically", "Sell at a vendor." } },
+	grey = { cb1 = { "autoSell", "Sell automatically", "Sell at a vendor.",
+		set = function(v) ns.DB.autoSell, ns.DB.autoSellAsked = v, true end } },
 	-- per karakter (Johans keuze, #32)
 	toBank = { cb1 = { "bankAuto", "Move automatically", "When you open the bank, everything in this group goes into it. Only for this character.",
 		get = function() return ns.BankAuto() end, set = function(v) ns.SetBankAuto(v) end } },
@@ -687,7 +689,7 @@ local function MailInfo(r, to)
 	local tex = r.mailBtn.GetNormalTexture and r.mailBtn:GetNormalTexture()
 	if tex and tex.SetDesaturated then tex:SetDesaturated(not has); tex:SetAlpha(has and 1 or 0.5) end
 	if has then
-		r.mailInfo:SetText(to .. (MailAuto(r.key) and ("  |cff40ff40" .. T("Auto") .. "|r") or ""))
+		r.mailInfo:SetText(to .. (ns.MailMode(r.key) == "send" and ("  |cff40ff40" .. T("Auto") .. "|r") or ""))
 	else
 		r.mailInfo:SetText("|cff777777" .. T("no mail") .. "|r")
 	end
@@ -695,11 +697,15 @@ end
 
 ns.RefreshConfig = function()
 	if not config or not config:IsShown() then return end
+	config.barChoice:SetDefaultText(config.barNames[ns.BagBarMode()])
 	config.aiLanguage:SetDefaultText(ns.DB.aiLang and LangName(ns.DB.aiLang)
 		or T("WoW language") .. " (" .. LangName(ns.ClientLanguage()) .. ")")
 	if config.questIDs then config.questIDs:SetEnabled(ns.DB.statsShare == true) end
 	for _, cb in ipairs(config.checks) do cb:SetChecked(cb.get() and true or false) end
 	config.miniLabel:SetText(T("Recent loot: %d slots"):format(ns.MiniSlots()))
+	config.categorySize:SetText(T("Category icons: %d%% of backpack size"):format(ns.CategoryScale()))
+	config.scaleDown:SetEnabled(ns.CategoryScale() > 50)
+	config.scaleUp:SetEnabled(ns.CategoryScale() < 120)
 	local nKept = 0
 	for _ in pairs(ns.Kept()) do nKept = nKept + 1 end
 	config.keptLabel:SetText(T("Items kept when bags are full: %d"):format(nKept))
@@ -747,9 +753,7 @@ ns.RefreshConfig = function()
 					r.mailPop:Hide()
 				end
 				r.mailAuto:SetShown(spec.mail and (ns.DB.boeMail or "") ~= "" and true or false)
-				r.mailAuto.label:SetShown(r.mailAuto:IsShown())
-				r.mailAuto:SetChecked(MailAuto(key))
-				r.mailAuto:SetEnabled(not ns.DB.mailAlwaysAuto)
+				r.mailAuto:SetText(ns.MailModeLabel(key))
 			else
 				local c = CatByKey(key)
 				SetupCheck(r, r.cb1, "cb1Field", nil)
@@ -760,9 +764,7 @@ ns.RefreshConfig = function()
 				if not r.mail:HasFocus() then r.mail:SetText(c.mailTo or "") end
 				MailInfo(r, c.mailTo)
 				r.mailAuto:SetShown((c.mailTo or "") ~= "")
-				r.mailAuto.label:SetShown(r.mailAuto:IsShown())
-				r.mailAuto:SetChecked(MailAuto(key))
-				r.mailAuto:SetEnabled(not ns.DB.mailAlwaysAuto) -- staat "altijd" aan: vinkje per groep doet niets
+				r.mailAuto:SetText(ns.MailModeLabel(key))
 			end
 			-- Quest/Keys worden toch nooit weggegooid; Auto Sell is er juist om weg te doen
 			-- Other: daar staan ook items die weg mogen
@@ -815,6 +817,10 @@ ns.PlaceConfig = function()
 end
 
 ns.HideConfig = function() if config then config:Hide() end end
+
+function ns.OpenConfig()
+	if not config:IsShown() then ns.ToggleConfig() end
+end
 
 ns.ToggleConfig = function()
 	if config:IsShown() then config:Hide(); return end

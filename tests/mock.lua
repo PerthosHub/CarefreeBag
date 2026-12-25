@@ -147,10 +147,19 @@ function C_Container.PickupContainerItem(b, s)
 end
 function C_Container.GetContainerItemQuestInfo(b, s) local it = BAGS[b][s]; return { isQuestItem = it and ITEMS[it.itemID].quest or false } end
 ATTACHED = {}
+function GetSendMailItem(i)
+  local it = ATTACHED[i]
+  if it then return ITEMS[it.itemID].name, it.itemID, nil, it.count end
+end
 function ClickSendMailItemButton() if CURSOR then ATTACHED[#ATTACHED+1] = CURSOR; CURSOR = nil end end
 SENT = {}
-function SendMail(to, subj, body) SENT[#SENT+1] = { to = to, n = #ATTACHED, subj = subj, body = body }; function C_Container.GetContainerItemQuestInfo(b, s) local it = BAGS[b][s]; return { isQuestItem = it and ITEMS[it.itemID].quest or false } end
-ATTACHED = {} ; log("SENDMAIL " .. to .. " " .. subj) end
+function SendMail(to, subj, body)
+  SENT[#SENT+1] = { to = to, n = #ATTACHED, subj = subj, body = body }
+  SendMailNameEditBox:SetText("")
+  if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText("") end
+  ATTACHED = {}
+  log("SENDMAIL " .. to .. " " .. subj)
+end
 C_Item = {}
 function C_Item.GetItemInfo(id) local d = ITEMS[id]; if not d then return nil end
   return d.name, nil, d.quality, nil, nil, nil, nil, d.stack, d.equip, d.icon, d.price or 0, d.class or 15, d.sub, d.bind end

@@ -21,13 +21,20 @@ local DIALOG_BACKDROP = BACKDROP_DIALOG_32_32 or {
 }
 ns.SLOT_TEX = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 
-function ns.NewWindow(name, title, w, h)
+function ns.NewWindow(name, title, w, h, backgroundAlpha)
 	local ok, f = pcall(CreateFrame, "Frame", name, UIParent, "BackdropTemplate")
 	if not ok then f = CreateFrame("Frame", name, UIParent) end
 	f:SetSize(w, h)
 	f:SetFrameStrata("MEDIUM")
 	f:SetToplevel(true)
 	if f.SetBackdrop then f:SetBackdrop(DIALOG_BACKDROP) end
+	-- Donkere laag achter de WoW-textuur, binnen de dialoogrand.
+	if backgroundAlpha then
+		local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+		bg:SetColorTexture(0.05, 0.05, 0.05, backgroundAlpha)
+		bg:SetPoint("TOPLEFT", f, "TOPLEFT", 11, -12)
+		bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 11)
+	end
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:SetClampedToScreen(true)
@@ -35,11 +42,12 @@ function ns.NewWindow(name, title, w, h)
 	f:SetScript("OnDragStart", f.StartMoving)
 	-- Zonder OnDragStop blijft het venster na loslaten aan de muis plakken.
 	f:SetScript("OnDragStop", f.StopMovingOrSizing)
-	local okH, header = pcall(CreateFrame, "Frame", nil, f, "DialogHeaderTemplate")
+	local okH, header
+	if title then okH, header = pcall(CreateFrame, "Frame", nil, f, "DialogHeaderTemplate") end
 	if okH and header and header.Setup then
 		pcall(header.Setup, header, title)
 		f.SetHeaderText = function(_, t) pcall(header.Setup, header, t) end
-	else
+	elseif title then
 		local t = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		t:SetPoint("TOP", f, "TOP", 0, -12)
 		t:SetText(title)
@@ -47,7 +55,7 @@ function ns.NewWindow(name, title, w, h)
 	end
 	local okC, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
 	if okC then
-		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, title and -4 or -9)
 		close:SetScript("OnClick", function() f.why = "X button"; f:Hide() end)
 	end
 	if UISpecialFrames then tinsert(UISpecialFrames, name) end
@@ -154,6 +162,7 @@ end
 
 local itemPool, headerPool, plusPool = {}, {}, {}
 local usedItems, usedHeaders, usedPlus = 0, 0, 0
+local savedOffset, nextOffset
 local showHidden = false -- true = verbergmodus: verborgen groep zichtbaar, klik = verbergen/terughalen
 local inLayout;  ns.layoutPending, inLayout = false, false
 local lastFree, lastItems = {}, {}
@@ -400,6 +409,11 @@ local function NewItemButton(i)
 	o:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	o.tex = o:CreateTexture(nil, "OVERLAY")
 	o.tex:SetAllPoints(o)
+	o.eye = o:CreateTexture(nil, "OVERLAY", nil, 2)
+	o.eye:SetTexture("Interface\\Icons\\Spell_Shadow_EvilEye")
+	o.eye:SetVertexColor(1, 0.18, 0.18)
+	o.eye:SetSize(18, 18)
+	o.eye:SetPoint("TOPRIGHT")
 	o:SetScript("OnClick", function(self)
 		local g = b.group
 		if g then ns.SetHidden(g.itemID, not Hidden()[g.itemID]) end
@@ -416,6 +430,7 @@ local function NewItemButton(i)
 	o:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	o:Hide()
 	b.overlay = o
+	ns.PrepareQuestClick(b)
 	return b
 end
 
@@ -463,7 +478,6 @@ end
 
 local MAIL_ICON = "|TInterface\\Minimap\\Tracking\\Mailbox:14:14|t"
 local CHECK_ICON = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
-local keepHeader -- na in-/uitklappen: dit kopje moet op dezelfde plek blijven
 
 -- Keuzelijst: zelfde stijl overal; klik je ernaast, dan gaat hij dicht.
 local menuCatcher
@@ -540,7 +554,11 @@ function ns.ChoiceMenu(anchor, title, choices)
 			if title then root:CreateTitle(title) end
 			for _, c in ipairs(choices) do
 				if c.divider and root.CreateDivider then root:CreateDivider() end
-				if c.fn then root:CreateButton(c.text, function() c.fn() end) else root:CreateTitle(c.text) end
+				if c.checked and root.CreateCheckbox then
+					root:CreateCheckbox(c.text, c.checked, c.fn)
+				elseif c.radio and root.CreateRadio then
+					root:CreateRadio(c.text, c.radio, c.fn)
+				elseif c.fn then root:CreateButton(c.text, function() c.fn() end) else root:CreateTitle(c.text) end
 			end
 		end)
 		if ok then return end
@@ -566,7 +584,8 @@ function ns.ChoiceMenu(anchor, title, choices)
 			m.buttons[i] = b
 		end
 		if c.divider then y = y - 6 end
-		b.label:SetText(c.text)
+		local selected = c.checked or c.radio
+		b.label:SetText(ns.MenuMark(selected and selected()) .. c.text)
 		b:SetScript("OnClick", function() m:Hide(); if c.fn then c.fn() end end)
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", m, "TOPLEFT", 6, y)
@@ -582,7 +601,10 @@ end
 
 -- Keuzelijstje voor sorteren (één lijstje, gedeeld door alle groepen).
 local sortMenu
-local function OpenSortMenu(anchor, sec)
+function ns.MenuMark(on) return on and (CHECK_ICON .. " ") or "" end
+function ns.SortLabel(sec) return T("Sort: %s"):format(T(SORT_NAME[SortMode(sec)])) end
+
+function ns.OpenSortMenu(anchor, sec)
 	if not sec then return end
 	if not sortMenu then
 		sortMenu = ns.NewMenu("CarefreeBagSortMenu")
@@ -628,14 +650,16 @@ local function GetHeader()
 		h = CreateFrame("Frame", nil, ns.main.content)
 		h:SetSize(200, 16)
 		h:EnableMouse(true)
-		-- [-] / [+]: groep in- of uitklappen
+		h:SetScript("OnMouseUp", function(self, button)
+			if button == "RightButton" and self.sec then ns.CategoryMenu(self, self.sec) end
+		end)
+		-- Het minnetje verplaatst de groep naar de voetregel.
 		h.toggle = RedButton(h, nil, 15, "128-redbutton-minus", "Interface\\Buttons\\UI-MinusButton-Up")
 		h.toggle:SetPoint("LEFT", h, "LEFT", 0, 0)
 		h.toggle:SetScript("OnClick", function()
 			if not h.key then return end
 			CS().collapsed = CS().collapsed or {}
-			CS().collapsed[h.key] = not CS().collapsed[h.key] or nil
-			keepHeader = { key = h.key, top = h:GetTop() } -- het minnetje blijft onder je muis
+			CS().collapsed[h.key] = true
 			ns.Refresh()
 		end)
 		h.fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -648,36 +672,20 @@ local function GetHeader()
 		h.mail:SetPoint("LEFT", h.fs, "RIGHT", 6, 0)
 		h.mail.fs = h.mail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		h.mail.fs:SetPoint("LEFT")
-		h.mail.fs:SetText("|cff888888Auto|r " .. MAIL_ICON)
+		h.mail.fs:SetText("|cff888888" .. T("Auto") .. "|r " .. MAIL_ICON)
 		h.mail:SetScript("OnEnter", function(self)
 			if not (h.sec and h.sec.mailTo) then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(T("These items are mailed to %s when you open a mailbox."):format("|cffffd100" .. h.sec.mailTo .. "|r"), 1, 1, 1, true)
+			GameTooltip:AddLine(ns.MailModeLabel(h.sec.key) .. " > |cffffd100" .. h.sec.mailTo .. "|r", 1, 1, 1, true)
 			GameTooltip:Show()
 		end)
 		h.mail:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		-- Groep Quest: oranje "3 leftovers" (of grijs "2 kept"); klik = lijstje met knoppen (QuestReminder.lua)
-		h.quest = CreateFrame("Button", nil, h)
-		h.quest:SetSize(90, 14)
-		h.quest:SetPoint("LEFT", h.fs, "RIGHT", 8, 0)
-		h.quest.fs = h.quest:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		h.quest.fs:SetPoint("LEFT")
-		h.quest:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-		h.quest:SetScript("OnClick", function() if ns.QuestReminderOpen then ns.QuestReminderOpen() end end)
-		h.quest:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(T("Quest items you may not need"))
-			GameTooltip:AddLine(T("Click: keep, remind me next level, or see why you may still need them."), 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		h.quest:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		h.quest:Hide()
 		-- Sorteerknop rechts: klik = volgende manier van sorteren
 		h.sort = CreateFrame("Button", nil, h)
 		h.sort:SetSize(15, 15)
 		h.sort:SetPoint("RIGHT", h, "RIGHT", 0, 0)
 		SetRedKit(h.sort, "128-redbutton-arrowdown", "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
-		h.sort:SetScript("OnClick", function(self) OpenSortMenu(self, h.sec) end)
+		h.sort:SetScript("OnClick", function(self) ns.OpenSortMenu(self, h.sec) end)
 		h.sort:SetScript("OnEnter", function(self)
 			if not h.sec then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -705,7 +713,7 @@ local function GetHeader()
 end
 
 -- Assign: wat er gebeurt als je een item op een "+"-vakje laat vallen.
-local function DropOn(sectionKey)
+function ns.DropOn(sectionKey)
 	local id = CursorItemID()
 	if not id then return end
 	local outside = Loose(id)
@@ -750,23 +758,28 @@ local function NewSlotTile(parent)
 	return t
 end
 
+function ns.NewCategoryPlus(parent)
+	local t = NewSlotTile(parent)
+	t.text:SetText("+")
+	t.text:SetTextColor(0.6, 0.6, 0.6)
+	local function drop(self) ns.DropOn(self.section) end
+	t:SetScript("OnReceiveDrag", drop)
+	t:SetScript("OnClick", drop)
+	t:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:AddLine(self.tipTitle)
+		GameTooltip:AddLine(self.tipText, 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return t
+end
+
 local function GetPlus()
 	usedPlus = usedPlus + 1
 	local t = plusPool[usedPlus]
 	if not t then
-		t = NewSlotTile(ns.main.content)
-		t.text:SetText("+")
-		t.text:SetTextColor(0.6, 0.6, 0.6)
-		local function drop(self) DropOn(self.section) end
-		t:SetScript("OnReceiveDrag", drop)
-		t:SetScript("OnClick", drop)
-		t:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(self.tipTitle)
-			GameTooltip:AddLine(self.tipText, 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		t = ns.NewCategoryPlus(ns.main.content)
 		plusPool[usedPlus] = t
 	end
 	t:Show()
@@ -894,23 +907,29 @@ end
 -- GetParent():GetID(). Nooit b:SetBagID(): dat zet een Lua-veld vanuit onze code, en dan
 -- blokkeert WoW het gebruiken van sommige items (bijv. een questitem op een voorwerp in de wereld:
 -- ADDON_ACTION_FORBIDDEN UseContainerItem, Johan 2026-11-22). Zo doen andere tassen-addons het ook.
-local bagParents = {}
-local function BagParent(bag)
+local function BagParent(bag, content)
+	content = content or ns.main.content
+	content.bagParents = content.bagParents or {}
+	local bagParents = content.bagParents
 	local p = bagParents[bag]
 	if not p then
-		p = CreateFrame("Frame", nil, ns.main.content)
-		p:SetAllPoints(ns.main.content)
+		p = CreateFrame("Frame", nil, content)
+		p:SetAllPoints(content)
 		p:SetID(bag)
 		bagParents[bag] = p
 	end
 	return p
 end
 
-local function SetupItemButton(b, g)
+function ns.MatchesBagSearch(g)
+	return ns.searchText == "" or (g.name or ""):lower():find(ns.searchText, 1, true) ~= nil
+end
+
+local function SetupItemButton(b, g, content)
 	local e = g.rep
 	local info = e.info
 	b.group = g
-	local parent = BagParent(e.bag)
+	local parent = BagParent(e.bag, content)
 	if b:GetParent() ~= parent then b:SetParent(parent) end
 	b:SetID(e.slot)
 	pcall(ClearItemButtonOverlay, b)
@@ -929,7 +948,7 @@ local function SetupItemButton(b, g)
 	if ns.QuestMark then pcall(ns.QuestMark, b, g) end
 	pcall(b.UpdateJunkItem, b, info.quality, info.hasNoValue)
 	pcall(b.UpdateCooldown, b, info.iconFileID)
-	local match = ns.searchText == "" or (g.name or ""):lower():find(ns.searchText, 1, true) ~= nil
+	local match = ns.MatchesBagSearch(g)
 	if b.SetMatchesSearch then pcall(b.SetMatchesSearch, b, match) end
 	b:SetAlpha(match and 1 or 0.3)
 	if #g.slots > 1 then
@@ -939,12 +958,14 @@ local function SetupItemButton(b, g)
 		b.multi:Hide()
 	end
 	if showHidden then
-		if Hidden()[g.itemID] then b.overlay.tex:SetColorTexture(0.6, 0, 0, 0.35)
-		else b.overlay.tex:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.12) end
+		local hidden = Hidden()[g.itemID]
+		b.overlay.eye:SetShown(hidden and true or false)
+		b.overlay.tex:SetColorTexture(0.6, 0, 0, hidden and 0.35 or 0)
 		b.overlay:Show()
 	else
 		b.overlay:Hide()
 	end
+	ns.UpdateQuestClick(b)
 	b:Show()
 end
 
@@ -977,7 +998,15 @@ function ns.FixOrder()
 			seen[k] = true
 		end
 	end
-	CS().order = clean
+	local ch = CS()
+	if not ch.keysLastDone then
+		for i, k in ipairs(clean) do
+			if k == "keys" then table.remove(clean, i); break end
+		end
+		clean[#clean + 1] = "keys"
+		ch.keysLastDone = true
+	end
+	ch.order = clean
 	return clean
 end
 
@@ -1025,14 +1054,13 @@ function ns.SectionList()
 		end
 	end
 	if showHidden then
-		list[#list + 1] = { key = "hidden", title = T("Hidden"), plus = true, fixed = true,
+		table.insert(list, 1, { key = "hidden", title = T("Hidden"), plus = true, fixed = true,
 			tip = T("Drop an item to hide it."),
-			rules = T("Your hidden items.") }
+			rules = T("Your hidden items.") })
 	end
 	return list
 end
 
-local FOOTER_H = ns.TILE + 6
 
 local function StripColors(t)
 	return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
@@ -1161,88 +1189,104 @@ local function FrozenCells(sec, s, groups)
 end
 
 -- Stap 3: welke secties komen in beeld, met welke vakjes. Lege vaste groepen krijgen een
--- gewone regel (met het lege +vakje als die er een heeft); ingeklapt = alleen de kop.
+-- gewone regel (met het lege +vakje als die er een heeft); ingeklapte groepen gaan naar de voetregel.
 local function BuildSections(bySection)
-	local full = {}
+	local full, collapsed = {}, {}
 	CS().collapsed = CS().collapsed or {}
 	for _, sec in ipairs(ns.SectionList()) do
 		local s = bySection[sec.key]
 		local groups = s and s.groups or {}
 		SortGroups(sec, groups)
 		local cells = FrozenCells(sec, s, groups)
-		if CS().collapsed[sec.key] then
-			full[#full + 1] = { sec = sec, cells = {}, title = sec.title, collapsed = true, n = #groups }
+		if sec.key == "keys" and #cells == 0 then
+			-- Zonder sleutels geen lege sleutelring.
+		elseif not showHidden and (CS().collapsed[sec.key] or (sec.key == "keys" and not CS().keysExpanded)) then
+			local first = sec.key == "keys" and CS().order[#CS().order] == "keys"
+			table.insert(collapsed, first and 1 or #collapsed + 1, { sec = sec, cells = cells, title = sec.title })
 		elseif #cells > 0 or sec.plus or (sec.fixed and sec.key ~= "hidden" and (sec.key ~= "keys" or KeyringBag())) then
 			full[#full + 1] = { sec = sec, cells = cells, title = sec.title }
 		end
 	end
-	return full
+	return full, collapsed
 end
 
 -- Kop van een sectie: naam, in-/uitklappen, sorteerknop, post en (Quest) de restjes.
 local function SetupHeader(h, f)
 	h.key, h.sec = f.sec.key, f.sec
+	h.toggle:SetShown(not showHidden)
 	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
-	if f.collapsed and f.n > 0 then t = t .. "  |cff888888(" .. f.n .. ")|r" end
 	h:SetText(t)
-	SetRedKit(h.toggle, f.collapsed and "128-redbutton-plus" or "128-redbutton-minus",
-		f.collapsed and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
-	h.sort:SetShown(ns.DB.showSort and not f.collapsed and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
+	h.sort:SetShown(ns.DB.showSort and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
 	h.sort.mode = SortMode(f.sec)
-	h.mail:SetShown(f.sec.mailTo ~= nil)
-	-- Quest: hoeveel restjes (oranje) of, als die er niet zijn, hoeveel je houdt/uitstelt (grijs)
-	local qText
-	if f.sec.key == "quest" and ns.QuestLeftovers then
-		local all, nLeft = ns.QuestLeftovers(true)
-		if nLeft > 0 then qText = "|cffff9933" .. T("Leftovers: %d"):format(nLeft) .. "|r"
-		elseif #all > 0 then qText = "|cff888888" .. T("Kept: %d"):format(#all) .. "|r" end
-	end
-	h.quest:SetShown(qText ~= nil)
-	if qText then
-		h.quest.fs:SetText(qText)
-		h.quest:SetWidth((h.quest.fs:GetStringWidth() or 80) + 4)
-	end
+	local mode = f.sec.mailTo and ns.MailMode(f.sec.key)
+	h.mail:SetShown(mode and mode ~= "manual" or false)
+	if mode then h.mail.fs:SetText((mode == "send" and "|cff888888" .. T("Auto") .. "|r " or "") .. MAIL_ICON) end
 	h.rules, h.ruleTitle = f.sec.rules, StripColors(f.sec.title)
 end
 
+local mainItems = 0
+function ns.ReleasePopupItems()
+	for i = mainItems + 1, usedItems do
+		itemPool[i]:Hide()
+		itemPool[i].group = nil
+	end
+	usedItems = mainItems
+end
+
+-- Beide vensters gebruiken dezelfde knoppen. De popup gebruikt de vrije vakjes achteraan.
+function ns.PlaceCategoryItems(content, f, cols, y, moveOnly)
+	local step = ns.TILE + ns.GAP
+	if not moveOnly then
+		f.first = usedItems
+		lastOrder[f.sec.key] = {}
+	end
+	for i, cell in ipairs(f.cells) do
+		local b = moveOnly and itemPool[f.first + i] or GetItemButton()
+		b:ClearAllPoints()
+		if not moveOnly then
+			SetupItemButton(b, cell, content)
+			b.secKey, lastOrder[f.sec.key][i] = f.sec.key, cell.itemID
+		end
+		b:SetPoint("TOPLEFT", content, "TOPLEFT", (i-1)%cols * step, y - math.floor((i-1)/cols) * step)
+	end
+	return #f.cells % cols, y - math.floor(#f.cells / cols) * step
+end
+
 -- Stap 4: koppen, vakjes en +vakjes neerzetten. Geeft de hoogte van de inhoud terug.
-local function PlaceSections(full, cols, width)
-	usedItems, usedHeaders, usedPlus = 0, 0, 0
-	local y = -8
+local function PlaceSections(full, cols, width, moveOnly)
+	if not moveOnly then usedItems, usedHeaders, usedPlus = 0, 0, 0 end
+	local y = #full == 0 and -1 or -8
 	local function place(frame, col)
 		frame:ClearAllPoints()
 		frame:SetPoint("TOPLEFT", ns.main.content, "TOPLEFT", col * (ns.TILE + ns.GAP), y)
 	end
 	for _, f in ipairs(full) do
-		local h = GetHeader()
+		if not moveOnly then
+			f.header = GetHeader()
+			SetupHeader(f.header, f)
+		end
+		local h = f.header
 		h:ClearAllPoints()
 		h:SetPoint("TOPLEFT", ns.main.content, "TOPLEFT", 0, y)
 		h:SetWidth(width)
-		SetupHeader(h, f)
 		y = y - 18
-		local col = 0
-		local ids = {}
-		lastOrder[f.sec.key] = ids
-		for _, cell in ipairs(f.collapsed and {} or f.cells) do
-			local b = GetItemButton()
-			SetupItemButton(b, cell)
-			b.secKey = f.sec.key
-			ids[#ids + 1] = cell.itemID
-			place(b, col)
-			col = col + 1
-			if col == cols then col = 0; y = y - (ns.TILE + ns.GAP) end
-		end
-		if f.sec.plus and not f.collapsed then
-			local p = GetPlus()
-			p.section = f.sec.key
-			p.tipTitle = StripColors(f.sec.title)
-			p.tipText = f.sec.tip
-			place(p, col)
+		local col
+		col, y = ns.PlaceCategoryItems(ns.main.content, f, cols, y, moveOnly)
+		if f.sec.plus then
+			if not moveOnly then
+				f.plus = GetPlus()
+				f.plus.section = f.sec.key
+				f.plus.tipTitle = StripColors(f.sec.title)
+				f.plus.tipText = f.sec.tip
+			end
+			place(f.plus, col)
 			col = col + 1
 		end
 		if col > 0 then y = y - (ns.TILE + ns.GAP) end
 		y = y - 6
 	end
+	if moveOnly then return -y end
+	mainItems = usedItems
 	for i = usedItems + 1, #itemPool do itemPool[i]:Hide(); itemPool[i].group = nil end
 	for i = usedHeaders + 1, #headerPool do headerPool[i]:Hide() end
 	for i = usedPlus + 1, #plusPool do plusPool[i]:Hide() end
@@ -1257,29 +1301,11 @@ local function FitScroll(width, contentH, top, maxView)
 	ns.main.scroll:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -top)
 	ns.main.scroll:SetSize(width, viewH)
 	ns.main.scrollMax = math.max(0, contentH - viewH)
+	ns.main.footer.edge:SetShown(ns.main.scrollMax > 0)
 	local cur = ns.main.scroll.GetVerticalScroll and ns.main.scroll:GetVerticalScroll() or 0
-	if cur > ns.main.scrollMax then ns.main.scroll:SetVerticalScroll(ns.main.scrollMax) end
-	ns.main.scrollHint:SetShown(ns.main.scrollMax > 0)
+	ns.SetBagOffset(ns.main, nextOffset or cur, true)
+	nextOffset = nil
 	return viewH
-end
-
--- In- of uitgeklapt: het venster verschuift zo dat de kop (en het minnetje) onder je muis blijft.
-local function KeepHeaderInPlace()
-	local keep = keepHeader
-	if not keep then return end
-	keepHeader = nil
-	for i = 1, usedHeaders do
-		local h = headerPool[i]
-		if h.key == keep.key and keep.top then
-			local now = h:GetTop()
-			local p, rel, rp, x, yy = ns.main:GetPoint(1)
-			if now and p then
-				ns.main:ClearAllPoints()
-				ns.main:SetPoint(p, rel, rp, x, yy + (keep.top - now))
-				ns.SavePos()
-			end
-		end
-	end
 end
 
 -- Kleur van een vulbalk: vloeiend van groen naar oranje naar rood (ook voor de rugzakknop, BlizzBagBar.lua).
@@ -1357,6 +1383,41 @@ local function ResizeEnd()
 	if ns.RefreshConfig then ns.RefreshConfig() end
 end
 
+-- Tijdens slepen alleen bestaande vakjes verplaatsen bij een ander aantal kolommen.
+local layout = {}
+local function ApplyGeometry(requestedCols, requestedH, moveOnly)
+	-- Breedte = het aantal kolommen uit de opties, maar nooit breder dan je scherm.
+	-- Hoogte: tot 80% van je scherm (of wat je zelf gesleept hebt), daarna scrollen.
+	local top = 42
+	local screenH = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
+	if screenH <= 0 then screenH = 768 end
+	local fit = math.floor(((UIParent:GetWidth() or 1200) - 80) / (ns.TILE + ns.GAP))
+	local cols = math.max(5, math.min(requestedCols, fit))
+	local width = cols * (ns.TILE + ns.GAP) - ns.GAP
+	ns.main.hint:SetShown(showHidden)
+	if showHidden then
+		ns.main.hint:SetWidth(width)
+		top = top + (ns.main.hint:GetStringHeight() or 16) + 4
+	end
+
+	local reflow = not moveOnly or layout.cols ~= cols
+	if reflow then
+		layout.cols = cols
+		layout.footer = ns.LayoutCategoryBar(layout.collapsed, width)
+		layout.contentH = PlaceSections(layout.full, cols, width, moveOnly)
+	end
+	local footer, contentH = layout.footer, layout.contentH
+	local maxView = math.max(ns.TILE, math.floor(screenH * 0.8) - top - footer - ns.PAD)
+	-- Zo groot gesleept dat alles past: hoogte weer vanzelf (anders zit je later vast aan een oude grens).
+	if resize and resize.done and resize.want and resize.want >= contentH - ns.TILE / 2 then ns.DB.maxViewH, requestedH = nil, nil end
+	if requestedH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), requestedH)) end
+	local viewH = FitScroll(width, contentH, top, maxView)
+	local newW, newH = width + 2 * ns.PAD, top + viewH + footer + ns.PAD
+	if resize then KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight()) end
+	ns.main:SetSize(newW, newH)
+	if not moveOnly then ns.RefreshCategory() end
+end
+
 local function ResizeMove()
 	local r = resize
 	if not r or r.done then return end
@@ -1367,11 +1428,9 @@ local function ResizeMove()
 	local step = ns.TILE + ns.GAP
 	local cols = math.max(5, math.min(30, math.floor((w - 2 * ns.PAD + ns.GAP) / step + 0.5)))
 	local viewH = math.max(2 * step, math.floor(h - (r.h - r.view)))
-	if cols == ns.DB.maxCols and viewH == r.want then return end
-	if cols ~= ns.DB.maxCols then ns.DB.maxCols = cols; ns.ResetOrder() end
-	r.want = viewH
-	ns.DB.maxViewH = viewH
-	ns.Refresh()
+	if cols == r.previewCols and viewH == r.want then return end
+	r.previewCols, r.want = cols, viewH
+	if layout.full and not inLayout then ApplyGeometry(cols, viewH, true) end
 end
 
 function ns.ResizeStart()
@@ -1379,6 +1438,7 @@ function ns.ResizeStart()
 	local x, y = GetCursorPosition()
 	resize = { x = x, y = y, w = ns.main:GetWidth(), h = ns.main:GetHeight(), view = ns.main.scroll:GetHeight(),
 		cols = ns.DB.maxCols, viewH = ns.DB.maxViewH }
+	ns.CloseCategory()
 	ns.main.grip:SetScript("OnUpdate", ResizeMove)
 end
 
@@ -1386,7 +1446,10 @@ function ns.ResizeStop()
 	if not resize or resize.done then return end
 	ResizeMove()
 	ns.main.grip:SetScript("OnUpdate", nil)
-	if resize.want and ns.main:IsShown() then resize.done = true; ns.Refresh() -- Layout maakt het af
+	if resize.want and ns.main:IsShown() then
+		ns.DB.maxCols, ns.DB.maxViewH = resize.previewCols, resize.want
+		resize.done = true
+		ns.Refresh() -- Layout maakt het af
 	else ResizeEnd() end
 end
 
@@ -1401,28 +1464,11 @@ local function Layout()
 	lastFree, lastItems = free, items
 	local bySection, hiddenCount = GroupItems(items)
 	TrackNew(items)
-	local full = BuildSections(bySection)
+	local full, collapsed = BuildSections(bySection)
 
-	-- Breedte = het aantal kolommen uit de opties, maar nooit breder dan je scherm.
-	-- Hoogte: tot 80% van je scherm (of wat je zelf gesleept hebt), daarna scrollen.
-	local top = showHidden and 78 or 62
-	local screenH = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
-	if screenH <= 0 then screenH = 768 end
-	local maxView = math.floor(screenH * 0.8) - top - FOOTER_H - ns.PAD
-	local fit = math.floor(((UIParent:GetWidth() or 1200) - 80) / (ns.TILE + ns.GAP))
-	local cols = math.max(5, math.min(ns.DB.maxCols, fit))
-	local width = cols * (ns.TILE + ns.GAP) - ns.GAP
-
-	local contentH = PlaceSections(full, cols, width)
-	-- Zo groot gesleept dat alles past: hoogte weer vanzelf (anders zit je later vast aan een oude grens).
-	if resize and resize.done and resize.want and resize.want >= contentH - ns.TILE / 2 then ns.DB.maxViewH = nil end
-	if ns.DB.maxViewH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), ns.DB.maxViewH)) end
-	local viewH = FitScroll(width, contentH, top, maxView)
-	KeepHeaderInPlace()
+	layout.full, layout.collapsed = full, collapsed
 	UpdateFooter(free, total, hiddenCount)
-	local newW, newH = width + 2 * ns.PAD, top + viewH + FOOTER_H + ns.PAD
-	if resize then KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight()) end
-	ns.main:SetSize(newW, newH)
+	ApplyGeometry(resize and resize.previewCols or ns.DB.maxCols, resize and resize.want or ns.DB.maxViewH, false)
 	if resize and resize.done then ResizeEnd() end
 	inLayout = false
 
@@ -1471,6 +1517,7 @@ local function WarmButtons()
 		if ok and n and n > 0 then
 			slots = slots + n
 			BagParent(bag)
+			BagParent(bag, ns.CategoryPopupContent())
 		end
 	end
 	for i = #itemPool + 1, slots do
@@ -1483,8 +1530,35 @@ for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_REGE
 	ns.OnEvent(ev, "item buttons", WarmButtons)
 end
 
+function ns.EnableBagScroll(scroll, owner)
+	scroll:EnableMouseWheel(true)
+	scroll:SetScript("OnMouseWheel", function(self, delta)
+		-- Shift + muiswiel op een item: hoeveel je altijd bij je houdt (Stock.lua). Staat in de tooltip.
+		if IsShiftKeyDown and IsShiftKeyDown() and ns.StockWheel then
+			local f
+			if GetMouseFoci then local t = GetMouseFoci(); f = t and t[1]
+			elseif GetMouseFocus then f = GetMouseFocus() end
+			while f and not f.isCarefreeItem do f = f.GetParent and f:GetParent() or nil end
+			if f and f.group then ns.StockWheel(f, delta); return end
+		end
+		local v = (self:GetVerticalScroll() or 0) - delta * (ns.TILE + ns.GAP)
+		ns.SetBagOffset(owner, v)
+	end)
+end
+
 function ns.BuildMain()
-	ns.main = ns.NewWindow("CarefreeBagFrame", "CarefreeBag", 438, 300)
+	ns.main = ns.NewWindow("CarefreeBagFrame", nil, 438, 300, 0.95)
+	local logo = CreateFrame("Frame", nil, ns.main)
+	logo:SetSize(22, 22)
+	logo:SetPoint("TOPLEFT", ns.PAD, -15)
+	local art = logo:CreateTexture(nil, "ARTWORK")
+	art:SetAllPoints()
+	art:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+	logo:EnableMouse(true)
+	logo:RegisterForDrag("LeftButton")
+	logo:SetScript("OnDragStart", function() ns.main:StartMoving() end)
+	logo:SetScript("OnDragStop", function() ns.main:StopMovingOrSizing(); ns.SavePos() end)
+	ns.Tooltip(logo, "CarefreeBag")
 	ns.main:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); ns.SavePos() end)
 	if ns.DB.pos then
 		ns.main:SetPoint(ns.DB.pos.point or "BOTTOMRIGHT", UIParent, ns.DB.pos.rel or ns.DB.pos.point or "BOTTOMRIGHT", ns.DB.pos.x or -80, ns.DB.pos.y or 120)
@@ -1509,6 +1583,7 @@ function ns.BuildMain()
 	end)
 	ns.main:SetScript("OnHide", function()
 		showHidden = false
+		nextOffset, savedOffset = savedOffset, nil
 		ns.ResetOrder() -- volgende keer openen: netjes opnieuw gesorteerd
 		-- Tas dicht: zelf gesplitste stapels mogen weer samen. Staat de mailbox, bank, trade of
 		-- AH nog open, dan blijven ze apart (ook in je tassen) tot je de tas weer opent zonder
@@ -1543,14 +1618,23 @@ function ns.BuildMain()
 	-- Twee rode Blizzard-knoppen rechtsboven: verbergen en opties.
 	ns.main.optBtn = RedButton(ns.main, "CarefreeBagOptionsButton", 24, "128-RedButton", "Interface\\Icons\\Trade_Engineering",
 		{ "GM-icon-settings", "questlog-icon-setting", "OptionsIcon-Brown" })
-	ns.main.optBtn:SetPoint("TOPRIGHT", ns.main, "TOPRIGHT", -ns.PAD, -32)
+	ns.main.optBtn:SetPoint("TOPRIGHT", ns.main, "TOPRIGHT", -36, -14)
 	ns.main.optBtn:SetScript("OnClick", function() ns.ToggleConfig() end)
 	ns.Tooltip(ns.main.optBtn, T("Options"))
 	ns.main.hiddenBtn = RedButton(ns.main, "CarefreeBagHideButton", 24, "128-redbutton-visibilityoff", "Interface\\Icons\\Spell_Shadow_EvilEye")
 	ns.main.hiddenBtn:SetPoint("RIGHT", ns.main.optBtn, "LEFT", -4, 0)
 	ns.main.hiddenBtn.count = ns.main.hiddenBtn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	ns.main.hiddenBtn.count:SetPoint("BOTTOMRIGHT", ns.main.hiddenBtn, "BOTTOMRIGHT", 2, -2)
-	ns.main.hiddenBtn:SetScript("OnClick", function() showHidden = not showHidden; ns.Refresh() end)
+	ns.main.hiddenBtn:SetScript("OnClick", function()
+		showHidden = not showHidden
+		if showHidden then
+			savedOffset, nextOffset = ns.main.scroll:GetVerticalScroll() or 0, 0
+			ns.CloseCategory()
+		else
+			nextOffset, savedOffset = savedOffset, nil
+		end
+		ns.Refresh()
+	end)
 	ns.Tooltip(ns.main.hiddenBtn, T("Hide items"))
 	-- Bank en je andere karakters bekijken (paneel ernaast).
 	ns.main.bankBtn = RedButton(ns.main, "CarefreeBagBankButton", 24, "128-RedButton", "Interface\\Icons\\INV_Misc_Bag_10_Blue")
@@ -1569,8 +1653,9 @@ function ns.BuildMain()
 	mb.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	mb.icon:SetSize(15, 15)
 	mb.icon:SetPoint("CENTER", 0, 1)
-	mb:SetScript("OnClick", function() if ns.ToggleMini then ns.ToggleMini("bag button") end end)
-	ns.Tooltip(mb, T("Recent loot"), T("A small bag with the items you got last. Click to show or hide it. Right-click an item there, just like in your bags."))
+	mb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	mb:SetScript("OnClick", function(self) ns.RecentMenu(self) end)
+	ns.Tooltip(mb, T("Recent loot"), T("Bag bar"), T("Separate Recent loot window"))
 	ns.main.miniBtn = mb
 	ns.MiniButtonState = function()
 		if ns.MiniIsOpen and ns.MiniIsOpen() then mb:LockHighlight() else mb:UnlockHighlight() end
@@ -1581,7 +1666,7 @@ function ns.BuildMain()
 	if not okS then sb = CreateFrame("EditBox", "CarefreeBagSearch", ns.main, "InputBoxTemplate") end
 	sb:SetSize(200, 20)
 	sb:SetAutoFocus(false)
-	sb:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD + 6, -34)
+	sb:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -1)
 	sb:SetPoint("RIGHT", ns.main.miniBtn, "LEFT", -8, 0)
 	sb:HookScript("OnTextChanged", function(self)
 		local t = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
@@ -1604,8 +1689,8 @@ function ns.BuildMain()
 	ns.main.search = sb
 
 	ns.main.hint = ns.main:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	ns.main.hint:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -60)
-	ns.main.hint:SetText(T("|cffffd100Hiding:|r click an item to hide it or show it again."))
+	ns.main.hint:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -42)
+	ns.main.hint:SetText(T("Hidden items are marked with a red eye. Click an item to hide or show it."))
 	ns.main.hint:Hide()
 
 	-- Scrollgebied: alleen nodig als het venster op zijn breedst nog te hoog is.
@@ -1616,28 +1701,13 @@ function ns.BuildMain()
 	ns.main.content:SetSize(100, 100)
 	ns.main.scroll:SetScrollChild(ns.main.content)
 	ns.main.scrollMax = 0
-	ns.main.scroll:EnableMouseWheel(true)
-	ns.main.scroll:SetScript("OnMouseWheel", function(self, delta)
-		-- Shift + muiswiel op een item: hoeveel je altijd bij je houdt (Stock.lua). Staat in de tooltip.
-		if IsShiftKeyDown and IsShiftKeyDown() and ns.StockWheel then
-			local f
-			if GetMouseFoci then local t = GetMouseFoci(); f = t and t[1]
-			elseif GetMouseFocus then f = GetMouseFocus() end
-			while f and not f.isCarefreeItem do f = f.GetParent and f:GetParent() or nil end
-			if f and f.group then ns.StockWheel(f, delta); return end
-		end
-		local v = (self:GetVerticalScroll() or 0) - delta * (ns.TILE + ns.GAP)
-		self:SetVerticalScroll(math.max(0, math.min(ns.main.scrollMax or 0, v)))
-	end)
-	ns.main.scrollHint = ns.main:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	ns.main.scrollHint:SetPoint("BOTTOMRIGHT", ns.main, "BOTTOMRIGHT", -ns.PAD, FOOTER_H + 2)
-	ns.main.scrollHint:SetText(T("scroll for more"))
-	ns.main.scrollHint:Hide()
+	ns.EnableBagScroll(ns.main.scroll, ns.main)
+	ns.BuildCategoryFooter(ns.main)
 
 	-- Balk die laat zien hoe vol je tassen zitten (groen, oranje, rood).
 	-- Balk in Blizzard-stijl, zoals de levensbalk in een tooltip.
 	local function NewBar(name, w, h)
-		local b = CreateFrame("StatusBar", name, ns.main)
+		local b = CreateFrame("StatusBar", name, ns.main.footer)
 		b:SetSize(w, h)
 		b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
 		b:SetMinMaxValues(0, 1)
@@ -1683,11 +1753,12 @@ function ns.BuildMain()
 		fr:SetScript("OnReceiveDrag", DropAnywhere)
 		fr:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then DropAnywhere() end end)
 	end
-	ns.main.money = ns.main:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	ns.main.money = ns.main.footer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ns.main.money:SetJustifyH("RIGHT")
 	ns.main.money:SetPoint("RIGHT", ns.main, "BOTTOMRIGHT", -ns.PAD - 4, ns.PAD - 2 + ns.TILE / 2)
 	-- Hoekje rechtsonder: tas breder/smaller en hoger/lager slepen (#33).
 	local grip = CreateFrame("Button", "CarefreeBagResizeGrip", ns.main)
+	grip:SetFrameLevel(ns.main.footer:GetFrameLevel() + 3)
 	grip:SetSize(16, 16)
 	grip:SetPoint("BOTTOMRIGHT", ns.main, "BOTTOMRIGHT", -7, 7)
 	grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")

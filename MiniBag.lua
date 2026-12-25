@@ -15,11 +15,14 @@ local HideNewLook = ns.HideNewLook -- WoW's "nieuw"-rand: in de mini bag is alle
 local MAX = 10            -- meer vakjes kan niet (optie 3-10)
 local PAD, TOP = 10, 24   -- rand en titelbalk
 local mini                -- het venster (nil tot het gebouwd is)
-local buttons, slotTiles, bagParents = {}, {}, {}
+-- Twee onafhankelijke weergaven delen geschiedenis, itemgedrag en één scan.
+local function NewView(prefix)
+	return { prefix = prefix, buttons = {}, tiles = {}, parents = {}, ghosts = {} }
+end
+local window, bar = NewView("CarefreeBagMini"), NewView("CarefreeBagBarItem")
+local slotTiles = window.tiles
 local lastCounts          -- [itemID] = aantal bij de vorige keer kijken; nil = nog geen basis
 local lastShape           -- welke tassen met hoeveel vakjes (bij verandering: nieuwe basis)
-local shownN = ""         -- "gevuld/grijs" (alleen bij verandering in de log, geen regel per loot)
-local lastHidNew = 0      -- vakjes met WoW's "nieuw"-effect (log alleen bij verandering)
 local madeInCombat = {}   -- vakjes die toch in een gevecht gemaakt zijn (voor de "blocked"-regel)
 
 -- Instelling: aantal vakjes (account-breed), 3 tot 10.
@@ -55,7 +58,7 @@ end
 ---------------------------------------------------------------------------
 
 local function CountAll()
-	local counts, n = {}, 0
+	local counts, n, bagOf, slotOf = {}, 0, {}, {}
 	local bags = {}
 	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do bags[#bags + 1] = bag end
 	local keyBag = ns.KeyringBag and ns.KeyringBag()
@@ -67,12 +70,13 @@ local function CountAll()
 		for slot = 1, (okN and slots or 0) do
 			local info = C_Container.GetContainerItemInfo(bag, slot)
 			if info and info.itemID then
+				bagOf[info.itemID], slotOf[info.itemID] = bag, slot
 				counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
 				n = n + 1
 			end
 		end
 	end
-	return counts, n, table.concat(shape, " ")
+	return counts, n, table.concat(shape, " "), bagOf, slotOf
 end
 
 -- Item aan de muis (bijv. een gesplitste stapel): telt nog als in je tassen.
@@ -88,6 +92,27 @@ end
 local equipped = {}       -- [inventaris-vak] = itemID (wat je aan had)
 local fromGear = {}       -- [itemID] = tot wanneer (GetTime) het niet als loot telt
 local addedAt = {}        -- [itemID] = GetTime() toen het vooraan kwam
+local FADE_AFTER, FADE_TIME, RETURN_TIME = 180, 30, 3
+local MIN_ALPHA = 0.20
+local loginTime, savedAges = GetTime(), {}
+
+-- Bewaar alleen gespeelde seconden. addedAt blijft voorbehouden aan echte
+-- aanwinsten in deze sessie, ook voor de controle op uitrusting wisselen.
+local function LootAge(id, now)
+	if addedAt[id] then return now - addedAt[id] end
+	return (savedAges[id] or (FADE_AFTER + FADE_TIME)) + (now - loginTime)
+end
+
+ns.OnEvent("PLAYER_LOGOUT", "recent loot", function()
+	local list, ch = Recent()
+	if not ch then return end
+	local now, ages = GetTime(), {}
+	for _, id in ipairs(list) do
+		local age = LootAge(id, now)
+		if age < FADE_AFTER + FADE_TIME and not Gone()[id] then ages[id] = age end
+	end
+	ch.miniLootAges = ages
+end)
 local GEAR_SLOTS = 19     -- 1-19 = uitrusting (tassen 20+ regelt de "bags changed"-basis)
 
 local function InvID(slot)
@@ -103,7 +128,8 @@ end
 -- Weggooien en aantrekken in de log (Johan, 2026-12-13: een blauw item verdween 13 seconden na
 -- de loot, zonder vendor of bank, en geen log zei hoe). Alleen loggen, niets tegenhouden.
 local askedDestroy        -- { name, t }: WoW vroeg "Destroy ...?" (DELETE_ITEM_CONFIRM)
-local lastDestroy = 0     -- GetTime() van het laatste vernietigde item
+local destroyedName
+local lastDestroy = -10     -- GetTime() van het laatste vernietigde item
 local gearOn, gearOff = {}, {} -- wisselingen van dit moment, één logregel (een set = 12+ vakken)
 
 -- Wie DeleteCursorItem aanriep: de eerste addon in de stack (niet deze hook of ns.Try), anders WoW
@@ -128,7 +154,7 @@ local function OnDestroy()
 	local now = GetTime()
 	local asked = askedDestroy and now - askedDestroy.t < 15 and askedDestroy.name or nil
 	askedDestroy = nil
-	lastDestroy = now
+	lastDestroy, destroyedName = now, asked
 	Log("destroyed: " .. (asked and ("[" .. tostring(asked) .. "] after WoW's question") or "item on the cursor, no question from WoW")
 		.. " (by " .. Caller() .. ")")
 end
@@ -147,17 +173,61 @@ local function ItemName(id)
 	return ok and name or nil
 end
 
--- Waarom is een item helemaal uit je tassen? "sold"/"used" = spookje; nil + reden = gewoon weg.
+-- Bewaar alleen voor recente items aanwijzingen die na verdwijnen niet meer leesbaar zijn.
+local hints, turnedIn, pendingQuest = {}, {}, {}
+local function Duration(bag, slot)
+	if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return end
+	local data = C_TooltipInfo.GetBagItem(bag, slot)
+	for _, line in ipairs(data and data.lines or {}) do
+		-- Alleen een afzonderlijke duurregel, nooit cooldowns of de handelstermijn.
+		local text = (line.leftText or ""):match("^Duration:%s*(.+)")
+		if text then
+			local hours = tonumber(text:match("(%d+)%s*hr"))
+			local minutes = tonumber(text:match("(%d+)%s*min"))
+			local seconds = tonumber(text:match("(%d+)%s*sec"))
+			if not text:find("day") and (minutes or seconds) then
+				return GetTime() + (hours or 0)*3600 + (minutes or 0)*60 + (seconds or 0), seconds and 3 or 60
+			end
+		end
+	end
+end
+
+local function Remember(id, bag, slot)
+	if not slot then return end
+	local hint = hints[id] or {}
+	hints[id] = hint
+	if not hint.quest and C_Container.GetContainerItemQuestInfo then
+		local ok, q = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
+		if ok and q then
+			hint.quest = q.questID ~= 0 and q.questID or nil
+			if not hint.quest and q.isQuestItem and ns.QuestState then
+				local found, state = pcall(ns.QuestState, bag, slot, id, nil, true)
+				if found and state and state.quest then hint.quest = state.quest.questID end
+			end
+		end
+	end
+	if not hint.checked then
+		local ok, deadline, precision = pcall(Duration, bag, slot)
+		if ok then hint.checked, hint.deadline, hint.precision = true, deadline, precision end
+	end
+end
+
+-- Alleen de bijbehorende quest of een bevestigde verwijdering een specifieke reden geven.
 local function GoneWhy(id)
-	if FrameShown("MerchantFrame") then return "sold" end
-	for _, name in ipairs({ "BankFrame", "MailFrame", "TradeFrame", "AuctionFrame", "AuctionHouseFrame", "GuildBankFrame" }) do
+	for slot = 1, GEAR_SLOTS do
+		if InvID(slot) == id then return nil, "equipped" end
+	end
+	if GetTime() - lastDestroy < 3 and destroyedName and destroyedName == ItemName(id) then return "destroyed" end
+	local hint = hints[id]
+	if hint and hint.quest and turnedIn[hint.quest] and turnedIn[hint.quest] >= GetTime() then return "quest" end
+	for _, name in ipairs({ "BankFrame", "MailFrame", "AuctionFrame", "AuctionHouseFrame", "GuildBankFrame" }) do
 		if FrameShown(name) then return nil, name .. " open" end
 	end
 	if ns.bankOpen then return nil, "bank open" end
 	if ns.mail and ns.mail.busy then return nil, "mail busy" end
-	for slot = 1, GEAR_SLOTS do
-		if InvID(slot) == id then return nil, "equipped" end
-	end
+	if FrameShown("TradeFrame") then return "traded" end
+	if hint and hint.deadline and GetTime() >= hint.deadline - 2 and GetTime() <= hint.deadline + hint.precision then return "expired" end
+	if FrameShown("MerchantFrame") then return "sold" end
 	return "used"
 end
 
@@ -177,7 +247,7 @@ local function Track()
 	if not ns.DB then return end
 	local list = Recent()
 	if not list then return end
-	local counts, n, shape = CountAll()
+	local counts, n, shape, bagOf, slotOf = CountAll()
 	local before = lastCounts -- nil = eerste keer kijken: dan weten we niet waarom iets weg is
 	local onCursor = CursorID()
 	-- Gesplitst of opgepakt: de stapel is even kleiner, maar niet weg. Basis niet verlagen,
@@ -212,6 +282,7 @@ local function Track()
 				gear[#gear + 1] = id
 			else
 				PutFront(list, id)
+				hints[id] = nil
 				addedAt[id] = now
 			end
 		end
@@ -226,6 +297,7 @@ local function Track()
 	for i = #list, 1, -1 do
 		local id = list[i]
 		if counts[id] then
+			Remember(id, bagOf[id], slotOf[id])
 			if gone[id] then gone[id] = nil; Log("recent loot: " .. id .. " is back in your bags, no longer a ghost") end
 			inList[id] = true
 		elseif gone[id] then
@@ -237,7 +309,10 @@ local function Track()
 				local name = ItemName(id)
 				gone[id] = { k = why, n = before[id] or 1, name = name }
 				inList[id] = true
-				local what = why == "sold" and "sold" or (GetTime() - lastDestroy < 3 and "destroyed" or "used up")
+				if why == "used" and hints[id] and hints[id].quest then
+					pendingQuest[id] = { quest = hints[id].quest, untilTime = GetTime() + 3 }
+				end
+				local what = why == "used" and "used up" or why
 				Log("recent loot: " .. id .. " " .. (name and ("[" .. name .. "] ") or "") .. what
 					.. " (x" .. gone[id].n .. "), shown greyed out")
 			else
@@ -246,8 +321,13 @@ local function Track()
 			end
 		end
 	end
+	for id, p in pairs(pendingQuest) do
+		if not gone[id] or p.untilTime < GetTime() then pendingQuest[id] = nil end
+	end
+	for id in pairs(hints) do if not inList[id] or gone[id] then hints[id] = nil end end
+	for id in pairs(addedAt) do if not inList[id] then addedAt[id] = nil end end
 	for id in pairs(gone) do if not inList[id] then gone[id] = nil end end
-	if mini and mini:IsShown() and ns.MiniRefresh then ns.MiniRefresh() end
+	ns.MiniRefresh()
 end
 ns.MiniTrack = Track -- (tests)
 
@@ -269,7 +349,7 @@ local function GearSwap(slot)
 		for i = #list, 1, -1 do if list[i] == old then table.remove(list, i) end end
 		addedAt[old], fromGear[old] = nil, nil
 		Log("recent loot: " .. old .. " came from your gear, removed again")
-		if mini and mini:IsShown() and ns.MiniRefresh then ns.MiniRefresh() end
+		ns.MiniRefresh()
 	end
 end
 ns.MiniGearSwap = GearSwap -- (tests)
@@ -280,7 +360,8 @@ ns.MiniGearSwap = GearSwap -- (tests)
 
 -- Per tas een onzichtbaar ouder-frame met SetID(tas): WoW's knop leest de tas zelf
 -- (nooit b:SetBagID(), zie BagWindow.lua BagParent).
-local function BagParent(bag)
+local function BagParent(view, bag)
+	local bagParents, mini = view.parents, view.frame
 	local p = bagParents[bag]
 	if not p then
 		p = CreateFrame("Frame", nil, mini)
@@ -291,8 +372,14 @@ local function BagParent(bag)
 	return p
 end
 
-local function NewButton(i)
-	local b = CreateFrame("ItemButton", "CarefreeBagMini" .. i, mini, "ContainerFrameItemButtonTemplate")
+local function SmallCount(label)
+	if not label or type(label) == "function" then return end
+	local font = label:GetFont()
+	if font then label:SetFont(font, 9, "OUTLINE") end
+end
+
+local function NewButton(view, i)
+	local b = CreateFrame("ItemButton", view.prefix .. i, view.frame, "ContainerFrameItemButtonTemplate")
 	if InCombatLockdown() then
 		madeInCombat[b] = true
 		ns.Note("buttons", "recent loot button made during combat")
@@ -300,9 +387,26 @@ local function NewButton(i)
 	b:SetSize(ns.TILE, ns.TILE)
 	b.isCarefreeItem = true -- zelfde tooltip als in de grote tas (Data.lua)
 	b.isMini = true
-	b.multi = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-	b.multi:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
-	b.multi:SetTextColor(0.4, 0.85, 1)
+	if view ~= bar then ns.PrepareQuestClick(b) end
+	if view == bar then
+		b.isLootBar = true
+		-- Alleen de kwaliteitsrand, op maat van het kleine icoon.
+		local normal = b:GetNormalTexture()
+		if normal then normal:SetAlpha(0) end
+		if b.IconBorder and type(b.IconBorder) ~= "function" then
+			b.IconBorder:ClearAllPoints()
+			b.IconBorder:SetAllPoints(b)
+		end
+		SmallCount(b.Count or _G[b:GetName() .. "Count"])
+		b:EnableMouseWheel(true)
+		b:SetScript("OnMouseWheel", function(self, delta)
+			if IsShiftKeyDown() and ns.StockWheel and self.group then ns.StockWheel(self, delta) end
+		end)
+	else
+		b.multi = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+		b.multi:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+		b.multi:SetTextColor(0.4, 0.85, 1)
+	end
 	-- Zelfde rechtsklik als in de grote tas (BagWindow.lua NewItemButton): tas wisselen,
 	-- alle stapels bij mail of trade. Geen velden op de knop zetten tijdens de klik (taint).
 	b:HookScript("PreClick", function(self, button)
@@ -329,15 +433,21 @@ end
 
 -- Alle vakjes vooraf maken, buiten gevecht (zie WarmButtons in BagWindow.lua: vakjes uit een
 -- gevecht gaven "UseContainerItem geblokkeerd").
-local function WarmMini()
+local function WarmView(view)
+	local buttons, mini = view.buttons, view.frame
 	if not mini or InCombatLockdown() then return end
 	local made = #buttons < MAX
-	for i = #buttons + 1, MAX do buttons[i] = NewButton(i) end
-	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do BagParent(bag) end
+	for i = #buttons + 1, MAX do buttons[i] = NewButton(view, i) end
+	for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do BagParent(view, bag) end
 	local keyBag = ns.KeyringBag and ns.KeyringBag()
-	if keyBag then BagParent(keyBag) end
+	if keyBag then BagParent(view, keyBag) end
 	-- Ingelogd in een gevecht: het venster stond al open zonder vakjes. Nu alsnog vullen.
 	if made and mini:IsShown() then ns.MiniRefresh() end
+end
+
+local function WarmMini()
+	WarmView(window)
+	WarmView(bar)
 end
 
 -- Alle stapels van één item bij elkaar (zoals de grote tas met "stapels samen").
@@ -360,11 +470,11 @@ local function Groups()
 end
 
 
-local function Setup(b, g)
+local function Setup(view, b, g)
 	local e = g.rep
 	local info = e.info
 	b.group = g
-	local parent = BagParent(e.bag)
+	local parent = BagParent(view, e.bag)
 	if b:GetParent() ~= parent then b:SetParent(parent) end
 	b:SetID(e.slot)
 	pcall(ClearItemButtonOverlay, b)
@@ -375,10 +485,13 @@ local function Setup(b, g)
 	b.count = e.count -- splitsen gaat per stapel (zie BagWindow.lua)
 	SetItemButtonDesaturated(b, info.isLocked)
 	if ns.StockBadge then pcall(ns.StockBadge, b, g) end
-	if ns.QuestMark then pcall(ns.QuestMark, b, g) end
+	if view ~= bar and ns.QuestMark then pcall(ns.QuestMark, b, g) end
+	ns.UpdateQuestClick(b)
 	pcall(b.UpdateJunkItem, b, info.quality, info.hasNoValue)
 	pcall(b.UpdateCooldown, b, info.iconFileID)
-	if #g.slots > 1 then b.multi:SetText(#g.slots .. "x"); b.multi:Show() else b.multi:Hide() end
+	if b.multi then
+		if #g.slots > 1 then b.multi:SetText(#g.slots .. "x"); b.multi:Show() else b.multi:Hide() end
+	end
 	b:Show()
 	return HideNewLook(b)
 end
@@ -387,8 +500,7 @@ end
 -- Spookjes: verkocht of opgebruikt (geen echte tasplek meer, dus een gewone knop)
 ---------------------------------------------------------------------------
 
-local ghosts = {}
-ns.miniGhosts = ghosts -- (tests)
+ns.miniGhosts = window.ghosts -- (tests)
 local lastHover -- laatst aangewezen spookje (log alleen bij verandering)
 local MARK = { sold = "Interface\\Buttons\\UI-GroupLoot-Coin-Up", used = "Interface\\Buttons\\UI-GroupLoot-Pass-Up" }
 
@@ -419,12 +531,14 @@ local function BuyBack(id)
 end
 ns.MiniBuyBack = BuyBack -- (tests)
 
-local function NewGhost(i)
+local function NewGhost(view, i)
+	local mini = view.frame
 	local gb = CreateFrame("Button", nil, mini)
 	gb:SetSize(ns.TILE, ns.TILE)
 	gb.icon = gb:CreateTexture(nil, "ARTWORK")
 	gb.icon:SetAllPoints(gb)
 	gb.countText = gb:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+	if view == bar then SmallCount(gb.countText) end
 	gb.countText:SetPoint("BOTTOMRIGHT", gb, "BOTTOMRIGHT", -3, 3)
 	-- Klein icoontje linksonder: het item zelf moet herkenbaar blijven (Johan, 2026-12-10).
 	gb.mark = gb:CreateTexture(nil, "OVERLAY")
@@ -443,8 +557,9 @@ local function NewGhost(i)
 			GameTooltip:AddLine(T("Sold"), 1, 0.82, 0)
 			if FrameShown("MerchantFrame") then GameTooltip:AddLine(T("Right-click: buy back"), 0.4, 0.85, 1) end
 		else
-			GameTooltip:AddLine(T("Used up"), 1, 0.82, 0)
-			GameTooltip:AddLine(T("No longer in your bags: used, read, turned in or destroyed."), 1, 1, 1, true)
+			local reason = { quest = T("Turned in for a quest"), destroyed = T("Destroyed"),
+				traded = T("Traded"), expired = T("Probably expired") }
+			GameTooltip:AddLine(reason[self.kind] or T("No longer in your bags"), 1, 0.82, 0)
 		end
 		GameTooltip:Show()
 		-- Log: per spookje één keer (niet bij elke keer aanwijzen)
@@ -459,7 +574,7 @@ local function NewGhost(i)
 		if button == "RightButton" and self.kind == "sold" and self.itemID then BuyBack(self.itemID) end
 	end)
 	gb:Hide()
-	ghosts[i] = gb
+	view.ghosts[i] = gb
 	return gb
 end
 
@@ -469,7 +584,7 @@ local function SetupGhost(gb, id, info)
 	gb.icon:SetTexture(icon)
 	gb.name = info.name
 	if gb.icon.SetDesaturated then gb.icon:SetDesaturated(true) end
-	if gb.icon.SetAlpha then gb.icon:SetAlpha(0.75) end -- grijs maar herkenbaar
+	if gb.icon.SetAlpha then gb.icon:SetAlpha(gb:GetParent() == bar.frame and 1 or 0.75) end
 	gb.countText:SetText((info.n or 1) > 1 and tostring(info.n) or "")
 	gb.mark:SetTexture(MARK[info.k] or MARK.used)
 	gb:Show()
@@ -487,18 +602,10 @@ local function Place(n)
 	end
 end
 
-function ns.MiniRefresh()
-	if not mini or not mini:IsShown() then return end
-	if not ns.DB.enabled then
-		Log("recent loot: hidden, CarefreeBag is off")
-		mini:Hide()
-		return
-	end
-	local n = ns.MiniSlots()
-	Place(n)
+local function Render(view, n, byID)
+	local buttons, slotTiles, ghosts = view.buttons, view.tiles, view.ghosts
 	local list = Recent() or {}
 	local gone = Gone()
-	local byID = Groups()
 	local ids, used, nGhost = {}, 0, 0
 	local hidNew, hidWhat = 0, {}
 	local isGhost = {} -- [vakje] = true als daar een spookje staat
@@ -510,8 +617,8 @@ function ns.MiniRefresh()
 			local b = buttons[used]
 			if b then
 				b:ClearAllPoints()
-				b:SetPoint("TOPLEFT", slotTiles[used], "TOPLEFT", 0, 0)
-				local was = Setup(b, g)
+				b:SetAllPoints(slotTiles[used])
+				local was = Setup(view, b, g)
 				if #was > 0 then
 					hidNew = hidNew + 1
 					for _, k in ipairs(was) do hidWhat[k] = true end
@@ -522,9 +629,13 @@ function ns.MiniRefresh()
 			used = used + 1
 			nGhost = nGhost + 1
 			isGhost[used] = true
-			local gb = ghosts[used] or NewGhost(used)
+			local gb = ghosts[used] or NewGhost(view, used)
 			gb:ClearAllPoints()
-			gb:SetPoint("TOPLEFT", slotTiles[used], "TOPLEFT", 0, 0)
+			gb:SetAllPoints(slotTiles[used])
+			if view == bar then
+				local markSize = slotTiles[used]:GetWidth() * 0.45
+				gb.mark:SetSize(markSize, markSize)
+			end
 			SetupGhost(gb, id, gone[id])
 			ids[#ids + 1] = id .. "(" .. gone[id].k .. ")"
 		end
@@ -538,14 +649,14 @@ function ns.MiniRefresh()
 	if used > nGhost and #buttons == 0 then ns.Note("recent loot", "items not shown: buttons not made yet (combat)") end
 	-- Alleen loggen als het aantal (gevuld/grijs) verandert, geen regel per loot.
 	local shownKey = #ids .. "/" .. nGhost
-	if shownKey ~= shownN then
-		shownN = shownKey
+	if shownKey ~= view.shownN then
+		view.shownN = shownKey
 		Log("recent loot: " .. #ids .. " of " .. n .. " slots filled" .. (nGhost > 0 and (", " .. nGhost .. " greyed out") or "")
 			.. (#ids > 0 and (" (" .. table.concat(ids, ",") .. ")") or ""))
 	end
 	-- WoW's "nieuw"-effect verborgen: alleen loggen als het aantal verandert (geen regel per verversing).
-	if hidNew ~= lastHidNew then
-		lastHidNew = hidNew
+	if hidNew ~= view.lastHidNew then
+		view.lastHidNew = hidNew
 		if hidNew > 0 then
 			local what = {}
 			for k in pairs(hidWhat) do what[#what + 1] = k end
@@ -553,9 +664,51 @@ function ns.MiniRefresh()
 			Log("recent loot: hid new-item glow (" .. table.concat(what, ",") .. ") on " .. hidNew .. " slots")
 		end
 	end
-	if ns.needInfo and not mini.infoRetry then
-		mini.infoRetry = true
-		C_Timer.After(1, function() mini.infoRetry = nil; ns.MiniRefresh() end)
+end
+
+-- Eén muiscontrole voor de hele balk, ook in de ruimte tussen de knoppen.
+local function UpdateLootFade(f, elapsed)
+	local now = GetTime()
+	if elapsed and bar.nextUpdate and now < bar.nextUpdate then return end
+	bar.nextUpdate = now + 0.04
+	local over = f:IsMouseOver() and true or false
+	if over ~= bar.hover then
+		bar.hover = over
+		f.title:SetShown(over)
+		bar.leftAt = not over and now or nil
+	end
+	local blend = over and 0 or (bar.leftAt and math.min(1, (now - bar.leftAt) / RETURN_TIME) or 1)
+	for i = 1, bar.count do
+		local b, ghost = bar.buttons[i], bar.ghosts[i]
+		if b and b.group then
+			local age = LootAge(b.group.itemID, now)
+			local fade = math.min(1, math.max(0, (age - FADE_AFTER) / FADE_TIME))
+			b:SetAlpha(1 - (1 - MIN_ALPHA) * fade * blend)
+		elseif ghost and ghost.itemID then
+			ghost:SetAlpha(1 - (1 - MIN_ALPHA) * blend)
+		end
+	end
+end
+
+local retry
+function ns.MiniRefresh()
+	if not ns.DB or not ns.DB.enabled then return end
+	local floating = mini and mini:IsShown()
+	local docked = bar.frame and bar.frame:IsShown()
+	if not floating and not docked then return end
+	local groups = Groups()
+	if floating then
+		local n = ns.MiniSlots()
+		Place(n)
+		Render(window, n, groups)
+	end
+	if docked then
+		Render(bar, bar.count, groups)
+		UpdateLootFade(bar.frame)
+	end
+	if ns.needInfo and not retry then
+		retry = true
+		C_Timer.After(1, function() retry = nil; ns.MiniRefresh() end)
 	end
 end
 
@@ -579,6 +732,149 @@ local function FirstPos()
 		mini:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 420)
 	end
 	SavePos()
+end
+
+local function InitView(view, f)
+	view.frame = f
+	for i = 1, MAX do
+		local t = CreateFrame("Frame", nil, f)
+		t:SetSize(ns.TILE, ns.TILE)
+		if view == window then
+			t.tex = t:CreateTexture(nil, "BACKGROUND")
+			t.tex:SetAllPoints(t)
+			t.tex:SetTexture(ns.SLOT_TEX)
+			t:EnableMouse(true)
+		end
+		t:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(T("Recent loot"))
+			GameTooltip:AddLine(T("New items appear here."), 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		view.tiles[i] = t
+	end
+	-- Shift + muiswiel op een item = "Keep N", net als in de grote tas (Stock.lua).
+	if view == bar then return end
+	f:EnableMouseWheel(true)
+	f:SetScript("OnMouseWheel", function(_, delta)
+		if not (IsShiftKeyDown and IsShiftKeyDown() and ns.StockWheel) then return end
+		for _, b in ipairs(view.buttons) do
+			if b:IsShown() and b.group and b:IsMouseOver() then ns.StockWheel(b, delta); return end
+		end
+	end)
+end
+
+-- De rugzak bepaalt de hoogte. Meet de buitenste rand in dezelfde schaal,
+-- ook als de sleutelring smaller is of een eigen schaal heeft.
+local function PanelBounds(slots)
+	local bag = MainMenuBarBackpackButton
+	local x, y = bag:GetCenter()
+	local height, scale = bag:GetHeight(), bag:GetEffectiveScale()
+	local side, width = nil, 0
+	for _, slot in ipairs(slots) do
+		local a, b = slot:GetCenter()
+		local k = slot:GetEffectiveScale() / scale
+		local dx = a*k - x
+		local direction = dx < 0 and -1 or 1
+		if math.abs(b*k - y) > height/2 or (side and side ~= direction) then return end
+		side = direction
+		width = math.max(width, math.abs(dx) + slot:GetWidth()*k/2 - bag:GetWidth()/2)
+	end
+	if width >= 32 and height >= 24 then return side, width, height end
+end
+
+local function BuildLootBar()
+	local f = CreateFrame("Frame", "CarefreeBagLootBar", MainMenuBarBackpackButton, "BackdropTemplate")
+	f:Hide()
+	f:SetFrameStrata("MEDIUM")
+	f:SetFrameLevel(MainMenuBarBackpackButton:GetFrameLevel() + 2)
+	f:EnableMouse(false)
+	-- Dek de tasvakjes af tot onder de rand, maar laat de ronde hoeken vrij.
+	local function Fill(x, y)
+		local bg = f:CreateTexture(nil, "BACKGROUND")
+		bg:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+		bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -x, y)
+		bg:SetColorTexture(0.085, 0.065, 0.055, 1)
+	end
+	Fill(4, 2)
+	Fill(2, 4)
+	-- Een doorlopende rand zonder het middenstuk van de actiebalk.
+	if f.SetBackdrop then
+		f:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 10 })
+		f:SetBackdropBorderColor(0.75, 0.64, 0.47, 1)
+	end
+	local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	title:SetPoint("BOTTOM", f, "TOP", 0, 5)
+	title:SetJustifyH("CENTER")
+	title:SetWordWrap(false)
+	title:SetTextColor(1, 0.82, 0)
+	local font, size = title:GetFont()
+	if font then title:SetFont(font, size, "OUTLINE") end
+	title:SetShadowOffset(0, 0)
+	title:SetText(T("Recent loot"))
+	f.title = title
+	title:Hide()
+	bar.hover = false
+	f:SetScript("OnUpdate", UpdateLootFade)
+	f:SetScript("OnHide", function()
+		bar.hover, bar.leftAt = false, nil
+		title:Hide()
+	end)
+	InitView(bar, f)
+	WarmView(bar)
+end
+
+local function LootMetrics(width, height, n)
+	local available = width - 16
+	local size = math.floor(math.min(height - 10, MainMenuBarBackpackButton:GetWidth() - 8, available))
+	local capacity = math.floor((available + 6)/(size + 6))
+	return math.min(MAX, n + 1, capacity), size, available
+end
+
+function ns.LootPreviewCount(slots)
+	if #slots > 0 then
+		local side, width, height = PanelBounds(slots)
+		if side then return LootMetrics(width, height, #slots) end
+	end
+	return #slots
+end
+
+local function LayoutLootBar(side, width, height, n)
+	local f = bar.frame
+	f:ClearAllPoints()
+	f:SetSize(width, height)
+	local left, right = "BOTTOMLEFT", "BOTTOMRIGHT"
+	f:SetPoint(side < 0 and right or left, MainMenuBarBackpackButton, side < 0 and left or right, 0, 0)
+	local pad = 8
+	local count, size, available = LootMetrics(width, height, n)
+	local bottom = math.floor((height - size) / 2)
+	bar.count = count
+	local step = (available - size) / math.max(1, bar.count - 1)
+	for i, tile in ipairs(bar.tiles) do
+		tile:ClearAllPoints()
+		if i <= bar.count then
+			local index = side < 0 and i - 1 or bar.count - i
+			tile:SetSize(size, size)
+			local x = bar.count == 1 and (width - size)/2 or pad + index * step
+			tile:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", math.floor(x + 0.5), bottom)
+		end
+		tile:SetShown(i <= bar.count)
+	end
+end
+
+function ns.ShowLootBar(slots)
+	if not slots then
+		if bar.frame then bar.frame:Hide() end
+		return
+	end
+	local side, width, height = PanelBounds(slots)
+	if not side then return false end
+	if not bar.frame then BuildLootBar() end
+	LayoutLootBar(side, width, height, #slots)
+	bar.frame:Show()
+	ns.MiniRefresh()
+	return true
 end
 
 local function Build()
@@ -611,30 +907,7 @@ local function Build()
 		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
 		close:SetScript("OnClick", function() ns.MiniSetOpen(false, "X button") end)
 	end
-	for i = 1, MAX do
-		local t = CreateFrame("Frame", nil, f)
-		t:SetSize(ns.TILE, ns.TILE)
-		t.tex = t:CreateTexture(nil, "BACKGROUND")
-		t.tex:SetAllPoints(t)
-		t.tex:SetTexture(ns.SLOT_TEX)
-		t:EnableMouse(true)
-		t:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(T("Recent loot"))
-			GameTooltip:AddLine(T("New items appear here."), 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		t:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		slotTiles[i] = t
-	end
-	-- Shift + muiswiel op een item = "Keep N", net als in de grote tas (Stock.lua).
-	f:EnableMouseWheel(true)
-	f:SetScript("OnMouseWheel", function(_, delta)
-		if not (IsShiftKeyDown and IsShiftKeyDown() and ns.StockWheel) then return end
-		for _, b in ipairs(buttons) do
-			if b:IsShown() and b.group and b:IsMouseOver() then ns.StockWheel(b, delta); return end
-		end
-	end)
+	InitView(window, f)
 	f:SetScript("OnShow", function() ns.MiniRefresh() end)
 	f:Hide()
 	local p = ns.DB.miniPos
@@ -652,24 +925,38 @@ function ns.MiniSetOpen(open, why)
 		if not mini then Build() end
 		if not ns.DB.enabled then Log("recent loot: not shown, CarefreeBag is off"); return end
 		if not mini.placed then FirstPos(); mini.placed = true end
-		if ch then ch.miniOpen = true end
+		if ch and why ~= "fallback" then ch.miniOpen = true end
 		if not mini:IsShown() then
 			local sw, sh = 0, 0
 			if GetPhysicalScreenSize then sw, sh = GetPhysicalScreenSize() end
 			Log(("recent loot: opened (%s), %d slots, screen %sx%s%s"):format(why or "?", ns.MiniSlots(), tostring(sw), tostring(sh),
 				InCombatLockdown() and ", in combat" or ""))
-			if why ~= "login" and why ~= "CarefreeBag on" and ns.StatsCount then ns.StatsCount("mo") end
+			if why ~= "fallback" and why ~= "login" and why ~= "CarefreeBag on" and ns.StatsCount then ns.StatsCount("mo") end
 		end
 		mini:Show()
 		ns.MiniRefresh()
 	else
-		if ch then ch.miniOpen = nil end
+		if ch then ch.miniOpen = nil; ch.dismissLootFallback = ns.lootFallback or nil end
 		if mini and mini:IsShown() then
 			Log("recent loot: closed (" .. (why or "?") .. ")")
 			mini:Hide()
 		end
 	end
 	if ns.MiniButtonState then ns.MiniButtonState() end
+	if ns.RefreshConfig then ns.RefreshConfig() end
+end
+
+-- Automatisch uitwijken verandert de opgeslagen keuze voor het losse venster niet.
+function ns.MiniFallback(active)
+	local ch = CharEntry()
+	if not ch then return end
+	if active and not ch.dismissLootFallback and not ns.MiniIsOpen() then
+		ns.MiniSetOpen(true, "fallback")
+	elseif not active and ns.lootFallback and not ch.miniOpen and mini then
+		mini:Hide()
+		if ns.MiniButtonState then ns.MiniButtonState() end
+	end
+	ns.lootFallback = active
 end
 
 function ns.MiniIsOpen() return mini ~= nil and mini:IsShown() end
@@ -688,11 +975,21 @@ function ns.ToggleMini(why)
 	ns.MiniSetOpen(not ns.MiniIsOpen(), why)
 end
 
+function ns.SetMiniSlots(n)
+	ns.DB.miniSlots = math.max(3, math.min(10, n))
+	Log("recent loot: " .. ns.DB.miniSlots .. " slots")
+	ns.MiniRefresh()
+	if ns.RefreshConfig then ns.RefreshConfig() end
+end
+
+
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 
 ns.OnEvent("PLAYER_LOGIN", "recent loot", function()
+	local ch = CharEntry()
+	loginTime, savedAges = GetTime(), (ch and ch.miniLootAges) or {}
 	SnapGear()
 	-- Na de rest van het opstarten (Start.lua bouwt de vensters in zijn eigen PLAYER_LOGIN).
 	C_Timer.After(1, function()
@@ -706,10 +1003,23 @@ ns.OnEvent("PLAYER_LOGIN", "recent loot", function()
 end)
 ns.OnEvent("BAG_UPDATE_DELAYED", "recent loot", function() Track() end)
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", "recent loot", function(_, slot) GearSwap(slot) end)
+ns.OnEvent("QUEST_TURNED_IN", "recent loot", function(_, quest)
+	if not quest then return end
+	local now = GetTime()
+	for q, untilTime in pairs(turnedIn) do if untilTime < now then turnedIn[q] = nil end end
+	turnedIn[quest] = now + 3
+	local gone = Gone()
+	for id, p in pairs(pendingQuest) do
+		if p.quest == quest and p.untilTime >= now and gone[id] then
+			gone[id].k, pendingQuest[id] = "quest", nil
+			ns.MiniRefresh()
+		end
+	end
+end)
 ns.OnEvent("DELETE_ITEM_CONFIRM", "recent loot", function(_, name) askedDestroy = { name = name, t = GetTime() } end)
 if DeleteCursorItem then hooksecurefunc("DeleteCursorItem", function() ns.Try("destroy log", OnDestroy) end) end
 for _, ev in ipairs({ "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
-	ns.OnEvent(ev, "recent loot", function() if mini and mini:IsShown() then ns.MiniRefresh() end end)
+	ns.OnEvent(ev, "recent loot", function() ns.MiniRefresh() end)
 end
 for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "BAG_UPDATE_DELAYED" }) do
 	ns.OnEvent(ev, "recent loot buttons", WarmMini)

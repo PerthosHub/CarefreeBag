@@ -104,43 +104,29 @@ check(CarefreeBagFrame.free == nil and CarefreeBagFrame.freeBar.text.text:find("
 
 -- mail
 MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
-check(CarefreeBagMailPanel and CarefreeBagMailPanel:IsShown(), "postpaneel bij mailbox")
-check(CarefreeBagMailPanel.text:GetText():find("voortaan automatisch") and CarefreeBagMailPanel.send.text == "Ja, altijd", "eerste keer: vraag of post voortaan altijd zonder vragen mag")
-CarefreeBagMailPanel.skip:Fire("OnClick"); RunTimers()
-check(CarefreeBagDB.mailAlwaysAuto == false and #SENT == 0, "Nee, vraag het: niets verstuurd, per groep vragen")
-print(CarefreeBagMailPanel.text:GetText())
-local txt = CarefreeBagMailPanel.text:GetText()
-check(txt:find("Wil je alles uit |cffffd100Naar AH|r versturen naar |cff66ccffThrall%-Stormrage|r%?") and txt:find("Linen") and txt:find("Daarna: BoE"), "vraag per categorie: eerst Naar AH, daarna BoE")
-check(not txt:find("Hearthstone"), "verborgen gaat niet mee")
-check(CarefreeBagMailPanel.skip:IsShown() and CarefreeBagMailPanel.send.text == "Ja, versturen", "knoppen Ja, versturen / Overslaan")
-CarefreeBagMailPanel.send:Fire("OnClick"); RunTimers()
+check(not CarefreeBagMailPanel:IsShown() and #SENT == 0 and #ATTACHED == 0, "handmatig laat de mailbox met rust")
+NS.SetMailMode("ah", "send")
+NS.SetMailMode("boe", "send")
+E("MAIL_CLOSED"); MailFrame.shown = true; E("MAIL_SHOW")
 check(#SENT == 1 and SENT[1].to == "Thrall-Stormrage" and SENT[1].n == 2, "mail 1: 2x linen naar Thrall-Stormrage: " .. tostring(SENT[1] and SENT[1].to))
 check(SENT[1].body == "" and SENT[1].subj:find("^CarefreeBag: "), "mail zonder tekst, onderwerp CarefreeBag")
 E("MAIL_SEND_SUCCESS"); RunTimers()
-check(#SENT == 1, "na Naar AH stopt hij en vraagt hij de volgende")
-txt = CarefreeBagMailPanel.text:GetText()
-check(txt:find("alles uit |cffffd100BoE|r versturen naar |cff66ccffJaina%-Proudmoore") and txt:find("Green BoE"), "vraag 2: BoE naar Jaina")
-CarefreeBagMailPanel.send:Fire("OnClick"); RunTimers()
 check(#SENT == 2 and SENT[2].to == "Jaina-Proudmoore" and SENT[2].n == 1, "mail 2: BoE naar Jaina-Proudmoore")
 E("MAIL_SEND_SUCCESS"); RunTimers()
 check(not LOG[#LOG]:find("fout"), "geen fout")
 local done = false; for _, l in ipairs(LOG) do if l:find("alle post is verstuurd") then done = true end end
 check(done, "klaar-melding")
--- overslaan
-BAGS[1][2] = { itemID = 1000, count = 1 }; BAGS[0][15] = { itemID = 2589, count = 3 }; E("BAG_UPDATE_DELAYED")
-E("MAIL_CLOSED"); MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
-check(CarefreeBagMailPanel.text:GetText():find("^Wil je alles uit |cffffd100Naar AH"), "nieuw bezoek: weer eerst Naar AH")
-CarefreeBagMailPanel.skip:Fire("OnClick"); RunTimers()
-check(#SENT == 2 and CarefreeBagMailPanel.text:GetText():find("^Wil je alles uit |cffffd100BoE"), "overslaan: niets verstuurd, door naar BoE")
-BAGS[0][15] = nil; E("BAG_UPDATE_DELAYED")
-
 -- stapmodus na blokkade
 BAGS[1][2] = { itemID = 1000, count = 1 }
-E("BAG_UPDATE_DELAYED")
-CarefreeBagMailPanel.send:Fire("OnClick"); E("ADDON_ACTION_BLOCKED", "CarefreeBag", "SendMail()"); RunTimers()
-check(CarefreeBagMailPanel.send.text == "Verstuur deze mail" or CarefreeBagMailPanel.send.text == "Volgende inpakken", "na blokkade: klikmodus voor dit bezoek (" .. tostring(CarefreeBagMailPanel.send.text) .. ")")
-E("MAIL_CLOSED"); MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
-check(CarefreeBagMailPanel.send.text == "Ja, versturen" and CarefreeBagDB.mailStep == nil, "volgend bezoek: weer automatisch")
+local send = SendMail
+SendMail = function() DRIVER:Fire("OnEvent", "ADDON_ACTION_BLOCKED", "CarefreeBag", "SendMail()") end
+E("MAIL_CLOSED"); MailFrame.shown = true; E("MAIL_SHOW")
+check(CarefreeBagMailPanel.send.text == "Verstuur deze mail" and #SENT == 2, "blokkade geeft klikmodus")
+SendMail = send
+CarefreeBagMailPanel.send:Fire("OnClick")
+check(#SENT == 3, "klik verstuurt eenmaal")
+E("MAIL_CLOSED"); MailFrame.shown = true; E("MAIL_SHOW")
+check(not NS.mail.step, "volgend bezoek weer automatisch")
 
 -- blokkade: context in de foutmelding (gaat zo ook mee in de statistieken; WoW zegt vaak alleen UNKNOWN())
 MerchantFrame = MerchantFrame or CreateFrame("Frame", "MerchantFrame"); MerchantFrame:Show()
@@ -269,6 +255,7 @@ C_ActionBar = { ShouldShowKeyring = function() return true end }
 ITEMS[9000] = { name = "Key to Searing Gorge", quality = 1, stack = 1, bind = 1, icon = 10 }
 BAGS[-2] = { n = 6, [1] = { itemID = 9000, count = 1, bound = true } }
 CarefreeBagDB.fixedOn.keys = true; E("BAG_UPDATE_DELAYED"); RunTimers()
+CarefreeBagCategory1:Fire("OnClick", "LeftButton"); RunTimers()
 local keyHdr; for _, f in ipairs(ALLFRAMES) do if type(f.text)=="string" and H(f.text) == "Sleutels" and f.shown then keyHdr = f end end
 check(keyHdr, "groep Sleutels uit de keyring")
 check(CarefreeBagFrame.freeBar.total == 26, "keyring telt niet mee in vrije vakjes: totaal " .. tostring(CarefreeBagFrame.freeBar.total))
@@ -281,7 +268,7 @@ CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
 local w = CarefreeBagFrame.w
 check(w == CarefreeBagDB.maxCols * 41 - 4 + 32, "venster is precies de ingestelde breedte: " .. w)
 check(w <= 16 * 41 - 4 + 32, "maar niet breder dan max 16 kolommen")
-check(CarefreeBagFrame.scrollMax > 0 and CarefreeBagFrame.scrollHint:IsShown(), "daarna scrollen (scrollMax " .. CarefreeBagFrame.scrollMax .. ")")
+check(CarefreeBagFrame.scrollMax > 0 and CarefreeBagFrame.scrollBar:IsShown(), "daarna scrollen (scrollMax " .. CarefreeBagFrame.scrollMax .. ")")
 -- nieuwe items: WoW's eigen rand (UpdateNewItem), geen eigen gloed meer; markering weg bij sluiten
 REMOVED = 0; C_NewItems = { IsNewItem = function() return true end, RemoveNewItem = function() REMOVED = REMOVED + 1 end }
 local updNew = 0
@@ -303,11 +290,13 @@ local qh; for _, f in ipairs(ALLFRAMES) do if type(f.text)=="string" and H(f.tex
 check(qh, "Nederlandse kop 'Sleutels'")
 -- op je bank-alt zelf: niets naar jezelf sturen
 MY_SURNAME = "Stormrage"
+local sentBefore = #SENT
+BAGS[0][15] = { itemID = 2589, count = 5 }
 MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
-check(not CarefreeBagMailPanel.text.text:find("Thrall.Stormrage"), "op Thrall Stormrage: niets naar jezelf")
+check(#SENT == sentBefore, "op Thrall Stormrage: niets naar jezelf")
 E("MAIL_CLOSED"); MY_SURNAME = nil; BAGS[0][15] = { itemID = 2589, count = 5 }; E("BAG_UPDATE_DELAYED")
 MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
-check(CarefreeBagMailPanel.text.text:find("Thrall.Stormrage"), "op Thrall Frostwolf: wel naar Thrall Stormrage")
+check(#SENT > sentBefore and SENT[#SENT].to == "Thrall-Stormrage", "op Thrall Frostwolf: wel naar Thrall Stormrage")
 E("MAIL_CLOSED")
 print("lastError:", CarefreeBagDB.lastError)
 local miss = {}; for k in pairs(MISSING) do miss[#miss+1] = k end; table.sort(miss)

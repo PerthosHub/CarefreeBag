@@ -1,23 +1,15 @@
 -- CarefreeBag: BlizzBagBar.lua
--- De tassenbalk van WoW zelf (issue #4, deel B):
---  * dunne vulbalk onderin de echte rugzakknop: links -> rechts, groen -> rood (alleen gewone vakjes;
---    reagent-tas en beroepstassen tellen niet mee). Optie DB.bagFill, standaard aan.
---  * de andere tasvakjes verbergen (per karakter: ch.hideBagSlots) zolang het CFB-venster dicht is;
---    tassen open = hele balk zichtbaar. Retail: WoW's eigen inklap-pijltje (CVar expandBagBar).
---    Forever/Classic: geen werkend pijltje, dus de vakjes, sleutelring en balk-achtergrond zelf.
---  * eenmalige vraag per karakter, alleen als je je UI al hebt aangepast (eigen Edit Mode-layout
---    of een balk-addon). Standaard-UI = niet vragen (anders ontstaat er een gat). Al ingeklapt = niet vragen.
--- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
+-- Blizzard, alleen rugzak of recente loot op de bestaande tasposities.
 local ADDON, ns = ...
 -- uit eerdere bestanden:
-local Log, T = ns.Log, ns.T
+local Log = ns.Log
 
 local NUM_BAGS = NUM_BAG_SLOTS or 4 -- gewone tasvakken 1 t/m 4 (0 = rugzak); reagent-tas = 5 telt niet mee
 local BAR_ADDONS = { "Bartender4", "Dominos", "ElvUI", "Tukui", "NDui", "RealUI", "SpartanUI", "LUI", "KkthnxUI", "GW2_UI" }
 
 local fill          -- de vulbalk op de rugzakknop
 local slotsHidden = false -- nu verborgen door ons (bij het opstarten: zie SetupBagBar)
-local pending = nil -- in gevecht gevraagd: na het gevecht toepassen (true/false)
+local pending -- na het gevecht opnieuw bepalen
 
 ---------------------------------------------------------------------------
 -- Hulpjes
@@ -64,9 +56,30 @@ local function ClassicSlots()
 	return list
 end
 
-local function WantHidden()
+-- Ook als de knoppen transparant zijn, zijn hun schermposities nog bruikbaar.
+function ns.PreviewBagSlots()
+	local bag, slots, dx = MainMenuBarBackpackButton, {}, {}
+	local x = bag and bag:GetCenter()
+	if not x then return slots, -1 end
+	for _, slot in ipairs(ClassicSlots()) do
+		local a = slot:GetCenter()
+		if a and slot:GetWidth() > 0 and (slot:IsVisible() or slotsHidden) then
+			local delta = a * slot:GetEffectiveScale() - x * bag:GetEffectiveScale()
+			if math.abs(delta) > 1 then
+				dx[slot] = delta
+				slots[#slots+1] = slot
+			end
+		end
+	end
+	table.sort(slots, function(a, b) return math.abs(dx[a]) > math.abs(dx[b]) end)
+	return slots, slots[1] and dx[slots[1]] > 0 and 1 or -1
+end
+
+function ns.BagBarMode()
 	local ch = ns.CharEntry()
-	return ch and ch.hideBagSlots == true
+	if ch and ch.bagBarMode then return ch.bagBarMode end
+	if ch and ch.hideBagSlots ~= nil then return ch.hideBagSlots and "backpack" or "blizzard" end
+	return ns.DB.defaultBagBar or "blizzard"
 end
 
 ---------------------------------------------------------------------------
@@ -178,10 +191,8 @@ local hooked = {}        -- [frame] = true: OnShow-hook gezet
 -- 2026-11-20). Die maken we onzichtbaar met alpha (niet Hide), zodat Edit Mode en de layout
 -- van WoW er niet van in de war raken. Alleen kind-frames zonder naam, zichtbaar en zo groot als
 -- een vakje: het Edit Mode-selectiekader (verborgen) en de rugzak blijven met rust.
-local art -- { region of frame, ... }, verzameld zodra er iets gevonden is
 local NONE = {}
 local function BarArt()
-	if art then return art end
 	local bar = BagsBar
 	if not bar or not CharacterBag0Slot or not CharacterBag0Slot.GetParent then return NONE end
 	-- alleen als de vakjes echt in deze balk zitten (direct of via BagSlotCluster)
@@ -193,30 +204,56 @@ local function BarArt()
 	if not inBar then return NONE end
 	local list = {}
 	for _, r in ipairs({ bar:GetRegions() }) do list[#list + 1] = r end
-	for _, c in ipairs({ bar:GetChildren() }) do
-		local named = c.GetName and c:GetName()
-		local w = c.GetWidth and c:GetWidth() or 0
-		if not named and c:IsShown() and w > 0 and w <= 64 then list[#list + 1] = c end
+	-- WoW kan de vakachtergronden pas na de eerste layout toevoegen.
+	local function Backgrounds(parent)
+		for _, c in ipairs({ parent:GetChildren() }) do
+			local named = c.GetName and c:GetName()
+			local w = c.GetWidth and c:GetWidth() or 0
+			if not named and c:IsShown() and w > 0 and w <= 64 then list[#list + 1] = c end
+		end
 	end
-	if #list > 0 then art = list end -- leeg = later opnieuw proberen
+	Backgrounds(bar)
+	local parent = CharacterBag0Slot:GetParent()
+	if parent and parent ~= bar and parent.GetChildren then Backgrounds(parent) end
 	return list
 end
 
-local function SetBarArt(show)
+-- De eigen rand en achtergrond van de rugzak blijven staan. Een doorlopende
+-- balkrand hoort bij de tasvakjes en verdwijnt samen met die vakjes.
+local function BackpackArt(o)
+	local bag = MainMenuBarBackpackButton
+	if not bag or not o.GetCenter or not o.GetWidth then return false end
+	local x, y = o:GetCenter()
+	local bx, by = bag:GetCenter()
+	if not x or not bx then return false end
+	local scale = o.GetEffectiveScale and o:GetEffectiveScale() or 1
+	local k = bag:GetEffectiveScale()
+	return o:GetWidth()*scale <= bag:GetWidth()*k + 8
+		and math.abs(x*scale - bx*k) <= 3 and math.abs(y*scale - by*k) <= 3
+end
+
+local savedArt = {}
+local function SetBarArt(show, keepBackpack)
+	if show then
+		local count = 0
+		for o, alpha in pairs(savedArt) do
+			o:SetAlpha(alpha)
+			count = count + 1
+		end
+		wipe(savedArt)
+		return count
+	end
 	local list = BarArt()
 	for _, o in ipairs(list) do
-		if o.SetAlpha then o:SetAlpha(show and 1 or 0) end
+		if o.SetAlpha and not (keepBackpack and BackpackArt(o)) then
+			if savedArt[o] == nil then savedArt[o] = o.GetAlpha and o:GetAlpha() or 1 end
+			o:SetAlpha(0)
+		end
 	end
 	return #list
 end
 
 local function SetSlotsHidden(hide, quiet)
-	if InCombatLockdown() then
-		pending = hide
-		if not quiet then Log("bag slots: wait for end of combat") end
-		return
-	end
-	pending = nil
 	if hide == slotsHidden then return end
 	slotsHidden = hide
 	-- Terugzetten gaat altijd op dezelfde manier als het verbergen.
@@ -262,75 +299,92 @@ local function SetSlotsHidden(hide, quiet)
 	mode = hide and how or nil
 end
 
--- Hoe hoort de balk nu te staan? Verborgen alleen als je dat gekozen hebt, CFB aan staat en
--- het CFB-venster dicht is. Tassen open = hele balk zichtbaar (tassen + sleutelring).
--- Alleen iets doen als het verandert (en dan stil: openen/sluiten hoort niet in de log).
-function ns.UpdateBagSlots(quiet)
-	local hide = WantHidden() and ns.DB.enabled and not (ns.main and ns.main:IsShown()) or false
-	if hide == slotsHidden and pending == nil then return end
-	SetSlotsHidden(hide, quiet)
+-- Laat Blizzard de layout beheren. Transparante knoppen vangen geen klikken op.
+local covered = {}
+local function Restore()
+	if not next(covered) then return end
+	ns.ShowLootBar(nil)
+	SetBarArt(true)
+	for slot, saved in pairs(covered) do
+		slot:SetAlpha(saved.alpha)
+		slot:EnableMouse(saved.mouse)
+	end
+	wipe(covered)
 end
 
--- Vanuit de opties (en de vraag): per karakter.
-function ns.SetHideBagSlots(v)
+local function Positions()
+	local bag = MainMenuBarBackpackButton
+	if not bag or not bag:IsVisible() or (HasCollapse() and GetCV("expandBagBar") == "0") then return end
+	for _, name in ipairs(BAR_ADDONS) do
+		if IsLoaded(name) then return end
+	end
+	local x, y = bag:GetCenter()
+	if not x then return end
+	local scale = bag:GetEffectiveScale()
+	local slots, distance = {}, {}
+	for _, slot in ipairs(ClassicSlots()) do
+		if slot:IsVisible() and slot:GetAlpha() ~= 0 and slot:GetWidth() > 0 and slot:GetHeight() > 0 then
+			local a, b = slot:GetCenter()
+			if not a then return end
+			local k = slot:GetEffectiveScale()
+			distance[slot] = (a*k - x*scale)^2 + (b*k - y*scale)^2
+			slots[#slots + 1] = slot
+		end
+	end
+	if #slots == 0 then return end
+	table.sort(slots, function(a, b) return distance[a] > distance[b] end)
+	return slots
+end
+
+local function Cover(slots)
+	for _, slot in ipairs(slots) do
+		covered[slot] = { alpha = slot:GetAlpha() or 1, mouse = slot:IsMouseEnabled() ~= false }
+		slot:EnableMouse(false)
+		slot:SetAlpha(0)
+	end
+	SetBarArt(false, true)
+	return ns.ShowLootBar(slots)
+end
+
+-- Per karakter en per stand. Zonder voorkeur komen de Blizzard-tassen terug.
+function ns.ShowBagsOnOpen(choice)
+	local ch = ns.CharEntry()
+	return not ch or not ch.bagsOnOpen or ch.bagsOnOpen[choice] ~= false
+end
+
+function ns.SetShowBagsOnOpen(choice, show)
+	local ch = ns.CharEntry()
+	if not ch or (choice ~= "backpack" and choice ~= "recent") then return end
+	ch.bagsOnOpen = ch.bagsOnOpen or {}
+	ch.bagsOnOpen[choice] = show
+	if ns.BagBarMode() == choice then ns.UpdateBagSlots(true) end
+end
+
+function ns.UpdateBagSlots(quiet)
+	if InCombatLockdown() then pending = true; return end
+	local choice = ns.DB.enabled and ns.BagBarMode() or "blizzard"
+	Restore()
+	local showBags = ns.main and ns.main:IsShown() and ns.ShowBagsOnOpen(choice)
+	SetSlotsHidden(choice == "backpack" and not showBags, quiet)
+	local slots = choice == "recent" and Positions()
+	-- Bij de handelaar blijven de recent verkochte items bereikbaar.
+	if slots and (not showBags or (MerchantFrame and MerchantFrame:IsShown())) then
+		local ok, shown = pcall(Cover, slots)
+		if not ok or not shown then
+			Restore()
+			if not ok then Log("recent loot bar: " .. tostring(shown)) end
+			slots = nil
+		end
+	end
+	ns.MiniFallback(choice == "recent" and not slots)
+end
+
+function ns.SetBagBarMode(choice)
 	local ch = ns.CharEntry()
 	if not ch then return end
-	ch.hideBagSlots = v and true or false
-	Log("hide other bag slots: " .. tostring(ch.hideBagSlots))
+	ch.bagBarMode, ch.hideBagSlots, ch.dismissLootFallback = choice, nil, nil
+	Log("bag bar: " .. choice)
 	ns.UpdateBagSlots()
-end
-
----------------------------------------------------------------------------
--- Eenmalige vraag per karakter
----------------------------------------------------------------------------
-
--- Al ingeklapt/verborgen door jou of een andere addon (niet door ons).
-local function AlreadyCollapsed()
-	if HasCollapse() then return GetCV("expandBagBar") == "0" and not ns.DB.bagBarCollapsedByUs end
-	local slots = ClassicSlots()
-	return #slots > 0 and not slots[1]:IsShown() and not hiddenByUs[slots[1]]
-end
-
--- Heb je je UI al aangepast? Eigen Edit Mode-layout of een balk-addon.
-local function UICustomized()
-	if C_EditMode and C_EditMode.GetLayouts then
-		local ok, info = pcall(C_EditMode.GetLayouts)
-		local presets = (Enum and Enum.EditModePresetLayoutsMeta and Enum.EditModePresetLayoutsMeta.NumValues) or 2
-		if ok and info and info.activeLayout and info.activeLayout > presets then return true end
-	end
-	for _, name in ipairs(BAR_ADDONS) do
-		if IsLoaded(name) then return true end
-	end
-	return false
-end
-
-function ns.BagBarAsk()
-	local ch = ns.CharEntry()
-	if not ch or ch.hideBagSlots ~= nil or not ns.DB.enabled then return end
-	if AlreadyCollapsed() then
-		ch.hideBagSlots = true
-		Log("bag bar: bag slots already hidden, not asking")
-		return
-	end
-	if not UICustomized() then
-		Log("bag bar: standard layout, not asking")
-		return
-	end
-	if InCombatLockdown() then ns.bagBarAskLater = true; return end
-	if not StaticPopupDialogs or not StaticPopup_Show then return end
-	StaticPopupDialogs["CAREFREEBAG_BAGBAR"] = {
-		text = T("CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."),
-		button1 = YES or "Yes",
-		button2 = NO or "No",
-		OnAccept = function() ns.SetHideBagSlots(true) end,
-		OnCancel = function(_, _, reason)
-			if reason ~= "clicked" then return end
-			ns.SetHideBagSlots(false)
-		end,
-		timeout = 0, whileDead = true, hideOnEscape = false,
-	}
-	Log("bag bar: asking to hide the other bag slots")
-	StaticPopup_Show("CAREFREEBAG_BAGBAR")
 end
 
 ---------------------------------------------------------------------------
@@ -349,16 +403,35 @@ function ns.SetupBagBar()
 		end
 	end
 	ns.UpdateBagSlots()
-	-- CFB open = tassen en sleutelring zichtbaar, dicht = alleen de rugzak
+	-- Wisselen zodra de tas opent of sluit.
 	if ns.main and ns.main.HookScript then
 		ns.main:HookScript("OnShow", function() ns.UpdateBagSlots(true) end)
 		ns.main:HookScript("OnHide", function() ns.UpdateBagSlots(true) end)
 	end
-	C_Timer.After(8, function() ns.Try("bag bar question", ns.BagBarAsk) end)
 end
 
 ns.OnEvent("BAG_UPDATE_DELAYED", "backpack fill", function() ns.UpdateBackpackFill() end)
 ns.OnEvent("PLAYER_REGEN_ENABLED", "bag slots", function()
-	if pending ~= nil then pending = nil; ns.UpdateBagSlots(true) end -- stand van nu, niet van tijdens het gevecht
-	if ns.bagBarAskLater then ns.bagBarAskLater = nil; ns.BagBarAsk() end
+	if pending then pending = nil; ns.UpdateBagSlots(true) end -- stand van nu, niet van tijdens het gevecht
+end)
+
+-- Na Blizzards eigen layout- en merchant-updates de uiteindelijke stand lezen.
+local queued
+local function ScheduleBar()
+	if queued or ns.BagBarMode() ~= "recent" then return end
+	queued = true
+	C_Timer.After(0, function()
+		queued = nil
+		ns.Try("bag bar layout", ns.UpdateBagSlots, true)
+	end)
+end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "MERCHANT_SHOW", "MERCHANT_CLOSED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+	ns.OnEvent(event, "bag bar", ScheduleBar)
+end
+ns.OnEvent("PLAYER_LOGIN", "bag layout", function()
+	if BagBarExpandToggle and BagBarExpandToggle.HookScript then BagBarExpandToggle:HookScript("OnClick", ScheduleBar) end
+	for _, slot in ipairs(ClassicSlots()) do
+		slot:HookScript("OnShow", ScheduleBar)
+		slot:HookScript("OnHide", ScheduleBar)
+	end
 end)

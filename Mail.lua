@@ -1,5 +1,5 @@
 -- CarefreeBag: Mail.lua
--- Post naar je alts bij de mailbox (per groep, met of zonder vraag).
+-- Post naar je alts bij de mailbox (per groep, handmatig, bijvoegen of verzenden).
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 -- uit eerdere bestanden:
@@ -10,139 +10,171 @@ local Scan, SectionList, T = ns.Scan, ns.SectionList, ns.T
 -- Post naar je alts
 ---------------------------------------------------------------------------
 
-ns.mail = { busy = false, plan = nil, step = false, skipped = {} }
+ns.mail = { busy = false }
 
--- Per categorie: wat gaat waarheen. De volgorde is die van je groepen.
--- Je krijgt per categorie de vraag of hij verstuurd moet worden.
--- Mag deze groep zonder vraag verstuurd worden? (per groep in te stellen)
--- ns.DB.mailAlwaysAuto: nil = nog niet gevraagd, true = alles zonder vragen, false = per groep.
-function ns.MailAuto(key)
-	if ns.DB.mailAlwaysAuto then return true end
-	if key == "boe" then return ns.DB.boeMailAuto and true or false end
+function ns.MailRecipient(key)
+	if key == "boe" then return ns.DB.boeMail or "" end
 	local c = CatByKey(key)
-	return c and c.mailAuto and true or false
+	return c and c.mailTo or ""
 end
 
+function ns.MailMode(key)
+	if ns.MailRecipient(key) == "" then return "manual" end
+	local c = CatByKey(key)
+	local mode, old
+	if key == "boe" then mode, old = ns.DB.boeMailMode, ns.DB.boeMailAuto
+	elseif c then mode, old = c.mailMode, c.mailAuto end
+	if mode then return mode end
+	return old and "send" or "manual"
+end
+
+function ns.MailModeLabel(key, mode)
+	mode = mode or ns.MailMode(key)
+	if mode == "send" then return T("Auto send") end
+	if mode == "attach" then return T("Auto attach") end
+	return T("Manual")
+end
+
+function ns.SetMailMode(key, mode)
+	if mode ~= "send" and mode ~= "attach" then mode = "manual" end
+	if ns.MailRecipient(key) == "" then mode = "manual" end
+	Log("mail: " .. tostring(key) .. " mode " .. mode)
+	if key == "boe" then ns.DB.boeMailMode, ns.DB.boeMailAuto = mode, nil
+	else
+		local c = CatByKey(key)
+		if c then c.mailMode, c.mailAuto = mode, nil end
+	end
+end
+
+function ns.SetMailRecipient(key, to)
+	to = (to or ""):match("^%s*(.-)%s*$")
+	if ns.MailRecipient(key) == to then return end
+	if key == "boe" then ns.DB.boeMail = to
+	else
+		local c = CatByKey(key)
+		if not c then return end
+		c.mailTo = to ~= "" and to or nil
+	end
+	-- Een nieuw adres krijgt nooit automatisch de toestemming van het vorige.
+	ns.SetMailMode(key, "manual")
+	ns.Refresh()
+	ns.RefreshConfig()
+end
+
+-- Eén momentopname per bezoek. Geen nieuwe items bijpakken tijdens het versturen.
 local function BuildMailPlan()
-	local items = Scan()
-	local plan = {}
-	for _, e in ipairs(items) do
-		local to, sec = MailTarget(e)
-		if to and not ns.mail.skipped[sec] then
-			if not plan[sec] then
-				local c = CatByKey(sec)
-				plan[sec] = { key = sec, cat = c and c.name or "BoE", to = to, items = {}, auto = ns.MailAuto(sec) }
+	local groups, queue = {}, {}
+	for _, e in ipairs(Scan()) do
+		local to, key = MailTarget(e)
+		local mode = to and ns.MailMode(key)
+		if mode == "send" or mode == "attach" then
+			local p = groups[key] or { key = key, to = to, mode = mode, items = {}, pos = 1 }
+			groups[key] = p
+			p.items[#p.items + 1] = e
+		end
+	end
+	local sections = SectionList()
+	for _, mode in ipairs({ "send", "attach" }) do
+		for _, sec in ipairs(sections) do
+			local p = groups[sec.key]
+			if p and p.mode == mode then
+				p.cat = sec.title
+				queue[#queue + 1] = p
 			end
-			local p = plan[sec]
-			p.items[#p.items + 1] = { bag = e.bag, slot = e.slot, itemID = e.itemID, name = e.name, count = e.count }
 		end
 	end
-	-- Groepen die zonder vraag mogen eerst, daarna de groepen met een vraag.
-	local list = {}
-	for pass = 1, 2 do
-		for _, sec in ipairs(SectionList()) do
-			local p = plan[sec.key]
-			if p and (p.auto == (pass == 1)) then list[#list + 1] = p end
-		end
-	end
-	return list
+	return queue
 end
 
-local MailStart -- vooruit
--- Staat bovenaan een groep die zonder vraag mag? Dan meteen versturen.
-function ns.MailAutoNext()
-	if ns.mail.busy or ns.mail.step or not ns.mailPanel or not ns.mailPanel:IsShown() then return end
-	local plan = BuildMailPlan()
-	if plan[1] and plan[1].auto then
-		Log("mail: " .. plan[1].cat .. " sent without asking")
-		MailStart()
+local function Text(box) return box and box:GetText() or "" end
+local function DraftMatches(c)
+	if not GetSendMailItem or not SendMailNameEditBox or (CursorHasItem and CursorHasItem())
+		or (GetCursorInfo and GetCursorInfo()) then return false end
+	if Text(SendMailNameEditBox) ~= (c and c.to or "") or Text(SendMailBodyEditBox) ~= ""
+		or (SendMailSubjectEditBox and Text(SendMailSubjectEditBox) ~= (c and c.subject or "")) then return false end
+	if SendMailCODButton and SendMailCODButton:GetChecked() then return false end
+	if SendMailMoney and MoneyInputFrame_GetCopper and MoneyInputFrame_GetCopper(SendMailMoney) ~= 0 then return false end
+	for i = 1, ATTACHMENTS_MAX_SEND or 12 do
+		local name, id, _, count = GetSendMailItem(i)
+		local it = c and c.items[i]
+		if it then
+			if not name or id ~= it.itemID or count ~= it.count then return false end
+			if GetSendMailItemLink and it.link and GetSendMailItemLink(i) ~= it.link then return false end
+		elseif name then return false end
 	end
+	return true
 end
 
+local function Allowed(p)
+	return ns.mailOpen and MailFrame and MailFrame:IsShown() and ns.DB.enabled and ns.UniqueCharacter() and ns.MailMode(p.key) == p.mode
+		and ns.FullName(ns.MailRecipient(p.key)) == p.to and not ns.SameName(p.to, ns.MyFullName())
+end
 
 function ns.MailStop(msg)
-	ns.mail.busy = false
-	ns.mail.current = nil
+	ns.mail.busy, ns.mail.current, ns.mail.waiting, ns.mail.queue = false, nil, nil, nil
 	if msg then Print(msg); Log("mail: " .. msg) end
 	ns.UpdateMailPanel()
 end
 
--- Volgende mail inpakken (max 12 items).
-function ns.MailPack()
-	local p = ns.mail.queue and ns.mail.queue[1]
-	while p and #p.items == 0 do
-		table.remove(ns.mail.queue, 1)
-		p = ns.mail.queue[1]
-	end
-	if not p then
-		local done = ns.mail.cat
-		ns.mail.cat = nil
-		if #BuildMailPlan() == 0 then
-			ns.MailStop(T("all mail has been sent."))
-			ns.MailFinish() -- verslag laten staan en de mailbox sluiten
-		else
-			ns.MailStop(T("%s sent."):format(done or ""))
-			C_Timer.After(0.6, ns.MailAutoNext) -- volgende groep zonder vraag?
-		end
-		return false
-	end
-	if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, nil, 2) end
-	ClearCursor()
-	local n = 0
-	local max = ATTACHMENTS_MAX_SEND or 12
-	local packed = {}
-	while #p.items > 0 and n < max do
-		local it = table.remove(p.items, 1)
-		local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-		if info and info.itemID == it.itemID and not info.isLocked then
-			C_Container.PickupContainerItem(it.bag, it.slot)
-			ClickSendMailItemButton()
-			ClearCursor()
-			n = n + 1
-			packed[#packed + 1] = { name = it.name, count = it.count }
-		end
-	end
-	if n == 0 then return ns.MailPack() end
-	ns.mail.current = { to = p.to, n = n, cat = p.cat, items = packed }
-	if SendMailNameEditBox then SendMailNameEditBox:SetText(p.to) end
-	return true
-end
-
-function ns.MailSend()
+local function SendCurrent()
 	local c = ns.mail.current
-	if not c then return end
+	if not c or ns.mail.waiting or c.mode ~= "send" then return end
+	if not Allowed(c) or not SendMailFrame:IsShown() or not DraftMatches(c) then
+		ns.MailStop(T("stopped.")); return
+	end
+	for _, it in ipairs(c.items) do
+		local to, key = MailTarget(it)
+		if to ~= c.to or key ~= c.key then ns.MailStop(T("stopped.")); return end
+	end
 	ns.mail.waiting = true
-	Log("mail to '" .. c.to .. "': " .. c.n .. " item(s)")
-	-- Geen tekst in de mail: dan verdwijnt hij vanzelf zodra je de bijlagen eruit haalt
-	-- (een mail met tekst blijft staan als "brief").
-	SendMail(c.to, "CarefreeBag: " .. c.n .. " item(s)", "")
+	Log("mail: sending " .. c.key .. " (" .. #c.items .. ")")
+	SendMail(c.to, c.subject, "")
 end
 
--- Verstuurt alleen de categorie waar nu de vraag over staat.
-MailStart = function()
-	if ns.mail.busy then return end
-	local plan = BuildMailPlan()
-	if #plan == 0 then Log("mail: nothing to send"); return end
-	ns.mail.queue = { plan[1] }
-	ns.mail.cat = plan[1].cat
+local function PackNext()
+	local queue = ns.mail.queue
+	local p = queue and queue[1]
+	if not p then return end
+	if not Allowed(p) or not DraftMatches() then ns.MailStop(); return end
+	if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, nil, 2) end
+	if not SendMailFrame or not SendMailFrame:IsShown() then ns.MailStop(); return end
+	if not DraftMatches() then ns.MailStop(); return end
+	local c = { key = p.key, cat = p.cat, mode = p.mode, to = p.to, items = {} }
 	ns.mail.busy = true
-	if ns.MailPack() then
-		if ns.mail.step then
-			ns.UpdateMailPanel()
-		else
-			C_Timer.After(0.4, function() if ns.mail.busy then ns.MailSend() end end)
+	while p.pos <= #p.items and #c.items < (ATTACHMENTS_MAX_SEND or 12) do
+		local it = p.items[p.pos]
+		local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
+		local to, key = MailTarget(it)
+		if not info or info.itemID ~= it.itemID or info.stackCount ~= it.count or info.isLocked or info.isBound
+			or to ~= p.to or key ~= p.key or (it.link and it.link ~= info.hyperlink) then
+			ns.MailStop(T("stopped.")); return
 		end
+		C_Container.PickupContainerItem(it.bag, it.slot)
+		ClickSendMailItemButton()
+		ClearCursor()
+		c.items[#c.items + 1] = it
+		p.pos = p.pos + 1
+	end
+	if p.pos > #p.items then table.remove(queue, 1) end
+	SendMailNameEditBox:SetText(c.to)
+	if c.mode == "send" then
+		c.subject = "CarefreeBag: " .. #c.items .. " item(s)"
+		if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText(c.subject) end
+	end
+	ns.mail.current = c
+	if c.mode == "attach" then
+		Log("mail: prepared " .. c.key .. " (" .. #c.items .. ")")
+		ns.mail.busy = false
+		ns.MailSubjectUpdate()
+	elseif not ns.mail.step then
+		C_Timer.After(0.4, function()
+			if ns.mail.current == c and not ns.mail.step then SendCurrent() end
+		end)
 	end
 	ns.UpdateMailPanel()
 end
 
--- Eerste keer dat er iets met een vraag verstuurd gaat worden: vragen of het voortaan
--- altijd zonder vragen mag (account-breed, aan te passen in de opties).
-local function AskingFirstTime(plan)
-	return ns.DB.mailAlwaysAuto == nil and not ns.mail.busy and plan[1] ~= nil and not plan[1].auto
-end
-
----------------------------------------------------------------------------
+--------------------
 -- Verslag na het versturen: de mailbox gaat dicht, het paneel blijft nog
 -- 5 seconden staan met wat er verstuurd is. De knop telt af en sluit het ook.
 ---------------------------------------------------------------------------
@@ -241,7 +273,6 @@ function ns.MailFinish()
 	p.reporting = true
 	p.reportToken = {}
 	p.text:SetText(table.concat(lines, "\n"))
-	p.skip:Hide()
 	p.send:SetEnabled(true)
 	p:SetHeight(math.max(120, p.text:GetStringHeight() + 80))
 	p:Show()
@@ -259,37 +290,9 @@ function ns.MailFinish()
 end
 
 local function MailButtonClick()
-	if ns.mailPanel and ns.mailPanel.reporting then ns.MailReportClose(); return end
-	if AskingFirstTime(BuildMailPlan()) then
-		ns.DB.mailAlwaysAuto = true
-		Log("mail: always without asking (first mailbox)")
-		Print(T("Mail is sent without asking from now on. You can change this in the options."))
-		if ns.RefreshConfig then ns.RefreshConfig() end
-		MailStart()
-		return
-	end
-	if ns.mail.busy and ns.mail.step then
-		-- Stapmodus: elke klik doet één stap (inpakken of versturen).
-		if ns.mail.current and not ns.mail.waiting then ns.MailSend()
-		elseif not ns.mail.current then ns.MailPack() end
-		ns.UpdateMailPanel()
-		return
-	end
-	if ns.mail.busy then ns.MailStop(T("stopped.")) return end
-	MailStart()
-end
-
-local function MailSkip()
-	if ns.mail.busy then return end
-	local plan = BuildMailPlan()
-	if AskingFirstTime(plan) then
-		ns.DB.mailAlwaysAuto = false
-		Log("mail: keep asking (first mailbox)")
-		if ns.RefreshConfig then ns.RefreshConfig() end
-		ns.UpdateMailPanel()
-		return
-	end
-	if plan[1] then ns.mail.skipped[plan[1].key] = true end
+	if ns.mailPanel.reporting then ns.MailReportClose(); return end
+	if not ns.mail.step then ns.MailStop(T("stopped.")); return end
+	if ns.mail.current then SendCurrent() else PackNext() end
 	ns.UpdateMailPanel()
 end
 
@@ -418,65 +421,16 @@ function ns.TradeAddRest(g, bag, slot)
 	end)
 end
 
-ns.UpdateMailPanel = function()
-	if not ns.mailPanel or not ns.mailPanel:IsShown() or ns.mailPanel.reporting then return end
-	ns.mailPanel.emptyHidden = nil
-	local plan = ns.mail.busy and ns.mail.queue or BuildMailPlan()
-	if AskingFirstTime(plan) then
-		local to = {}
-		for _, q in ipairs(plan) do to[#to + 1] = "|cffffd100" .. q.cat .. "|r > |cff66ccff" .. q.to .. "|r" end
-		ns.mailPanel.text:SetText(T("Send mail to your alts automatically from now on, without asking?") .. "\n \n"
-			.. table.concat(to, "\n") .. "\n \n|cff888888" .. T("You can change this in the options.") .. "|r")
-		ns.mailPanel.send:SetText(T("Yes, always"))
-		ns.mailPanel.send:SetEnabled(true)
-		ns.mailPanel.skip:SetText(T("No, ask me"))
-		ns.mailPanel.skip:Show()
-		ns.mailPanel:SetHeight(math.max(120, ns.mailPanel.text:GetStringHeight() + 80))
-		return
-	end
-	ns.mailPanel.skip:SetText(T("Skip"))
-	local lines = {}
-	local p = plan[1]
-	local any = p ~= nil and #p.items > 0
-	if any then
-		-- Witte vraag, categorie in goud, ontvanger in blauw.
-		lines[#lines + 1] = T("Send everything in %s to %s?"):format("|cffffd100" .. p.cat .. "|r", "|cff66ccff" .. p.to .. "|r")
-		lines[#lines + 1] = " "
-		for i = 1, math.min(8, #p.items) do
-			local it = p.items[i]
-			lines[#lines + 1] = "  " .. it.name .. (it.count > 1 and (" x" .. it.count) or "")
-		end
-		if #p.items > 8 then lines[#lines + 1] = "  |cff888888+" .. (#p.items - 8) .. " " .. T("more") .. "|r" end
-		if not ns.mail.busy and #plan > 1 then
-			local nxt = {}
-			for i = 2, #plan do nxt[#nxt + 1] = plan[i].cat end
-			lines[#lines + 1] = " "
-			lines[#lines + 1] = "|cff888888" .. T("After that: %s"):format(table.concat(nxt, ", ")) .. "|r"
-		end
-	end
-	-- Niets te versturen: paneel weg (komt terug zodra er iets te versturen is, zie Start.lua).
-	if not any and not ns.mail.busy then
-		ns.mailPanel.text:SetText("")
-		ns.mailPanel.send:SetText(T("Yes, send")) -- klaar voor de volgende keer
-		ns.mailPanel.emptyHidden = true -- door ons weggehaald (niet door jou met het kruisje)
-		ns.mailPanel:Hide()
-		return
-	end
-	if ns.mail.busy then
-		lines[#lines + 1] = " "
-		lines[#lines + 1] = "|cff33ff99" .. (ns.mail.current and T("Busy: mail to %s..."):format(ns.mail.current.to) or T("Busy...")) .. "|r"
-	end
-	ns.mailPanel.text:SetText(table.concat(lines, "\n"))
-	if ns.mail.busy and ns.mail.step then
-		ns.mailPanel.send:SetText(ns.mail.current and T("Send this mail") or T("Pack next mail"))
-	elseif ns.mail.busy then
-		ns.mailPanel.send:SetText("Stop")
-	else
-		ns.mailPanel.send:SetText(T("Yes, send"))
-	end
-	ns.mailPanel.send:SetEnabled(any or ns.mail.busy)
-	ns.mailPanel.skip:SetShown(any and not ns.mail.busy)
-	ns.mailPanel:SetHeight(math.max(120, ns.mailPanel.text:GetStringHeight() + 80))
+function ns.UpdateMailPanel()
+	local p = ns.mailPanel
+	if not p or p.reporting then return end
+	if not ns.mail.busy then p:Hide(); return end
+	local c = ns.mail.current
+	p.text:SetText(c and T("Busy: mail to %s..."):format(c.to) or T("Busy..."))
+	p.send:SetText(ns.mail.step and (c and T("Send this mail") or T("Pack next mail")) or (STOP or T("Cancel")))
+	p.send:SetEnabled(not ns.mail.step or not ns.mail.waiting)
+	p:SetHeight(math.max(120, p.text:GetStringHeight() + 80))
+	p:Show()
 end
 
 function ns.BuildMailPanel()
@@ -493,13 +447,12 @@ function ns.BuildMailPanel()
 	ns.mailPanel.send = MakeButton(ns.mailPanel, T("Yes, send"), 110)
 	ns.mailPanel.send:SetPoint("BOTTOMLEFT", ns.mailPanel, "BOTTOMLEFT", ns.PAD, 16)
 	ns.mailPanel.send:SetScript("OnClick", MailButtonClick)
-	ns.mailPanel.skip = MakeButton(ns.mailPanel, T("Skip"), 110)
-	ns.mailPanel.skip:SetPoint("BOTTOMRIGHT", ns.mailPanel, "BOTTOMRIGHT", -ns.PAD, 16)
-	ns.mailPanel.skip:SetScript("OnClick", MailSkip)
-
-	ns.mailPanel:SetScript("OnShow", function() ns.UpdateMailPanel() end)
+	ns.mailPanel:Hide()
 	-- Kruisje tijdens het verslag: netjes afsluiten en weer aan de mailbox vastmaken.
-	ns.mailPanel:HookScript("OnHide", function(self) if self.reporting then ns.MailReportClose() end end)
+	ns.mailPanel:HookScript("OnHide", function(self)
+		if self.reporting then ns.MailReportClose()
+		elseif ns.mail.busy then ns.MailStop() end
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -589,45 +542,55 @@ ns.OnEvent("MAIL_SEND_INFO_UPDATE", "mail", SubjectSoon)
 ns.OnEvent("MAIL_SHOW", "mail", function()
 	ns.mailOpen = true -- geen stapels samenvoegen zolang de mailbox open is (Chores.lua)
 	ns.mail.step = false -- nieuw bezoek: eerst weer automatisch proberen
-	ns.mail.skipped = {}  -- en alle categorieën worden weer gevraagd
+	ns.MailStop()
 	ns.MailReportClose()  -- oud verslag nog in beeld: weg, paneel weer aan de mailbox
 	ns.mail.report = nil
 	if not ns.DB.enabled then return end
 	HookSubject()
 	if not ns.mailPanel then ns.Try("mail", ns.BuildMailPanel) end
-	if ns.mailPanel then ns.mailPanel:Show(); ns.UpdateMailPanel() end
-	C_Timer.After(0.5, ns.MailAutoNext)
+	if not ns.mailPanel then return end
+	local visit = {}
+	ns.mail.visit = visit
+	C_Timer.After(0.5, function()
+		if ns.mail.visit ~= visit or not ns.mailOpen or not ns.DB.enabled or ns.viewKey then return end
+		if not ns.UniqueCharacter() then Log("mail: ambiguous character, skipped"); return end
+		ns.mail.queue = BuildMailPlan()
+		Log("mail: " .. #ns.mail.queue .. " groups queued")
+		PackNext()
+	end)
 end)
 
 ns.OnEvent("MAIL_CLOSED", "mail", function()
 	if ns.splitPending then ns.Log("split: MAIL_CLOSED from WoW") end -- hoe laat komt hij (Chores.lua)
 	ns.mailOpen = false
-	if ns.mail.busy then ns.MailStop(T("mailbox closed, stopped.")) end
+	ns.mail.visit = nil
+	ns.MailStop(ns.mail.busy and T("mailbox closed, stopped.") or nil)
 	-- Tijdens het verslag blijft het paneel staan (het telt zelf af).
 	if ns.mailPanel and not ns.mailPanel.reporting then ns.mailPanel:Hide() end
 end)
 
 ns.OnEvent("MAIL_SEND_SUCCESS", "mail", function()
 	lastSubject = nil -- mail is weg: de volgende begint weer leeg
-	if not (ns.mail.busy and ns.mail.waiting) then return end
-	ns.mail.waiting = false
-	ns.MailSent(ns.mail.current)
-	ns.mail.current = nil
-	if ns.mail.step then
+	local c = ns.mail.current
+	if not c or (c.mode == "send" and not ns.mail.waiting) then return end
+	if c.mode == "send" then ns.MailSent(c) end
+	ns.mail.waiting, ns.mail.current = nil, nil
+	local queue = ns.mail.queue
+	if #queue == 0 then
+		ns.MailStop(c.mode == "send" and T("all mail has been sent.") or nil)
+		if c.mode == "send" then ns.MailFinish() end
+	elseif ns.mail.step and queue[1].mode == "send" then
 		ns.UpdateMailPanel()
 	else
 		C_Timer.After(0.6, function()
-			if ns.mail.busy and ns.MailPack() then
-				C_Timer.After(0.4, function() if ns.mail.busy then ns.MailSend() end end)
-			end
-			ns.UpdateMailPanel()
+			if ns.mail.queue == queue then PackNext() end
 		end)
 	end
 end)
 
 ns.OnEvent("MAIL_FAILED", "mail", function()
 	Log("MAIL_FAILED" .. (ns.mail.current and (" (to '" .. ns.mail.current.to .. "')") or ""))
-	if ns.mail.busy then
+	if ns.mail.busy or ns.mail.current then
 		ns.mail.waiting = false
 		ns.MailStop(T("sending failed (not enough gold or wrong name?). The items are still in the mail window."))
 	end
@@ -647,10 +610,3 @@ local function MailBlocked(_, addon)
 end
 ns.OnEvent("ADDON_ACTION_BLOCKED", "mail", MailBlocked)
 ns.OnEvent("ADDON_ACTION_FORBIDDEN", "mail", MailBlocked)
-
--- Paneel bijwerken; was het weg omdat er niets te versturen was, misschien nu wel (post opgehaald).
-ns.OnEvent("BAG_UPDATE_DELAYED", "mail", function()
-	if not ns.mailPanel or ns.mail.busy then return end
-	if ns.mailPanel:IsShown() then ns.UpdateMailPanel()
-	elseif ns.mailPanel.emptyHidden and MailFrame and MailFrame:IsShown() then ns.mailPanel:Show() end
-end)

@@ -1,6 +1,6 @@
 -- CarefreeBag: QuestReminder.lua
 -- Bij inloggen: een venster met de quest-items die waarschijnlijk weg kunnen (niet in je questlog).
--- Het menu blijft ook bereikbaar via Leftovers, inclusief eerder uitgestelde items.
+-- Shift-rechtsklik op een item deelt deze keuzes met het inlogvenster.
 local ADDON, ns = ...
 -- uit eerdere bestanden:
 local Log, T = ns.Log, ns.T
@@ -12,8 +12,9 @@ local retried = false -- leeg questlog bij inloggen: één keer later opnieuw ki
 local skipNow = {}    -- "Remind me next login": deze sessie niet meer in het lijstje
 
 -- Bij een bevestiging kan de tas of het questlog intussen veranderd zijn.
-local function StillListed(id)
-	if ns.viewKey or ns.charKeyUnsure or not win or not win:IsShown() then return false end
+local function StillListed(id, bank)
+	if ns.viewKey or not win or not win:IsShown() then return false end
+	if ns.charKeyUnsure and (not bank or not ns.UniqueCharacter()) then return false end
 	for _, item in ipairs(ns.QuestLeftovers(win.all)) do
 		if item.itemID == id and not win.dismissed[id] then return true end
 	end
@@ -89,7 +90,11 @@ local function Route(item, bank)
 	local id = item.itemID
 	if not bank and item.price <= 0 then return end
 	local function Apply()
-		if not StillListed(id) or ns.Stock()[id] ~= nil then return end
+		if not ns.CharEntry() or not StillListed(id, bank) or ns.Stock()[id] ~= nil then
+			ns.Print(T("Could not assign %s. Check the list and try again."):format(item.link or tostring(id)))
+			Refill()
+			return
+		end
 		local group = bank and "toBank" or "grey"
 		ns.DB.fixedOn[group] = true
 		if bank then ns.SetBankAuto(true)
@@ -97,20 +102,21 @@ local function Route(item, bank)
 		ns.Hidden()[id] = nil
 		ns.Assign()[id] = group
 		Log("quest leftover " .. id .. " -> " .. group)
+		if bank and not ns.bankOpen then
+			ns.Print((item.link or tostring(id)) .. "  " .. T("Goes to the bank when you open the bank."))
+		end
 		if ns.RefreshConfig then ns.RefreshConfig() end
 		if ns.Refresh then ns.Refresh() end
 		if bank and ns.bankOpen and ns.BankMoveSoon then ns.BankMoveSoon("dropped") end
 		Refill()
 	end
 	if Ready(bank) then Apply(); return end
-	local key = "CAREFREEBAG_QUEST_ROUTE"
-	StaticPopupDialogs[key] = {
-		text = bank and T("Enable To Bank? All items in this group will move when you open the bank.")
-			or T("Enable Auto Sell? All eligible items in this group will sell at the next vendor."),
-		button1 = T("OK"), button2 = T("Cancel"), timeout = 0, hideOnEscape = true,
-		OnAccept = function(_, fn) if fn then fn() end end,
-	}
-	StaticPopup_Show(key, nil, nil, Apply)
+	-- Vraag in het questvenster zelf, ook als WoW geen vrije popup heeft.
+	win.pendingRoute = Apply
+	local question = bank and T("Enable To Bank? All items in this group will move when you open the bank.")
+		or T("Enable Auto Sell? All eligible items in this group will sell at the next vendor.")
+	win.text:SetText((item.link or tostring(id)) .. "\n\n" .. question)
+	Refill()
 end
 
 local function Professions()
@@ -287,10 +293,10 @@ local function Choose(item, what)
 	skipNow[id] = nil
 	if what == "days" then
 		Muted()[id] = Clock() + 3 * 86400
-		win.dismissed[id] = true
+		if win and win:IsShown() then win.dismissed[id] = true end
 	elseif what == "login" then
 		skipNow[id] = true
-		win.dismissed[id] = true
+		if win and win:IsShown() then win.dismissed[id] = true end
 	elseif what == "keep" then ns.QuestSetKeep(id, true, item.link)
 	elseif what == "remind" then
 		if item.kind == "kept" then ns.QuestSetKeep(id, false, item.link)
@@ -304,10 +310,17 @@ local function MenuChoices(r)
 	if not item then return {} end
 	local list = {}
 	local function Add(label, key, divider)
-		list[#list + 1] = { text = label, divider = divider, fn = function() Choose(item, key) end }
+		list[#list + 1] = { text = label, divider = divider, fn = function()
+			if r.before and not r.before(key) then return end
+			Choose(item, key)
+		end }
 	end
 	Add(T("Look up on Wowhead"), "wow")
 	Add(T("Ask Google AI"), "ai")
+	if r.protected then
+		if not ns.QuestKeep()[item.itemID] then Add(T("Always keep"), "keep", true) end
+		return list
+	end
 	if item.kind or item.muted then Add(T("Remind me"), "remind", true) end
 	if not item.kind then
 		Add(T("Remind me next login"), "login", not item.muted)
@@ -366,9 +379,18 @@ local function Build()
 	win.text:SetWidth(W - 2 * ns.PAD)
 	win.text:SetJustifyH("LEFT")
 	win.text:SetWordWrap(true)
-	win.text:SetText(T("These items are not in your quest log. Hover over an item for details."))
 	win.more = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	local width = (W - ns.PAD * 2 - 8) / 2
+	win.confirmRoute = ns.MakeButton(win, T("OK"), width)
+	win.confirmRoute:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -4, 14)
+	win.confirmRoute:SetScript("OnClick", function()
+		local apply = win.pendingRoute
+		win.pendingRoute = nil
+		if apply then apply() end
+	end)
+	win.cancelRoute = ns.MakeButton(win, T("Cancel"), width)
+	win.cancelRoute:SetPoint("BOTTOMLEFT", win, "BOTTOM", 4, 14)
+	win.cancelRoute:SetScript("OnClick", function() win.pendingRoute = nil; Refill() end)
 	win.later = ns.MakeButton(win, T("Remind me next login"), width)
 	win.later:SetPoint("BOTTOMRIGHT", win, "BOTTOM", -4, 14)
 	local function LoginChoice(never)
@@ -389,6 +411,7 @@ local function Build()
 	win.never:SetScript("OnClick", function() LoginChoice(true) end)
 	ns.Tooltip(win.never, T("Never remind at login"), T("Only for the items shown. The orange border stays until you remove the item."))
 	win:SetScript("OnHide", function()
+		win.pendingRoute = nil
 		if copy then copy:Hide() end
 		local reason = win.why == "X button" and "close" or win.why or "escape"
 		if reason ~= "empty" then
@@ -402,7 +425,7 @@ local function Build()
 	end)
 end
 
-local function Open(all)
+function ns.ShowQuestReminders(all)
 	if ns.viewKey then return end
 	if not win then Build() end
 	win.all, win.dismissed, win.seen = all, {}, {}
@@ -416,9 +439,44 @@ local function Open(all)
 	end
 end
 
+-- Deel de acties en bevestigingen met het inlogvenster. Actieve quests en
+-- queststarters krijgen alleen informatie en bewaren, ook bij een oud menu.
+function ns.QuestBagChoices(e, state)
+	local row = { protected = true, item = { itemID = e.itemID, link = e.link } }
+	if state.kind ~= "active" and state.kind ~= "start" then
+		for _, item in ipairs(ns.QuestLeftovers(true)) do
+			if item.itemID == e.itemID then row.item, row.protected = item, false; break end
+		end
+	end
+	row.before = function(action)
+		if action == "bank" or action == "sell" or action == "destroy" then
+			ns.QuestDirty()
+			ns.ShowQuestReminders(true)
+			return StillListed(e.itemID, action == "bank")
+		end
+		return true
+	end
+	return MenuChoices(row)
+end
+
 -- Venster (opnieuw) vullen; niets meer over = dicht.
 function ns.QuestReminderFill()
 	if not win or not win:IsShown() then return end
+	if win.pendingRoute then
+		for _, r in ipairs(rows) do r:Hide() end
+		win.more:Hide()
+		win.later:Hide()
+		win.never:Hide()
+		win.confirmRoute:Show()
+		win.cancelRoute:Show()
+		win:SetHeight(90 + (win.text:GetStringHeight() or 48))
+		return
+	end
+	win.confirmRoute:Hide()
+	win.cancelRoute:Hide()
+	win.later:Show()
+	win.never:Show()
+	win.text:SetText(T("These items are not in your quest log. Hover over an item for details."))
 	local list = {}
 	for _, item in ipairs(ns.QuestLeftovers(win.all)) do
 		if not win.dismissed[item.itemID] then list[#list + 1] = item end
@@ -499,14 +557,8 @@ function ns.QuestReminderLogin(loginTime)
 		local list = ns.QuestLeftovers()
 		Log(("quest reminder: %d leftover quest items"):format(#list))
 		if #list == 0 then return end
-		Open(false)
+		ns.ShowQuestReminders(false)
 	end)
-end
-
--- Via het oranje "leftovers" in de kop van de groep Quest (BagWindow.lua): alles, ook wat je houdt.
-function ns.QuestReminderOpen()
-	if win and win:IsShown() and win.all then Finish("toggle"); return end
-	Open(true)
 end
 
 -- Lijstje open en je gooit iets weg: lijstje bijwerken.

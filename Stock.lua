@@ -67,6 +67,7 @@ ns.StockNext = Next -- voor de tests
 -- Klein getal rechtsboven op het vakje (linksboven staat "2x", rechtsonder het aantal):
 -- goud = op peil, oranje = te weinig. "0" = alles naar de bank.
 function ns.StockBadge(b, g)
+	if b.isLootBar then return end -- ook na Shift + muiswiel alleen het Blizzard-aantal
 	local n = g and ns.Stock()[g.itemID]
 	if n == nil then
 		if b.stockText then b.stockText:Hide() end

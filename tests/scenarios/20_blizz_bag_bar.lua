@@ -2,7 +2,7 @@
 -- Tassenbalk van WoW (BlizzBagBar.lua): vulbalk op de rugzakknop (alleen gewone vakjes),
 -- andere tasvakjes verbergen (retail: CVar expandBagBar via het pijltje; classic en Forever:
 -- vakjes zelf, Forever kent de CVar wel maar heeft geen pijltje en wel een reagent-vak),
--- CFB open = hele balk zichtbaar, dicht = alleen de rugzak; eenmalige vraag alleen bij een aangepaste UI.
+-- CFB open = hele balk zichtbaar, dicht = alleen de rugzak; bestaande instellingen blijven werken.
 local function check(c, msg) if not c then error("MISLUKT [" .. FLAVOR .. "]: " .. msg, 2) end print("ok  [" .. FLAVOR .. "] " .. msg) end
 
 ITEMS = {
@@ -114,12 +114,10 @@ CarefreeBagDB.bagFill = true; NS.UpdateBackpackFill()
 check(#POPUPS == 0 and not SlotsHidden(), "standaard-UI: geen vraag, vakjes zichtbaar")
 check(CFC().hideBagSlots == nil, "nog geen keuze opgeslagen")
 
--- C. Aangepaste UI (eigen layout / balk-addon): één keer vragen; Ja = verbergen.
-if FLAVOR == "classic" then LOADED_ADDONS.Bartender4 = true else ACTIVE_LAYOUT = 3 end
-NS.BagBarAsk()
-check(#POPUPS == 1 and POPUPS[1].which == "CAREFREEBAG_BAGBAR", "aangepaste UI: vraag gesteld")
-StaticPopupDialogs.CAREFREEBAG_BAGBAR.OnAccept()
-check(CFC().hideBagSlots == true and SlotsHidden(), "Ja: andere tasvakjes verborgen")
+-- C. Oude voorkeuren blijven gelden totdat de speler de nieuwe dropdown gebruikt.
+CFC().hideBagSlots = true
+NS.UpdateBagSlots()
+check(NS.BagBarMode() == "backpack" and SlotsHidden(), "oude voorkeur: alleen rugzak")
 if FLAVOR == "retail" then check(layouts == 1, "via WoW's eigen inklap-pijltje") end
 if FLAVOR == "forever" then check(CVARS.expandBagBar == "1", "Forever: onzichtbaar pijltje niet gebruikt, vakjes zelf verborgen") end
 if FLAVOR ~= "retail" then check(not KeyRingButton:IsShown(), "sleutelring ook weg") end
@@ -127,13 +125,18 @@ if FLAVOR == "forever" then
   check(FRAME_TEX.alpha == 0 and BG1.alpha == 0, "Forever: randen en zwarte achtergrond onzichtbaar")
   check(SELECTION.alpha == nil and backpack.alpha == nil, "selectiekader en rugzak niet aangeraakt")
 end
-NS.BagBarAsk()
-check(#POPUPS == 1, "niet nog eens vragen")
+check(#POPUPS == 0, "geen oude popup")
 
 -- D. CFB open = hele balk zichtbaar (tassen, sleutelring, achtergrond); dicht = weer weg.
 check(not CarefreeBagFrame:IsShown(), "CFB-venster is dicht")
 SlashCmdList.CAREFREEBAG("show")
 check(CarefreeBagFrame:IsShown() and SlotsShown(), "CFB open: tasvakjes zichtbaar")
+NS.SetShowBagsOnOpen("backpack", false)
+check(SlotsHidden(), "open tas met alleen rugzak")
+CarefreeBagFrame:Hide(); CarefreeBagFrame:Show(); RunTimers()
+check(SlotsHidden() and NS.ShowBagsOnOpen("recent"), "keuze behouden na opnieuw openen")
+NS.SetShowBagsOnOpen("backpack", true)
+check(SlotsShown(), "optie herstelt de tassen")
 if FLAVOR ~= "retail" then check(KeyRingButton:IsShown(), "CFB open: sleutelring zichtbaar") end
 if FLAVOR == "forever" then check(BG1.alpha == 1 and FRAME_TEX.alpha == 1, "CFB open: achtergrond terug") end
 CarefreeBagFrame:Hide()
@@ -154,41 +157,32 @@ COMBAT = true
 SlashCmdList.CAREFREEBAG("show")
 check(SlotsHidden(), "in gevecht geopend: nog niets veranderd")
 CarefreeBagFrame:Hide()
-NS.SetHideBagSlots(false)
+NS.SetBagBarMode("blizzard")
 check(SlotsHidden(), "in gevecht: optie uit, nog niets veranderd")
 COMBAT = nil; E("PLAYER_REGEN_ENABLED")
-check(SlotsShown() and CFC().hideBagSlots == false, "na het gevecht: vakjes terug")
+check(SlotsShown() and CFC().bagBarMode == "blizzard", "na het gevecht: vakjes terug")
 
--- F. Al ingeklapt (zelf gedaan): niet vragen, keuze = verbergen.
-CFC().hideBagSlots = nil
-if FLAVOR == "retail" then CVARS.expandBagBar = "0" else for i = 0, 3 do _G["CharacterBag" .. i .. "Slot"]:Hide() end end
-NS.BagBarAsk()
-check(#POPUPS == 1 and CFC().hideBagSlots == true, "al ingeklapt: geen vraag, onthouden als verborgen")
-
+CFC().bagBarMode, CFC().hideBagSlots = nil, false
+check(NS.BagBarMode() == "blizzard", "oude keuze behouden")
 -- H. Alleen terugzetten wat wij verborgen (review): een sleutelring die WoW zelf verborg, blijft weg.
-NS.SetHideBagSlots(false)
+NS.SetBagBarMode("blizzard")
 if FLAVOR ~= "retail" then
-  for i = 0, 3 do _G["CharacterBag" .. i .. "Slot"]:Show() end -- stap F verborg ze "zelf"
   KeyRingButton:Hide() -- bijv. geen sleutels: WoW verbergt de knop zelf
-  NS.SetHideBagSlots(true)
+  NS.SetBagBarMode("backpack")
   check(not CharacterBag0Slot:IsShown(), "verborgen")
   SlashCmdList.CAREFREEBAG("show")
   check(CharacterBag0Slot:IsShown() and not KeyRingButton:IsShown(), "CFB open: tassen terug, door WoW verborgen sleutelring blijft weg")
   CarefreeBagFrame:Hide()
 else
   -- retail: de ingeklapte CVar blijft bewaard; wíj klapten hem in, dus niet "al ingeklapt" voor een ander karakter
-  NS.SetHideBagSlots(true)
+  NS.SetBagBarMode("backpack")
   check(CVARS.expandBagBar == "0" and CarefreeBagDB.bagBarCollapsedByUs == true, "retail: onthouden dat wij inklapten")
-  local before = #POPUPS
-  CFC().hideBagSlots = nil
-  NS.BagBarAsk()
-  check(#POPUPS == before + 1, "door ons ingeklapt telt niet als 'al ingeklapt': wel vragen")
-  NS.SetHideBagSlots(false)
+  NS.SetBagBarMode("blizzard")
   check(CVARS.expandBagBar == "1" and CarefreeBagDB.bagBarCollapsedByUs == nil, "uitgeklapt, vlag weg")
 end
 
--- G. Opties: twee vinkjes in Advanced.
+-- G. Opties: vinkje en dropdown in Advanced.
 local labels = {}
 for _, o in ipairs(ALLFRAMES) do if o.text and o.text ~= "" then labels[o.text] = true end end
-check(labels["Fill bar on the backpack"] and labels["Hide the other bag slots"], "vinkjes in de opties")
+check(labels["Fill bar on the backpack"] and labels["Bag bar"], "tassenbalk in de opties")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.21.0"
+ns.VERSION = "1.22.0"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -192,6 +192,7 @@ function ns.Defaults()
 	local fresh = (CarefreeBagDB == nil) or (next(CarefreeBagDB) == nil)
 	CarefreeBagDB = CarefreeBagDB or {}
 	ns.DB = CarefreeBagDB
+	if ns.DB.defaultBagBar == nil then ns.DB.defaultBagBar = fresh and "recent" or "blizzard" end
 	-- Taal: bestaande installaties (van voor 0.6.0) waren Nederlands.
 	if ns.DB.lang == nil then ns.DB.lang = fresh and ns.ClientLanguage() or "nl" end
 	if not L[ns.DB.lang] and ns.DB.lang ~= "en" then ns.DB.lang = "en" end
@@ -224,6 +225,18 @@ function ns.Defaults()
 		ns.DB.bankAlt, ns.DB.boeAlt = nil, nil
 	end
 	if ns.DB.boeMail == nil then ns.DB.boeMail = "" end
+	-- Oude accountkeuze alleen meenemen voor adressen die al bestonden.
+	if ns.DB.mailAlwaysAuto then
+		local function Upgrade(cats)
+			for _, c in ipairs(cats or {}) do
+				if (c.mailTo or "") ~= "" and not c.mailMode then c.mailMode = "send" end
+			end
+		end
+		Upgrade(ns.DB.cats)
+		for _, ch in pairs(ns.DB.chars) do Upgrade(ch.cats) end
+		if ns.DB.boeMail ~= "" and not ns.DB.boeMailMode then ns.DB.boeMailMode = "send" end
+		ns.DB.mailAlwaysAuto = nil
+	end
 	ns.DB.merge, ns.DB.autoStack = true, true -- altijd aan: dit is wat CarefreeBag doet
 	-- Vaste groepen aan/uit. Uit = de items vallen terug naar Overig.
 	ns.DB.fixedOn = ns.DB.fixedOn or {}
@@ -233,7 +246,8 @@ function ns.Defaults()
 		if ns.DB.fixedOn[k] == nil then ns.DB.fixedOn[k] = true end
 	end
 	if ns.DB.showSort == nil then ns.DB.showSort = false end -- sorteerknopjes: standaard uit
-	if not ns.DB.keysOffDone then ns.DB.fixedOn.keys = false; ns.DB.keysOffDone = true end
+	-- De oude standaard verborg de hele sleutelring. Eenmalig naar het compacte icoon.
+	if ns.DB.keysOffDone then ns.DB.fixedOn.keys = true; ns.DB.keysOffDone = nil end
 	-- To Bank (issue #32): standaard uit (Johans keuze); aanzetten in de opties.
 	if ns.DB.fixedOn.toBank == nil then ns.DB.fixedOn.toBank = false end
 	if ns.DB.enabled == nil then ns.DB.enabled = (ns.DB.replaceBags ~= false) end
@@ -350,6 +364,23 @@ end
 
 local warnedNoRealm
 -- Sleutel van dit karakter; de tweede waarde zegt of hij zeker is (dan onthouden we hem).
+-- Bij ontbrekende realm is een eerder gekozen profiel alleen bruikbaar
+-- voor automatische acties als er één ondubbelzinnige volledige naam is.
+function ns.UniqueCharacter()
+	if ns.viewKey or not ns.CharEntry() then return false end
+	if not ns.charKeyUnsure then return true end
+	local name = ns.MyFullName()
+	if not name or name == "" then return false end
+	local prefix, match = name .. "-"
+	for key, ch in pairs(ns.DB.chars) do
+		if not ch.legacy and #key > #prefix and key:sub(1, #prefix) == prefix then
+			if match then return false end
+			match = key
+		end
+	end
+	return match ~= nil and match == ns.charKey
+end
+
 local function ResolveKey(name)
 	-- Forever: twee karakters kunnen dezelfde voornaam hebben (Thrall Frostwolf en
 	-- Thrall Stormrage). Daarom de volledige naam als sleutel.
@@ -428,6 +459,10 @@ function ns.CharEntry()
 		ch.collapsed = ch.collapsed or copy(ns.DB.collapsed)
 	end
 	if not ch.toBankDone and not ns.viewKey and not ns.charKeyUnsure and ns.StatsIsCollector then ns.ToBankUpgrade(ch) end
+	if not ch.iconsInitialized then
+		for _, c in ipairs(ch.cats) do ns.InitCategoryIcon(c) end
+		ch.iconsInitialized = true
+	end
 	if not ns.catsNamed then -- kant-en-klare groepen krijgen hun vaste naam in jouw taal
 		ns.catsNamed = true
 		for _, c in ipairs(ch.cats) do

@@ -31,7 +31,7 @@ local function Bank() E("BANKFRAME_OPENED"); for _ = 1, 40 do RunTimers() end en
 check(CarefreeBagDB.fixedOn.toBank == false, "To Bank staat standaard uit")
 check(NS.BankAuto() == true and CFC().bankAutoOff == nil, "automatisch wegzetten staat standaard aan")
 check(Title() == nil, "groep uit: niet in de tas")
-check(NS.FixOrder()[#NS.FixOrder()] == "other", "Other blijft onderaan")
+check(NS.FixOrder()[#NS.FixOrder()-1] == "other", "Other staat vlak boven Keys")
 CFC().assign[2589] = "toBank"
 check(Sec(2589) ~= "toBank", "groep uit: gesleept item valt terug")
 

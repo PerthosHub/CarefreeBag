@@ -50,7 +50,7 @@ end)
 -- (UISpecialFrames, dus Escape, is een bekende route die hier niet in staat; zie ook taint.log.)
 local OWN_FIELDS = { count = true, group = true, isCarefreeItem = true, multi = true,
 	overlay = true, splitCatch = true, swapMark = true, watch = true,
-	cfbQuest = true, questKind = true, stockText = true, isMini = true }
+	cfbQuest = true, questKind = true, stockText = true, isMini = true, isLootBar = true }
 local function Own(k)
 	return OWN_FIELDS[k] or k:find("^Carefree") or k:find("^CAREFREE") or k:find("^SLASH_CAREFREE")
 end

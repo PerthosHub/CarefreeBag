@@ -65,7 +65,7 @@ check(p:IsShown() and p.reporting, "paneel blijft staan met het verslag")
 check(p.parent == UIParent, "paneel los van de mailbox")
 check(p.text:GetText():find("Green BoE Sword", 1, true) and p.text:GetText():find("Jaina", 1, true), "verslag: wat en naar wie: " .. p.text:GetText())
 check(p.send.text == "Close (5)", "knop telt af vanaf 5: " .. tostring(p.send.text))
-check(not p.skip:IsShown(), "geen Overslaan-knop in het verslag")
+check(not p.skip, "geen Overslaan-knop in het verslag")
 local f = table.remove(slow, 1); f()
 check(p.send.text == "Close (4)", "na 1 seconde: 4")
 for _ = 1, 4 do local t = table.remove(slow, 1); if t then t() end end
@@ -109,10 +109,10 @@ check(closed == 3 and p.reporting and p.parent == UIParent, "lege brieven in de 
 p.send:Fire("OnClick"); RunTimers()
 GetInboxNumItems, GetInboxHeaderInfo = nil, nil
 
--- niets verstuurd (alleen een vraag): mailbox blijft open
+-- niets verstuurd (handmatig): mailbox blijft open
 CarefreeBagDB.boeMailAuto = false; CarefreeBagDB.mailAlwaysAuto = false
 BAGS[0][3] = { itemID = 1000, count = 1 }; E("BAG_UPDATE_DELAYED")
 MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()
-check(closed == 3 and MailFrame.shown and not p.reporting, "alleen een vraag: mailbox blijft open")
+check(closed == 3 and MailFrame.shown and not p.reporting, "handmatig: mailbox blijft open")
 C_Timer.After = realAfter
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

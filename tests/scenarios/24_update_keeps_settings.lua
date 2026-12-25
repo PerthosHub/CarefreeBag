@@ -22,6 +22,7 @@ local function SAVED()
     lang = "nl", enabled = true, lastVersion = "1.10.1", autoSell = true, autoSellAsked = true,
     mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, maxViewH = 300, vendorItems = { [159] = true }, ahListPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 50, y = -60 }, ahEnoughOpen = true, ahListSize = { w = 320, h = 400 }, autoBags = false,
     bagFill = true, lootPanel = false, mailSubject = false,
+    categoryScale = 75, defaultBagBar = "recent", boeMail = "Thrall Stormrage", boeMailMode = "manual",
     miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
     aiLang = "fr", shareQuestIDs = true, statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
     fixedOn = { boe = false, quest = true, keys = true, grey = true },
@@ -30,9 +31,10 @@ local function SAVED()
       [ME] = {
         assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank" }, hidden = { [1234] = true }, seen = {}, manual = {},
         -- eigen groep "To Bank" van vóór de vaste groep (#32): blijft, behalve bij de maker
-        cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage" }, { key = "tobank", name = "To Bank" } },
+        cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage", mailMode = "attach", icon = 98765 }, { key = "tobank", name = "To Bank" } },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
-        bankAutoOff = true,
+        bankAutoOff = true, bagBarMode = "backpack", bagsOnOpen = { backpack = false, recent = true },
+        categoryIcons = { grey = 12345 }, keysExpanded = true,
         hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true, [4599] = 1900000000 }, questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 },
         miniOpen = true, miniRecent = { 2589, 4599, 7777 }, miniGone = { [7777] = { k = "sold", n = 3 } }, stacksApart = true,
@@ -62,6 +64,11 @@ local function KeptAll(NS, label)
   check(#ch.cats == 3 and ch.cats[1].key == "drinks" and ch.cats[2].mailTo == "Thrall Stormrage", label .. ": eigen groepen + mail blijven")
   check(ch.cats[3].key == "tobank" and ch.assign[118] == "tobank" and ch.order[3] == "tobank" and ch.keepGroups.tobank,
     label .. ": eigen groep 'To Bank' van een speler blijft een eigen groep (#32)")
+  check(db.categoryScale == 75 and ch.categoryIcons.grey == 12345 and ch.cats[2].icon == 98765 and ch.cats[1].icon, label .. ": pictogrammen en schaal")
+  local order = NS.FixOrder()
+  check(ch.keysExpanded and ch.keysLastDone and order[#order] == "keys", label .. ": sleutelring onderaan en uitgeklapt")
+  check(db.defaultBagBar == "recent" and NS.BagBarMode() == "backpack" and not NS.ShowBagsOnOpen("backpack") and NS.ShowBagsOnOpen("recent"), label .. ": balk en beide openvoorkeuren")
+  check(NS.MailMode("craft") == "attach" and db.boeMailMode == "manual" and NS.MailRecipient("boe") == "Thrall Stormrage", label .. ": post per groep")
   check(ch.bankAutoOff == true and NS.BankAuto() == false, label .. ": To Bank 'Move automatically' uit blijft uit")
   check(db.fixedOn.toBank == false, label .. ": vaste groep To Bank staat uit (nieuw, standaard uit)")
   check(ch.order[1] == "drinks" and ch.collapsed.craft, label .. ": volgorde en ingeklapt blijven")
