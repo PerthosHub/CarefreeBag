@@ -443,7 +443,7 @@ end
 -- queststarters krijgen alleen informatie en bewaren, ook bij een oud menu.
 function ns.QuestBagChoices(e, state)
 	local row = { protected = true, item = { itemID = e.itemID, link = e.link } }
-	if state.kind ~= "active" and state.kind ~= "start" then
+	if ns.QuestLeftover(state) or state.kind == "kept" or state.kind == "snoozed" then
 		for _, item in ipairs(ns.QuestLeftovers(true)) do
 			if item.itemID == e.itemID then row.item, row.protected = item, false; break end
 		end

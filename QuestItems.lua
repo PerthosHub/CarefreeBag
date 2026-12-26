@@ -1,7 +1,6 @@
 -- CarefreeBag: QuestItems.lua
 -- Bij welke quest hoort een quest-item? We lezen je questlog uit (naam, level, doelen)
--- en koppelen de items in je tassen daaraan. Geen database: wat niet in je questlog
--- staat, krijgt een oranje rand + grijs icoon en in de tooltip de redenen waarom je het misschien nog nodig hebt.
+-- en koppelen de items in je tassen daaraan. Geen koppeling betekent onbekend.
 -- Items die een quest starten krijgen een "!", een eigen gloed en een venstertje (QuestStart.lua).
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
@@ -80,8 +79,15 @@ local function QuestText(q, index)
 			if old and old ~= 0 then Try(C_QuestLog.SetSelectedQuest, old) end
 		end
 	end
-	textCache[q.questID] = (text or ""):lower()
+	if not text or not text:find("%S") then return "" end
+	textCache[q.questID] = text:lower()
 	return textCache[q.questID]
+end
+
+-- Lees dit terwijl de kopjes nog open zijn. De index kan daarna veranderen.
+local function SpecialItem(index)
+	local link = Try(GetQuestLogSpecialItemInfo, index)
+	if type(link) == "string" then return tonumber(link:match("item:(%d+)")) end
 end
 
 -- Alle quests in je log, ook onder dichtgeklapte kopjes (Classic laat die anders niet zien).
@@ -107,6 +113,7 @@ local function ReadLog()
 				if title and not isHeader then
 					local q = { title = title, level = level, questID = questID, complete = (isComplete == 1 or isComplete == true) }
 					q.objectives = Objectives(q, i)
+					q.special = SpecialItem(i)
 					q.text = QuestText(q, i)
 					list[#list + 1] = q
 				end
@@ -128,6 +135,7 @@ local function ReadLog()
 				local done = info.questID and C_QuestLog.IsComplete and Try(C_QuestLog.IsComplete, info.questID)
 				local q = { title = info.title, level = info.level, questID = info.questID, complete = done and true or false }
 				q.objectives = Objectives(q, i)
+				q.special = SpecialItem(i)
 				q.text = QuestText(q, i)
 				list[#list + 1] = q
 			end
@@ -137,12 +145,57 @@ local function ReadLog()
 end
 
 local lastTouched = false -- heeft de vorige Build kopjes opengeklapt of een quest gekozen?
+local byItem, questieItems = {}, nil
+
+local function Links()
+	local ch = ns.CharEntry and ns.CharEntry()
+	if not ch then return {} end
+	ch.questLinks = ch.questLinks or {}
+	return ch.questLinks
+end
+
+-- Alleen expliciete ID's bewaren. Een tekstovereenkomst kan toeval zijn.
+local function Remember(links, id, item)
+	if not id or id <= 0 then return end
+	links[id] = links[id] or {}
+	links[id][item] = true
+end
+
+-- Questie is optioneel. Alleen actieve quests opzoeken, één keer per index.
+local function QuestieIndex()
+	local loader = _G.QuestieLoader
+	local db = loader and loader:ImportModule("QuestieDB")
+	local get = db and db.QueryQuestSingle
+	local items = {}
+	if not get then return items end
+	local function Add(item, q)
+		if type(item) == "number" and item > 0 then items[item] = q end
+	end
+	for id, q in pairs(byID) do
+		Add(Try(get, id, "sourceItemId"), q)
+		for _, item in pairs(Try(get, id, "requiredSourceItems") or {}) do Add(item, q) end
+		local objectives = Try(get, id, "objectives")
+		for _, entry in pairs(objectives and objectives[3] or {}) do Add(entry[1], q) end
+	end
+	return items
+end
 
 local function Build()
 	ns.questTouched = false
 	quests = ReadLog()
-	byID, nameCache = {}, {}
-	for _, q in ipairs(quests) do if q.questID then byID[q.questID] = q end end
+	byID, nameCache, byItem, questieItems = {}, {}, {}, nil
+	local links = Links()
+	for _, q in ipairs(quests) do
+		local id = q.questID
+		if id then
+			byID[id] = q
+			for item in pairs(links[id] or {}) do byItem[item] = q end
+			if q.special then Remember(links, id, q.special) end
+		end
+	end
+	for _, q in ipairs(quests) do
+		if q.special then byItem[q.special] = q end
+	end
 end
 
 local function Index()
@@ -257,13 +310,13 @@ end
 
 -- Wat weten we van het item in dit tasvak?
 -- kind: "active" (hoort bij een quest in je log), "start" (start een quest die je nog niet hebt),
--- "done" (start een quest die je al gedaan hebt), "orphan" (quest-item, niet in je log),
--- "kept" (orphan/done, maar je houdt het altijd), "snoozed" (orphan/done, herinnering pas
+-- "done" (start een quest die je al gedaan hebt), "unknown" (geen betrouwbare koppeling),
+-- "kept" (je houdt het altijd), "snoozed" (herinnering pas
 -- op een hoger level), of nil.
 local RawState
 function ns.QuestState(bag, slot, itemID, link, isQuest)
 	local s = RawState(bag, slot, itemID, link, isQuest)
-	if s and (s.kind == "orphan" or s.kind == "done") then
+	if s and s.kind == "done" then
 		if ns.QuestKeep()[itemID] then return { kind = "kept", was = s.kind } end
 		local snooze = ns.QuestSnooze()
 		local at = snooze[itemID]
@@ -277,7 +330,7 @@ end
 
 -- "Kan waarschijnlijk weg": quest-item dat niet in je log staat (en dat je niet altijd houdt).
 function ns.QuestLeftover(s)
-	return s and (s.kind == "orphan" or s.kind == "done") or false
+	return s and s.kind == "done" or false
 end
 
 RawState = function(bag, slot, itemID, link, isQuest)
@@ -285,23 +338,27 @@ RawState = function(bag, slot, itemID, link, isQuest)
 	local q = C_Container and C_Container.GetContainerItemQuestInfo and Try(C_Container.GetContainerItemQuestInfo, bag, slot)
 	q = type(q) == "table" and q or {}
 	local qid = q.questID
-	if qid and qid ~= 0 then
-		Index()
-		if q.isActive or byID[qid] then
-			local rec = byID[qid]
-			if rec then return { kind = "active", quest = rec } end
-			return { kind = "active", questID = qid }
-		end
-		if Completed(qid) then return { kind = "done", questID = qid } end
-		return { kind = "start", questID = qid }
+	if qid == 0 then qid = nil end
+	Index()
+	if qid and (q.isActive or byID[qid]) then
+		Remember(Links(), qid, itemID)
+		if byID[qid] then byItem[itemID] = byID[qid] end
+		return { kind = "active", quest = byID[qid], questID = qid }
 	end
+	if byItem[itemID] then return { kind = "active", quest = byItem[itemID] } end
+	if q.isActive then return { kind = "active" } end
 	local quest = isQuest or q.isQuestItem
-	local starts = StartsQuestByTooltip(bag, slot, itemID)
+	local starts = qid or StartsQuestByTooltip(bag, slot, itemID)
 	if not quest and not starts then return nil end
 	local hit = QuestForName(ItemName(itemID, link))
 	if hit then return { kind = "active", quest = hit.quest, obj = hit.obj } end
-	if starts then return { kind = "start" } end
-	return { kind = "orphan" }
+	if _G.QuestieLoader then
+		questieItems = questieItems or Try(QuestieIndex) or {}
+		if questieItems[itemID] then return { kind = "active", quest = questieItems[itemID] } end
+	end
+	if qid and Completed(qid) then return { kind = "done", questID = qid } end
+	if starts then return { kind = "start", questID = qid } end
+	return { kind = "unknown" }
 end
 
 -- Alleen bij het openen van het menu zoeken we ook naar andere passende doelen.
@@ -391,7 +448,9 @@ function ns.QuestTooltip(tt, owner)
 	local brand, full = ns.TipBrand()
 	if not full then
 		local hint = T("Shift: quest details")
-		if s.kind == "orphan" or s.kind == "done" then
+		if s.kind == "unknown" then
+			hint = T("Quest unknown. You may still need this item.")
+		elseif s.kind == "done" then
 			hint = "|cffff9933" .. T("Not in quest log") .. "|r  " .. T("Hold Shift for more.")
 		end
 		tt:AddLine(brand .. hint, 0.8, 0.8, 0.8, true)
@@ -420,12 +479,7 @@ function ns.QuestTooltip(tt, owner)
 	elseif s.kind == "done" then
 		tt:AddLine(BLUE .. "CarefreeBag:|r " .. T("You already did the quest this item starts. It can probably go."), 1, 0.6, 0.2, true)
 	else
-		tt:AddLine(BLUE .. "CarefreeBag:|r |cffff9933" .. T("Not in your quest log: it can probably go.") .. "|r", 1, 1, 1, true)
-		tt:AddLine(T("Check first, it may still be needed for:"), 0.8, 0.8, 0.8, true)
-		for _, r in ipairs({ T("the next step of a quest chain"), T("a repeatable quest (reputation)"),
-			T("a quest you have not picked up yet"), T("a class or dungeon quest") }) do
-			tt:AddLine("  - " .. r, 0.8, 0.8, 0.8, true)
-		end
+		tt:AddLine(BLUE .. "CarefreeBag:|r " .. T("Quest unknown. You may still need this item."), 1, 1, 1, true)
 	end
 	if owner.questClick then tt:AddLine(T("Shift + right-click: quest options."), 0.7, 0.85, 1, true) end
 	tt:Show()
@@ -566,7 +620,10 @@ function ns.QuestEvent(event, a1)
 		or event == "UNIT_QUEST_LOG_CHANGED" or event == "QUEST_WATCH_UPDATE" then
 		-- echte veranderingen (voortgang, nieuwe of ingeleverde quest): altijd opnieuw uitlezen
 		dirty = true
-		if event == "QUEST_TURNED_IN" then textCache[a1 or 0] = nil end
+		if a1 and (event == "QUEST_TURNED_IN" or event == "QUEST_REMOVED") then
+			textCache[a1] = nil
+			Links()[a1] = nil
+		end
 		ScheduleRefresh()
 	elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_REGEN_ENABLED" or event == "PLAYER_ENTERING_WORLD" then
 		-- laadscherm voorbij: na 3 s mag het quest-startvenster een basis nemen (QuestStart.lua)

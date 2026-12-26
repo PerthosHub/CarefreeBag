@@ -4,6 +4,7 @@ local _, ns = ...
 ns.L = ns.L or {}
 
 ns.L.nl = {
+	["Quest unknown. You may still need this item."] = "Quest onbekend. Misschien heb je dit item nog nodig.",
 	["Show Blizzard bags on open"] = "Blizzard-tassen tonen bij openen",
 	["Off keeps this bar when you open CarefreeBag."] = "Uit laat deze balk staan als je CarefreeBag opent.",
 	["When bags are closed"] = "Als je tassen dicht zijn",
@@ -463,6 +464,7 @@ ns.L.nl = {
 }
 
 ns.L.de = {
+	["Quest unknown. You may still need this item."] = "Quest unbekannt. Vielleicht brauchst du diesen Gegenstand noch.",
 	["Show Blizzard bags on open"] = "Beim Öffnen Blizzard-Taschen anzeigen",
 	["Off keeps this bar when you open CarefreeBag."] = "Ausgeschaltet bleibt diese Leiste beim Öffnen von CarefreeBag sichtbar.",
 	["When bags are closed"] = "Bei geschlossenen Taschen",
@@ -923,6 +925,7 @@ ns.L.de = {
 }
 
 ns.L.fr = {
+	["Quest unknown. You may still need this item."] = "Quête inconnue. Cet objet peut encore être utile.",
 	["Show Blizzard bags on open"] = "Afficher les sacs Blizzard à l’ouverture",
 	["Off keeps this bar when you open CarefreeBag."] = "Si désactivé, cette barre reste visible quand tu ouvres CarefreeBag.",
 	["When bags are closed"] = "Sacs fermés",
@@ -1383,6 +1386,7 @@ ns.L.fr = {
 }
 
 ns.L.es = {
+	["Quest unknown. You may still need this item."] = "Misión desconocida. Puede que aún necesites este objeto.",
 	["Show Blizzard bags on open"] = "Mostrar bolsas de Blizzard al abrir",
 	["Off keeps this bar when you open CarefreeBag."] = "Si lo desactivas, esta barra sigue visible al abrir CarefreeBag.",
 	["When bags are closed"] = "Con las bolsas cerradas",
@@ -1843,6 +1847,7 @@ ns.L.es = {
 }
 
 ns.L.pt = {
+	["Quest unknown. You may still need this item."] = "Missão desconhecida. Talvez você ainda precise deste item.",
 	["Show Blizzard bags on open"] = "Mostrar bolsas da Blizzard ao abrir",
 	["Off keeps this bar when you open CarefreeBag."] = "Desative para manter esta barra ao abrir o CarefreeBag.",
 	["When bags are closed"] = "Com as bolsas fechadas",
@@ -2303,6 +2308,7 @@ ns.L.pt = {
 }
 
 ns.L.it = {
+	["Quest unknown. You may still need this item."] = "Missione sconosciuta. Potresti avere ancora bisogno di questo oggetto.",
 	["Show Blizzard bags on open"] = "Mostra le borse Blizzard all’apertura",
 	["Off keeps this bar when you open CarefreeBag."] = "Disattiva per mantenere questa barra quando apri CarefreeBag.",
 	["When bags are closed"] = "A borse chiuse",
@@ -2763,6 +2769,7 @@ ns.L.it = {
 }
 
 ns.L.ru = {
+	["Quest unknown. You may still need this item."] = "Задание неизвестно. Этот предмет может ещё пригодиться.",
 	["Show Blizzard bags on open"] = "Показывать сумки Blizzard при открытии",
 	["Off keeps this bar when you open CarefreeBag."] = "Если отключить, при открытии CarefreeBag эта панель останется на месте.",
 	["When bags are closed"] = "Когда сумки закрыты",

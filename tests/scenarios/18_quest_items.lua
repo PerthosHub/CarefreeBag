@@ -19,7 +19,8 @@ QLOG = {
   { title = "Candles for Bob", level = 12, questID = 100, obj = { "Kobold Candle: 3/8" }, desc = "Bring me candles." },
   { title = "Burn the Nest", level = 14, questID = 101, obj = { "Nest burned: 0/1" }, desc = "Use the Scorched Torch on the nest." },
 }
-ACTIVE, DONE = {}, { [901] = true }
+ACTIVE, DONE = {}, { [901] = true, [903] = true }
+ITEMS[5002].starts = 903
 local function Visible()
   local v, hide = {}, false
   for _, q in ipairs(QLOG) do
@@ -117,10 +118,10 @@ check(Tip(5000):find("Progress: 3/8", 1, true), "questlog van een ander: niet op
 QE("UNIT_QUEST_LOG_CHANGED", "player")
 check(Tip(5000):find("Progress: 4/8", 1, true), "eigen questlog veranderd: voortgang 4/8")
 check(Btn(5001).questKind == "active" and Tip(5001):find("Burn the Nest", 1, true), "Scorched Torch: gevonden via de questtekst")
-check(Btn(5002).questKind == "orphan", "Old Scrap of Paper: niet in je questlog")
+check(Btn(5002).questKind == "done", "Old Scrap of Paper: quest al ingeleverd")
 check(not Btn(5002).cfbQuest.icon:IsShown() and Btn(5002).cfbQuest.border2:IsShown(), "  ... met dubbele oranje rand, zonder vraagteken")
 t = Tip(5002)
-check(t:find("Not in your quest log", 1, true) and t:find("quest chain", 1, true) and t:find("reputation", 1, true), "tooltip: kan waarschijnlijk weg + redenen")
+check(t:find("already did", 1, true), "tooltip: quest al gedaan")
 check(not t:find("Alt-click", 1, true), "tooltip: geen Alt-klik-trucjes meer")
 check(Btn(5002).cfbQuest.border:IsShown() and Btn(5002).desat == true, "restje: oranje rand en grijs icoon")
 local miniItem = CreateFrame("ItemButton")
@@ -170,7 +171,7 @@ check(Btn(5002).questKind == "kept" and not Btn(5002).cfbQuest.border:IsShown() 
 check(Tip(5002):find("You always keep this item", 1, true), "tooltip: je houdt dit altijd")
 check(Row(5002) and Row(5002).opt:IsShown(), "terugdraaien via menu")
 Click(5002, "Remind me"); RunTimers()
-check(not CFC().questKeep[5002] and Btn(5002).questKind == "orphan", "Remind me: weer een restje")
+check(not CFC().questKeep[5002] and Btn(5002).questKind == "done", "Remind me: weer een restje")
 -- Next level, en weer terug
 NS.QuestSetSnooze(5002, true); NS.QuestReminderFill(); RunTimers()
 check(CFC().questSnooze and CFC().questSnooze[5002] == 20 and not CFC().questKeep[5002], "Next level: uitgesteld tot level 21 (per karakter)")
@@ -178,11 +179,11 @@ check(Btn(5002).questKind == "snoozed" and not Btn(5002).cfbQuest.border:IsShown
 check(Tip(5002):find("level 21", 1, true), "tooltip: herinnering op level 21")
 check(Row(5002) and Row(5002).name:GetText():find("from level 21", 1, true), "lijstje: from level 21")
 Click(5002, "Remind me"); RunTimers()
-check(not CFC().questSnooze[5002] and Btn(5002).questKind == "orphan", "Remind me: meteen weer herinneren")
+check(not CFC().questSnooze[5002] and Btn(5002).questKind == "done", "Remind me: meteen weer herinneren")
 NS.QuestSetSnooze(5002, true); NS.QuestReminderFill(); RunTimers()
 LEVEL = 21
 NS.Refresh(); RunTimers()
-check(Btn(5002).questKind == "orphan" and not CFC().questSnooze[5002], "level hoger: weer een restje")
+check(Btn(5002).questKind == "done" and not CFC().questSnooze[5002], "level hoger: weer een restje")
 LEVEL = 60
 NS.QuestReminderFill()
 Row(5002).opt:Fire("OnClick")
@@ -281,6 +282,7 @@ check(NS.On("toBank") and NS.BankAuto() and CFC().assign[5002] == "toBank" and n
 ITEMS[5006] = { name = "Gnoll Paw", quality = 1, stack = 10, bind = 1, icon = 8, quest = true, price = 7 }
 ITEMS[5007] = { name = "Torn Page", quality = 1, stack = 1, bind = 1, icon = 9, quest = true }
 ITEMS[5008] = { name = "Odd Rock", quality = 1, stack = 1, bind = 1, icon = 10, quest = true }
+for id = 5006, 5008 do ITEMS[id].starts = 903 end
 BAGS[0][8] = { itemID = 5006, count = 2 }; BAGS[0][9] = { itemID = 5007, count = 1 }; BAGS[0][10] = { itemID = 5008, count = 1 }
 E("BAG_UPDATE_DELAYED"); QE("BAG_UPDATE_DELAYED"); RunTimers()
 CarefreeBagQuestReminder:Show(); NS.QuestReminderFill()
@@ -410,4 +412,41 @@ for _, b in ipairs(CarefreeBagChoiceMenu.buttons) do
   if b:IsShown() and b.label:GetText() == "Remind in 3 days" then b:Fire("OnClick"); break end
 end
 check(CFC().questMuted[5008] == now + 259200 and not Row(5008), "ouder menu: drie dagen uitstellen")
+
+-- #35: de terugkeerstap noemt het item nergens.
+PressKey("B"); RunTimers()
+ITEMS[12813] = { name = "Flask of Mystery Goo", quality = 1, stack = 1, bind = 1, icon = 11, quest = true }
+BAGS[0][11] = { itemID = 12813, count = 1 }
+table.insert(QLOG, { title = "Mystery Goo", questID = 999, level = 50, complete = true,
+  desc = "Report back to Donova Snowden with your findings." })
+E("BAG_UPDATE_DELAYED"); QE("QUEST_ACCEPTED", 999)
+local flask = Btn(12813)
+check(flask.questKind == "unknown" and not flask.desat and not flask.cfbQuest.border:IsShown(), "onbekend blijft in kleur")
+check(Tip(12813):find("Quest unknown") and Tip(12813, true):find("Quest unknown"), "twijfel in beide tooltips")
+for _, item in ipairs(NS.QuestLeftovers(true)) do check(item.itemID ~= 12813, "geen onbekend item in de lijst") end
+for _, option in ipairs(NS.QuestBagChoices(flask.group.rep, { kind = "unknown" })) do
+  check(option.text ~= "Destroy" and option.text ~= "Move to bank", "beschermd menu")
+end
+function GetQuestLogSpecialItemInfo(i)
+  if Visible()[i].questID == 999 then return "|Hitem:12813:0|h[Flask of Mystery Goo]|h" end
+end
+QE("QUEST_WATCH_UPDATE")
+check(flask.questKind == "active" and Tip(12813):find("Mystery Goo") and CFC().questLinks[999][12813], "speciaal item op ID gekoppeld")
+GetQuestLogSpecialItemInfo = nil
+QE("UNIT_QUEST_LOG_CHANGED", "player")
+check(flask.questKind == "active", "koppeling behouden bij terugkeer")
+NS = LoadAddon({})
+E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN"); QE("PLAYER_ENTERING_WORLD", true)
+local function FlaskState() return NS.QuestState(0, 11, 12813, nil, true) end
+check(FlaskState().quest.questID == 999, "ook na opnieuw inloggen gekoppeld")
+table.remove(QLOG); QE("QUEST_REMOVED", 999)
+check(not CFC().questLinks[999] and FlaskState().kind == "unknown", "koppeling vervalt als quest verdwijnt")
+QuestieLoader = { ImportModule = function() return { QueryQuestSingle = function(id, key)
+  if id == 100 and key == "sourceItemId" then return 12813 end
+end } end }
+QE("QUEST_WATCH_UPDATE")
+check(FlaskState().quest.questID == 100, "optionele Questie-koppeling met actieve quest")
+QuestieLoader.ImportModule = function() error("niet geladen") end
+QE("QUEST_WATCH_UPDATE")
+check(FlaskState().kind == "unknown", "Questie niet beschikbaar: onbekend")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))
