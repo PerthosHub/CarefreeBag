@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.1
+### ✨ New
+- 📖 **Quest items are easier to track.** CarefreeBag remembers which items WoW links to your character’s active quests, even after you log out.
+
+### 🔧 Fixes
+- 🛡️ **Safer quest reminders.** If the quest text changes and CarefreeBag can’t identify an item’s quest, the tooltip tells you that you may still need it. The item stays in full color and out of the cleanup list.
+
 ## 1.22.0
 ### ✨ New
 - 🎒 **Collapse groups into icons.** Click the minus sign to move a group to the bottom of your bag. Hover to use its items, drop an item on the icon to sort it, or click to reopen the group.

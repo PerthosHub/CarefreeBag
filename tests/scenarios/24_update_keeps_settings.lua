@@ -35,6 +35,7 @@ local function SAVED()
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
         bankAutoOff = true, bagBarMode = "backpack", bagsOnOpen = { backpack = false, recent = true },
         categoryIcons = { grey = 12345 }, keysExpanded = true,
+        questLinks = { [5085] = { [12813] = true } },
         hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true, [4599] = 1900000000 }, questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 },
         miniOpen = true, miniRecent = { 2589, 4599, 7777 }, miniGone = { [7777] = { k = "sold", n = 3 } }, stacksApart = true,
@@ -78,6 +79,7 @@ local function KeptAll(NS, label)
   check(ch.questMuted[2589] and db.aiLang == "fr" and db.shareQuestIDs and not db.chars[ALT].questMuted, label .. ": meldingen en item-ID keuze blijven per karakter/account")
   check(ch.questMuted[4599] == 1900000000, label .. ": tijdstip van uitstel blijft gelijk")
   check(ch.questOffered and ch.questOffered[5003], label .. ": al gevraagde quest-items blijven onthouden")
+  check(ch.questLinks[5085][12813] and not (db.chars[ALT].questLinks or {})[5085], label .. ": questkoppeling blijft op de juiste realm")
   check(ch.stacksApart == true and NS.StacksTogether() == false, label .. ": 'Show stacks together' uit blijft uit")
   check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and db.ahListPos.x == 50 and db.ahEnoughOpen and db.ahListSize.h == 400 and db.vendorItems[159], label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
   check(db.lang == "nl" and db.autoSell == true and db.autoSellAsked == true and db.mailAlwaysAuto == false, label .. ": taal en Auto Sell blijven")
@@ -127,6 +129,7 @@ KeptAll(Load(), "geen realm, oude gegevens")
 CarefreeBagDB = SAVED()
 CarefreeBagDB.chars["Thrall Frostwolf-"] = { cats = { { key = "consum", preset = "consum" } }, hideBagSlots = true,
   questMuted = { [4599] = true, [5555] = 1900000010 },
+  questLinks = { [5085] = { [5555] = true } },
   assign = { [5555] = "drinks", [6666] = "consum", [2589] = "consum" }, keep = { [7777] = true },
   snap = { name = "Thrall Frostwolf", bags = {}, bagsTime = 1, bank = { { id = 2589, n = 3 }, { id = 4599, n = 1 } }, bankTime = 2000 } }
 CarefreeBagDB.chars["Thrall Stormrage-"] = { assign = {}, cats = {}, snap = { name = "Thrall Stormrage", bags = {}, bagsTime = 3000 } }
@@ -134,6 +137,7 @@ REALM = "Some Realm 1 PvE"
 local NS = Load()
 local ch = CarefreeBagDB.chars[ME]
 check(ch.questMuted[5555] == 1900000010 and ch.questMuted[4599] == 1900000000, "herstel voegt uitstel samen zonder overschrijven")
+check(ch.questLinks[5085][12813] and ch.questLinks[5085][5555], "herstel bewaart beide items van dezelfde quest")
 check(ch.snap.bank and #ch.snap.bank == 2 and ch.snap.bankTime == 2000, "herstel: nieuwere bank-snapshot overgenomen")
 check(ch.assign[5555] == "drinks" and ch.keep[7777], "herstel: tijdens de fout gesleept/bewaard (naar een eigen groep) blijft")
 check(ch.assign[6666] == nil and ch.assign[2589] == "drinks", "herstel: niets naar sjabloongroepen, eigen indeling wint")

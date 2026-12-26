@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.22.0"
+ns.VERSION = "1.22.1"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -340,6 +340,12 @@ local function RepairEmptyRealm(full, key)
 		good.assign = good.assign or {}
 		for id, k in pairs(bad.assign or {}) do
 			if good.assign[id] == nil and groups[k] then good.assign[id] = k end
+		end
+		for questID, items in pairs(bad.questLinks or {}) do
+			good.questLinks = good.questLinks or {}
+			local links = good.questLinks
+			links[questID] = links[questID] or {}
+			for itemID in pairs(items) do links[questID][itemID] = true end
 		end
 		for _, f in ipairs({ "hidden", "keep", "questKeep", "questSnooze", "questMuted", "questOffered", "stock" }) do
 			if bad[f] then

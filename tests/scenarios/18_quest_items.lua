@@ -431,7 +431,8 @@ function GetQuestLogSpecialItemInfo(i)
   if Visible()[i].questID == 999 then return "|Hitem:12813:0|h[Flask of Mystery Goo]|h" end
 end
 QE("QUEST_WATCH_UPDATE")
-check(flask.questKind == "active" and Tip(12813):find("Mystery Goo") and CFC().questLinks[999][12813], "speciaal item op ID gekoppeld")
+check(flask.questKind == "active" and NS.QuestState(0, 11, 12813, nil, true).quest.questID == 999
+  and CFC().questLinks[999][12813], "speciaal item op ID gekoppeld")
 GetQuestLogSpecialItemInfo = nil
 QE("UNIT_QUEST_LOG_CHANGED", "player")
 check(flask.questKind == "active", "koppeling behouden bij terugkeer")
@@ -441,12 +442,4 @@ local function FlaskState() return NS.QuestState(0, 11, 12813, nil, true) end
 check(FlaskState().quest.questID == 999, "ook na opnieuw inloggen gekoppeld")
 table.remove(QLOG); QE("QUEST_REMOVED", 999)
 check(not CFC().questLinks[999] and FlaskState().kind == "unknown", "koppeling vervalt als quest verdwijnt")
-QuestieLoader = { ImportModule = function() return { QueryQuestSingle = function(id, key)
-  if id == 100 and key == "sourceItemId" then return 12813 end
-end } end }
-QE("QUEST_WATCH_UPDATE")
-check(FlaskState().quest.questID == 100, "optionele Questie-koppeling met actieve quest")
-QuestieLoader.ImportModule = function() error("niet geladen") end
-QE("QUEST_WATCH_UPDATE")
-check(FlaskState().kind == "unknown", "Questie niet beschikbaar: onbekend")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

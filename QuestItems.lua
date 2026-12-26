@@ -87,6 +87,7 @@ end
 -- Lees dit terwijl de kopjes nog open zijn. De index kan daarna veranderen.
 local function SpecialItem(index)
 	local link = Try(GetQuestLogSpecialItemInfo, index)
+	if issecretvalue and issecretvalue(link) then return nil end
 	if type(link) == "string" then return tonumber(link:match("item:(%d+)")) end
 end
 
@@ -145,7 +146,7 @@ local function ReadLog()
 end
 
 local lastTouched = false -- heeft de vorige Build kopjes opengeklapt of een quest gekozen?
-local byItem, questieItems = {}, nil
+local byItem = {}
 
 local function Links()
 	local ch = ns.CharEntry and ns.CharEntry()
@@ -161,29 +162,10 @@ local function Remember(links, id, item)
 	links[id][item] = true
 end
 
--- Questie is optioneel. Alleen actieve quests opzoeken, één keer per index.
-local function QuestieIndex()
-	local loader = _G.QuestieLoader
-	local db = loader and loader:ImportModule("QuestieDB")
-	local get = db and db.QueryQuestSingle
-	local items = {}
-	if not get then return items end
-	local function Add(item, q)
-		if type(item) == "number" and item > 0 then items[item] = q end
-	end
-	for id, q in pairs(byID) do
-		Add(Try(get, id, "sourceItemId"), q)
-		for _, item in pairs(Try(get, id, "requiredSourceItems") or {}) do Add(item, q) end
-		local objectives = Try(get, id, "objectives")
-		for _, entry in pairs(objectives and objectives[3] or {}) do Add(entry[1], q) end
-	end
-	return items
-end
-
 local function Build()
 	ns.questTouched = false
 	quests = ReadLog()
-	byID, nameCache, byItem, questieItems = {}, {}, {}, nil
+	byID, nameCache, byItem = {}, {}, {}
 	local links = Links()
 	for _, q in ipairs(quests) do
 		local id = q.questID
@@ -352,10 +334,6 @@ RawState = function(bag, slot, itemID, link, isQuest)
 	if not quest and not starts then return nil end
 	local hit = QuestForName(ItemName(itemID, link))
 	if hit then return { kind = "active", quest = hit.quest, obj = hit.obj } end
-	if _G.QuestieLoader then
-		questieItems = questieItems or Try(QuestieIndex) or {}
-		if questieItems[itemID] then return { kind = "active", quest = questieItems[itemID] } end
-	end
 	if qid and Completed(qid) then return { kind = "done", questID = qid } end
 	if starts then return { kind = "start", questID = qid } end
 	return { kind = "unknown" }
