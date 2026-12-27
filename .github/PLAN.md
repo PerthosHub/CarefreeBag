@@ -58,7 +58,9 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltest op ZOLDER, 27 december** · De geïnstalleerde 1.23.0-dev komt overeen met `main` op `3950960` na normalisatie van de regeleinden en het versielabel in de TOC. GitHub Actions is geslaagd voor die commit. B opent de tas in Forever. Titel en ingeklapt icoon openen hetzelfde rechtermuisknopmenu. De popup bleef open bij bewegen naar de inhoud en wisselde van Camp + pot naar Quest. Een item oppakken uit de popup sloot die en toonde de lege sleepdoelen. Het aangewezen Auction House-icoon kreeg een gouden rand en een leesbaar label. Escape sloot de tas maar liet het item aan de cursor. Na `/reload` was de cursor leeg en waren de tijdelijke doelen weg. Het lokale log registreerde voor Quest met 16 vakjes 2,2 ms voor openen en 0,1 ms voor sluiten. Die waarden meten de tijd in de addon.
 
-**Volgende actie** · Controleer hoe de speler een sleepactie kan annuleren terwijl de tas open blijft. Test ook neerzetten op een leeg doel, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
+**Vervolgtest op ZOLDER, 27 december** · Met 12 Camp Chairs op de cursor annuleerde rechtsklik op het lege vlak rechts van de itemvakjes de sleepactie. De tas bleef open, de stapel bleef in Camp + pot en alle tijdelijke doelen verdwenen. Daarna nam het tijdelijke Auction House-icoon de hele stapel aan. Dat icoon bleef als gevulde categorie met één stapel zichtbaar en de overige tijdelijke doelen verdwenen. Bij terugplaatsen in Camp + pot verdween Auction House weer. De stapel staat nu achteraan in Camp + pot.
+
+**Volgende actie** · Test snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
 ### 1c · Professions en Sell on AH
 
