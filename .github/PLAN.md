@@ -28,13 +28,13 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 - [ ] Maak met dezelfde inventaris een opname van de standaardtassen en CarefreeBag in WoW Forever voor P1.
 - [x] Verberg een lege groep volledig, ook het ingeklapte icoon. Laat de groep bij het eerste zichtbare item terugkeren op de onthouden plek en in de gekozen in- of uitgeklapte stand. Bewaar naam, regels en instellingen.
 - [x] Toon tijdens slepen ook lege, geldige bestemmingen. Na neerzetten of annuleren verdwijnt de tijdelijke weergave. Beheer blijft bereikbaar via Opties → Groepen.
-- [ ] Voorkom verspringen onder de cursor. **Eerst bespreken** waar de tijdelijke doelen komen. Op hun normale plek kunnen ze de inhoud verschuiven. Een lijst naast de tas houdt de vakjes op hun plek maar kan een ander venster bedekken. Onderaan in de tas kan scrollen nodig zijn.
+- [x] Toon lege bestemmingen tijdens het slepen onder de gevulde groepen, in hun onderlinge volgorde. Ook een ingeklapte lege groep krijgt tijdelijk een naam en een plusvak. De tas mag hierbij verspringen en scrollen kan nodig zijn.
 - [x] Test in de nagebootste WoW-API nieuw item, laatste item weg, alles verborgen, opnieuw tonen, slepen en annuleren, zoeken, sleutelring, heropenen en opnieuw inloggen. Een zoekfilter mag de opgeslagen indeling nooit wijzigen.
 - [ ] Controleer in WoW Forever met volle en smalle vensters, ook slepen vanuit een ingeklapte groep en annuleren buiten de tas.
 
 **Nulmeting 1.22.1** · Scenario 49 met zes Linen Cloth en één Hearthstone. Nieuw karakter met B ziet zeven koppen, alleen Professions en Other bevatten items. Bestaand karakter met eigen volgorde en twee ingeklapte groepen ziet zes koppen en twee iconen, alleen Other en het icoon Professions bevatten items. De lege sleutelring blijft al weg. `FrozenCells` onthoudt de plek van een verdwenen item zonder het vakje mee te tellen. Opties → Groepen gebruikt de volledige lijst, los van de tas.
 
-**Tussenstand 1a** · Met dezelfde inventaris ziet een nieuw karakter nu twee koppen en een bestaand karakter één kop en één icoon. Lokaal 57 testruns met 1.790 controles geslaagd. Ontwikkelversie 1.22.1-dev op de laptop geïnstalleerd en hashes gecontroleerd. **Volgende actie** · Kies de plaats van de sleepdoelen, test de positie van de vakjes en maak de echte P1-beelden in Forever. WoW draaide niet tijdens de nulmeting.
+**Tussenstand 1a** · Met dezelfde inventaris ziet een nieuw karakter nu twee koppen en een bestaand karakter één kop en één icoon. Lokaal 57 testruns met 1.802 controles geslaagd. Ontwikkelversie 1.22.1-dev op de laptop geïnstalleerd en hashes gecontroleerd. **Volgende actie** · Test in Forever of de onderste doelen ook met een volle, smalle tas goed bereikbaar zijn. Controleer neerzetten en annuleren en maak de P1-beelden.
 
 ### 1b · Direct bruikbaar en vertrouwd
 

@@ -23,8 +23,6 @@ local function NewPopup()
 	p.scroll:SetPoint("BOTTOMRIGHT", -8, 8)
 	p.content = CreateFrame("Frame", nil, p.scroll)
 	p.scroll:SetScrollChild(p.content)
-	p.plus = ns.NewCategoryPlus(p.content)
-	p.plus:SetPoint("CENTER")
 	ns.EnableBagScroll(p.scroll, p)
 	-- Ook boven de kinderen openhouden. Geen timer of sluitvertraging.
 	p:SetScript("OnUpdate", function(self)
@@ -56,11 +54,6 @@ local function Render(anchor)
 	local titleCols = math.ceil(((titleWidth or 0) + ns.GAP) / step)
 	local cols = math.min(8, math.max(3, titleCols, #f.cells), math.max(3, math.floor((UIParent:GetWidth() - 16) / step)))
 	local width = cols * step - ns.GAP
-	local empty = #f.cells == 0 and f.sec.plus
-	p.plus:SetShown(empty and true or false)
-	if empty then
-		p.plus.section, p.plus.tipTitle, p.plus.tipText = f.sec.key, f.title, f.sec.tip
-	end
 	local height = math.max(ns.TILE, math.ceil(#f.cells / cols) * step - ns.GAP)
 	local down = above < 34 + height and below > above
 	local space = down and below or above

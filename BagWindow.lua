@@ -758,7 +758,7 @@ local function NewSlotTile(parent)
 	return t
 end
 
-function ns.NewCategoryPlus(parent)
+local function NewCategoryPlus(parent)
 	local t = NewSlotTile(parent)
 	t.text:SetText("+")
 	t.text:SetTextColor(0.6, 0.6, 0.6)
@@ -779,7 +779,7 @@ local function GetPlus()
 	usedPlus = usedPlus + 1
 	local t = plusPool[usedPlus]
 	if not t then
-		t = ns.NewCategoryPlus(ns.main.content)
+		t = NewCategoryPlus(ns.main.content)
 		plusPool[usedPlus] = t
 	end
 	t:Show()
@@ -1191,7 +1191,7 @@ end
 -- Stap 3: alleen echte vakjes tellen. Zoeken dimt items, maar verandert de indeling niet.
 -- SectionList blijft volledig voor de opties en voor het slepen.
 local function BuildSections(bySection, dragging)
-	local full, collapsed = {}, {}
+	local full, collapsed, targets = {}, {}, {}
 	local ch = CS()
 	ch.collapsed = ch.collapsed or {}
 	for _, sec in ipairs(ns.SectionList()) do
@@ -1199,8 +1199,11 @@ local function BuildSections(bySection, dragging)
 		local groups = s and s.groups or {}
 		SortGroups(sec, groups)
 		local cells = FrozenCells(sec, s, groups)
-		if #cells == 0 and not (dragging and sec.plus) then
-			-- Een lege sleutelring is ook tijdens het slepen geen bestemming.
+		if #cells == 0 then
+			-- Ook een ingeklapte bestemming krijgt tijdelijk een naam en een plusvak.
+			if dragging and sec.plus then
+				targets[#targets + 1] = { sec = sec, cells = cells, title = sec.title, dropOnly = true }
+			end
 		elseif not showHidden and (ch.collapsed[sec.key] or (sec.key == "keys" and not ch.keysExpanded)) then
 			local first = sec.key == "keys" and ch.order[#ch.order] == "keys"
 			table.insert(collapsed, first and 1 or #collapsed + 1, { sec = sec, cells = cells, title = sec.title })
@@ -1208,16 +1211,18 @@ local function BuildSections(bySection, dragging)
 			full[#full + 1] = { sec = sec, cells = cells, title = sec.title }
 		end
 	end
+	-- Alleen de weergave verandert. Na neerzetten gelden weer de eigen plek en stand.
+	for _, target in ipairs(targets) do full[#full + 1] = target end
 	return full, collapsed
 end
 
 -- Kop van een sectie: naam, in-/uitklappen, sorteerknop, post en (Quest) de restjes.
 local function SetupHeader(h, f)
 	h.key, h.sec = f.sec.key, f.sec
-	h.toggle:SetShown(not showHidden)
+	h.toggle:SetShown(not showHidden and not f.dropOnly)
 	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
 	h:SetText(t)
-	h.sort:SetShown(ns.DB.showSort and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
+	h.sort:SetShown(not f.dropOnly and ns.DB.showSort and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
 	h.sort.mode = SortMode(f.sec)
 	local mode = f.sec.mailTo and ns.MailMode(f.sec.key)
 	h.mail:SetShown(mode and mode ~= "manual" or false)
