@@ -67,6 +67,13 @@ function CreateFrame(kind, name, parent, template)
 end
 UIParent = newObj("Frame", "UIParent"); Minimap = newObj("Frame", "Minimap"); Minimap.w = 140
 GameTooltip = newObj("GameTooltip"); UIErrorsFrame = newObj("Frame")
+function GameTooltip:SetOwner(owner, anchor) self.owner, self.anchor = owner, anchor end
+function GameTooltip:IsOwned(owner) return self.owner == owner end
+function DropTarget(key)
+  for _, f in ipairs(ALLFRAMES) do
+    if f:IsShown() and (f.section == key or (f.entry and f.entry.sec.key == key and f.entry.sec.plus)) then return f end
+  end
+end
 UIErrorsFrame.AddMessage = function(_, m) log("ERR " .. m) end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) log("CHAT " .. m) end }
 MerchantFrame = newObj("Frame", "MerchantFrame"); MerchantFrame.shown = false

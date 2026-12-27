@@ -29,7 +29,7 @@ local function SAVED()
     cats = { { key = "consum", preset = "consum" }, { key = "prof", preset = "prof" }, { key = "gear", preset = "gear" } },
     chars = {
       [ME] = {
-        assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank" }, hidden = { [1234] = true }, seen = {}, manual = {},
+        assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank" }, groupHintSeen = true, hidden = { [1234] = true }, seen = {}, manual = {},
         -- eigen groep "To Bank" van vóór de vaste groep (#32): blijft, behalve bij de maker
         cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage", mailMode = "attach", icon = 98765 }, { key = "tobank", name = "To Bank" } },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
@@ -62,6 +62,7 @@ local function KeptAll(NS, label)
   check(not db.chars["Thrall Frostwolf-"], label .. ": geen nieuwe sleutel zonder realm (" .. keys() .. ")")
   local ch = db.chars[ME]
   check(ch.assign[2589] == "drinks" and ch.assign[4599] == "drinks", label .. ": geleerde items blijven in hun groep")
+  check(ch.groupHintSeen, label .. ": de uitleg bij het slepen blijft gezien")
   check(#ch.cats == 3 and ch.cats[1].key == "drinks" and ch.cats[2].mailTo == "Thrall Stormrage", label .. ": eigen groepen + mail blijven")
   check(ch.cats[3].key == "tobank" and ch.assign[118] == "tobank" and ch.order[3] == "tobank" and ch.keepGroups.tobank,
     label .. ": eigen groep 'To Bank' van een speler blijft een eigen groep (#32)")
@@ -127,7 +128,8 @@ KeptAll(Load(), "geen realm, oude gegevens")
 
 -- 4. Herstel: de fout is al gebeurd (sleutel "Naam-" met sjabloongroepen en een nieuwere snapshot)
 CarefreeBagDB = SAVED()
-CarefreeBagDB.chars["Thrall Frostwolf-"] = { cats = { { key = "consum", preset = "consum" } }, hideBagSlots = true,
+CarefreeBagDB.chars[ME].groupHintSeen = nil
+CarefreeBagDB.chars["Thrall Frostwolf-"] = { cats = { { key = "consum", preset = "consum" } }, hideBagSlots = true, groupHintSeen = true,
   questMuted = { [4599] = true, [5555] = 1900000010 },
   questLinks = { [5085] = { [5555] = true } },
   assign = { [5555] = "drinks", [6666] = "consum", [2589] = "consum" }, keep = { [7777] = true },

@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.22.1"
+ns.VERSION = "1.23.0"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -338,6 +338,7 @@ local function RepairEmptyRealm(full, key)
 		local groups = { grey = true, other = true, quest = true, boe = true, keys = true, toBank = true }
 		for _, c in ipairs(good.cats or {}) do groups[c.key] = true end
 		good.assign = good.assign or {}
+		if bad.groupHintSeen then good.groupHintSeen = true end
 		for id, k in pairs(bad.assign or {}) do
 			if good.assign[id] == nil and groups[k] then good.assign[id] = k end
 		end

@@ -4,7 +4,7 @@
 
 Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verder spelen. Wie later werk wil besparen, leert CarefreeBag één keer waar een item hoort of wat ermee moet gebeuren. Ook een leveler met kleine tassen en een speler met meerdere alts hebben daar direct iets aan.
 
-**Startpunt** · v1.22.1, commit `89ea47b`. Het interview en de inventarisatie zijn afgerond. **1a en P1 zijn in uitvoering.** Werk steeds aan één kleine verbetering en de bijbehorende presentatie. Wacht met de pagina niet tot alle functies klaar zijn.
+**Startpunt** · v1.22.1, commit `89ea47b`. **1b is in uitvoering.** 1a is gebouwd en automatisch getest. De visuele speltest en P1-opnames zijn voorlopig geparkeerd. Werk steeds aan één kleine verbetering en de bijbehorende presentatie.
 
 ## Route en voortgang
 
@@ -28,21 +28,35 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 - [ ] Maak met dezelfde inventaris een opname van de standaardtassen en CarefreeBag in WoW Forever voor P1.
 - [x] Verberg een lege groep volledig, ook het ingeklapte icoon. Laat de groep bij het eerste zichtbare item terugkeren op de onthouden plek en in de gekozen in- of uitgeklapte stand. Bewaar naam, regels en instellingen.
 - [x] Toon tijdens slepen ook lege, geldige bestemmingen. Na neerzetten of annuleren verdwijnt de tijdelijke weergave. Beheer blijft bereikbaar via Opties → Groepen.
-- [x] Toon lege bestemmingen tijdens het slepen onder de gevulde groepen, in hun onderlinge volgorde. Ook een ingeklapte lege groep krijgt tijdelijk een naam en een plusvak. De tas mag hierbij verspringen en scrollen kan nodig zijn.
+- [x] Aangepast na de speltest van 1b. Lege bestemmingen verschijnen tijdens slepen als compacte iconen achter de bestaande iconen, in hun onderlinge volgorde. Gevulde groepen houden hun stand.
 - [x] Test in de nagebootste WoW-API nieuw item, laatste item weg, alles verborgen, opnieuw tonen, slepen en annuleren, zoeken, sleutelring, heropenen en opnieuw inloggen. Een zoekfilter mag de opgeslagen indeling nooit wijzigen.
 - [ ] Controleer in WoW Forever met volle en smalle vensters, ook slepen vanuit een ingeklapte groep en annuleren buiten de tas.
 
 **Nulmeting 1.22.1** · Scenario 49 met zes Linen Cloth en één Hearthstone. Nieuw karakter met B ziet zeven koppen, alleen Professions en Other bevatten items. Bestaand karakter met eigen volgorde en twee ingeklapte groepen ziet zes koppen en twee iconen, alleen Other en het icoon Professions bevatten items. De lege sleutelring blijft al weg. `FrozenCells` onthoudt de plek van een verdwenen item zonder het vakje mee te tellen. Opties → Groepen gebruikt de volledige lijst, los van de tas.
 
-**Tussenstand 1a** · Met dezelfde inventaris ziet een nieuw karakter nu twee koppen en een bestaand karakter één kop en één icoon. Lokaal 57 testruns met 1.802 controles geslaagd. Ontwikkelversie 1.22.1-dev op de laptop geïnstalleerd en hashes gecontroleerd. **Volgende actie** · Test in Forever of de onderste doelen ook met een volle, smalle tas goed bereikbaar zijn. Controleer neerzetten en annuleren en maak de P1-beelden.
+**Tussenstand 1a** · Met dezelfde inventaris ziet een nieuw karakter nu twee koppen en een bestaand karakter één kop en één icoon. Lokaal 57 testruns met 1.802 controles geslaagd. Ontwikkelversie 1.22.1-dev op de laptop geïnstalleerd en hashes gecontroleerd. GitHub Actions geslaagd op `f769abf`. Bereikbaarheid van de onderste doelen, neerzetten en annuleren in Forever later samen met P1 bekijken.
 
 ### 1b · Direct bruikbaar en vertrouwd
 
-- [ ] Open zonder verplichte rondleiding of configuratie. Behoud B, bestaande WoW-itemklikken en de standaardinterface na uitschakelen. Geen extra omschakelmodus.
-- [ ] Bouw voort op `Core.lua` en `Data.lua`. Vul Quest Items, Auto Sell met grijze items, Consumables, Gear, Professions waar relevant, Sell on AH en Other. Behoud bestaande keuzes voor onder meer BoE en Keys. Behoud de hulp bij oude questitems en behandel twijfelgevallen voorzichtig.
-- [ ] Laat de speler vanuit de tas een categorie toevoegen, vullen en aanpassen. Voorstel voor aanmaken is een bescheiden plusknop, eventueel ook als sleepdoel. Houd uitgebreide voorkeuren in de opties. Controleer eerst wat al kan.
-- [ ] Controleer rechtsklik op titel én ingeklapt icoon in het spel. Beide openen in de code al hetzelfde menu. Maak die bediening vindbaar via hover. Laat rechtsklik op items ongemoeid. Geen aparte tip voor het minnetje.
-- [ ] Bevestig bij de eerste handmatige verplaatsing kort dat de keuze onthouden wordt. Test opnieuw looten, herstarten en de keuze wijzigen. Een expliciete keuze gaat vóór automatische indeling.
+- [x] Controleer automatisch dat B direct de tas opent en na uitschakelen weer de Blizzard-tassen opent. Geen verplichte rondleiding, configuratie of extra omschakelmodus. De bestaande WoW-itemknoppen blijven in gebruik.
+- [x] Controleer de bestaande indeling in `Core.lua` en `Data.lua`. Quest, Auto Sell voor grijze items, Consumables, Gear, algemene Professions en Other werken al. BoE, Keys en de hulp bij oude questitems blijven behouden. De uitleg bij Auto Sell maakt duidelijk dat verkopen een keuze is.
+- [ ] Vul Professions op basis van bekende beroepen en Sell on AH volgens de nog te bespreken voorrangsregels van 1c. Laat bij twijfel de algemene indeling staan.
+- [x] Controleer wat al kan vanuit de tas. Slepen naar een plusvak of ingeklapt icoon vult de groep. Rechtsklik geeft o.a. icoon, sortering en groepsgebonden acties. Aanmaken en eigen groepen hernoemen kan via Opties → Groepen.
+- [ ] **Geparkeerd** · Plusknop voor een eigen groep vanuit de tas. Aanmaken blijft mogelijk via Opties → Groepen.
+- [x] Maak rechtsklik vindbaar in de tooltip van de titel en onder de inhoud van het ingeklapte icoon. Test dat beide hetzelfde menu openen. Geen extra tip op het minnetje of wijziging aan itemklikken.
+- [x] Bevestig de eerste handmatige groepskeuze met één chatregel per karakter. Sla de uitleg over bij bestaande toewijzingen. Test opnieuw looten, opnieuw inloggen en de keuze wijzigen. De eigen keuze wint van de automatische indeling.
+- [ ] Controleer later in WoW Forever de echte itemklikken, rechtsklik op titel en icoon, de ruimte voor de uitleg in een smal venster en de eerste bevestiging.
+
+**Tussenstand 1b** · Scenario 50 volgt Linen Cloth van Professions naar Other en na een nieuwe keuze naar Gear. Een alt met dezelfde voornaam heeft een eigen indeling en uitleg. Een sleutel uit de sleutelring en een item van buiten dat niet in de volle tas past krijgen geen ongeldige toewijzing. Lokaal 58 testruns met 1.830 controles geslaagd. Alle 359 teksten met een letterlijke aanroep van `T` zijn in de zeven vertalingen aanwezig. 1.22.1-dev geïnstalleerd op de laptop, hashes gecontroleerd. GitHub Actions voor 1b staat nog open.
+
+**Speltest 27 december** · Item 13933 stond vóór het herladen in Other en ging daarna naar Buffs, Auto Sell en terug naar Buffs. De laatste keuze is opgeslagen. Geen nieuwe fout gevonden. Johan vindt de uitgeklapte lege sleepdoelen verwarrend en alleen iconen soms onduidelijk. Hij merkt vertraging bij het aanwijzen en verlaten van de popup. Het log meet die tijden nog niet.
+
+- [x] Tijdens slepen licht het aangewezen doel goud op en verschijnt alleen de naam boven het icoon. Na neerzetten of annuleren verdwijnen de tijdelijke doelen.
+- [x] Sluit de popup direct bij het verlaten van icoon en inhoud of bij oppakken van een item. Hergebruik de vakjes bij terugkeer naar dezelfde groep zolang de tasindeling onveranderd is. Controleer ook een ander item bij gelijk aantal vakjes.
+
+**Overdracht naar ZOLDER** · 1.23.0-dev op de laptop geïnstalleerd, hashes gecontroleerd. Na onafhankelijke review 58 lokale testruns met 1.869 controles geslaagd. Ook bij een geweigerde plaatsing of het mislukken van het uitdoen van een tas ontstaat geen nieuwe groepsregel. Bij herstel van een ontbrekende realm blijft de eerste uitleg onthouden. Geen release.
+
+**Volgende actie** · Werk main op ZOLDER bij en installeer de ontwikkelversie. Probeer in Forever snel wisselen tussen iconen, naar de inhoud bewegen, verlaten, slepen en annuleren. Beoordeel of de namen voldoende houvast geven. Het lokale log meet bij beschikbare timer het eerste openen en sluiten en daarna trage aanroepen vanaf 16 ms, hoogstens eens per tien seconden per actie. Dit meet alleen de tijd in de addon.
 
 ### 1c · Professions en Sell on AH
 
@@ -125,6 +139,10 @@ De [CurseForge-pagina](https://www.curseforge.com/wow/addons/carefreebag) en [Wa
 | CurseForge | [Afbeeldingen, links en YouTube](https://support.curseforge.com/support/solutions/articles/9000284625-supported-html-tags-css-for-project-descriptions) in de beschrijving | GIF-weergave en uploadlimiet |
 | Wago | Externe PNG's in de beschrijving, galerij en projectlinks | GIF, video, links in tekst en uploadlimiet |
 | GitHub | Relatieve PNG en links in README. [Bijlagen](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files) bij issues en reacties tot 10 MB per afbeelding of GIF en 10 MB voor video op Free, 100 MB op betaald | GIF en videolink in de README testen op mobiel. Bijlagelimieten gelden niet voor bestanden in Git |
+
+### P2 · Eén keer slepen
+
+**Opnamevoorstel** · Begin met Linen Cloth in Professions en een eigen groep Bandages met één verband. Sleep het linnen naar het plusvak van Bandages. Laat alle linnen opgaan aan verbanden en loot daarna nieuw linnen. Toon dat het vanzelf bij Bandages verschijnt. Laat de cursor bij de tweede loot stil. Bijschrift *Drag it once. Next time, it goes straight to Bandages.* Opname en publicatie staan nog open.
 
 ### Opnamevolgorde voor P5
 

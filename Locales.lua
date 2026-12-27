@@ -4,6 +4,8 @@ local _, ns = ...
 ns.L = ns.L or {}
 
 ns.L.nl = {
+	["Right-click the icon for options."] = "Rechtsklik op het icoon voor opties.",
+	["Group saved. This item will go here next time you loot it."] = "Groep onthouden. De volgende keer komt dit item hier vanzelf terecht.",
 	["Quest unknown. You may still need this item."] = "Quest onbekend. Misschien heb je dit item nog nodig.",
 	["Show Blizzard bags on open"] = "Blizzard-tassen tonen bij openen",
 	["Off keeps this bar when you open CarefreeBag."] = "Uit laat deze balk staan als je CarefreeBag opent.",
@@ -130,7 +132,7 @@ ns.L.nl = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Zolang je tassen dicht zijn, blijft alleen de rugzak staan. Open je tassen om de tasvakjes en de sleutelring te zien. Alleen voor dit karakter.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "CarefreeBag laat op de rugzakknop zien hoe vol je tassen zijn. De andere tasvakjes en de sleutelring verbergen zolang je tassen dicht zijn? Je kunt dit aanpassen in de opties.",
 	["Sell at a vendor."] = "Verkopen bij de vendor.",
-	["Grey items. Sold at a vendor."] = "Grijze items. Verkocht bij de vendor.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Grijze items. Je kiest zelf of je ze automatisch verkoopt bij een vendor.",
 	["always kept"] = "altijd houden",
 	["from level %d"] = "vanaf level %d",
 	["Remind me"] = "Herinner me",
@@ -464,6 +466,8 @@ ns.L.nl = {
 }
 
 ns.L.de = {
+	["Right-click the icon for options."] = "Rechtsklick auf das Symbol für Optionen.",
+	["Group saved. This item will go here next time you loot it."] = "Gruppe gespeichert. Wenn du diesen Gegenstand wieder erbeutest, landet er hier.",
 	["Quest unknown. You may still need this item."] = "Quest unbekannt. Vielleicht brauchst du diesen Gegenstand noch.",
 	["Show Blizzard bags on open"] = "Beim Öffnen Blizzard-Taschen anzeigen",
 	["Off keeps this bar when you open CarefreeBag."] = "Ausgeschaltet bleibt diese Leiste beim Öffnen von CarefreeBag sichtbar.",
@@ -590,7 +594,7 @@ ns.L.de = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Solange deine Taschen geschlossen sind, bleibt nur der Rucksack. Öffne deine Taschen, um die Taschenplätze und den Schlüsselbund zu sehen. Nur für diesen Charakter.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "CarefreeBag zeigt auf dem Rucksack-Knopf, wie voll deine Taschen sind. Die anderen Taschenplätze und den Schlüsselbund ausblenden, solange deine Taschen geschlossen sind? Du kannst das in den Optionen ändern.",
 	["Sell at a vendor."] = "Beim Händler verkaufen.",
-	["Grey items. Sold at a vendor."] = "Graue Gegenstände. Werden beim Händler verkauft.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Graue Gegenstände. Du entscheidest, ob sie beim Händler automatisch verkauft werden.",
 	["always kept"] = "immer behalten",
 	["from level %d"] = "ab Stufe %d",
 	["Remind me"] = "Erinnern",
@@ -925,6 +929,8 @@ ns.L.de = {
 }
 
 ns.L.fr = {
+	["Right-click the icon for options."] = "Clic droit sur l’icône pour les options.",
+	["Group saved. This item will go here next time you loot it."] = "Groupe enregistré. La prochaine fois que vous ramasserez cet objet, il ira ici.",
 	["Quest unknown. You may still need this item."] = "Quête inconnue. Cet objet peut encore être utile.",
 	["Show Blizzard bags on open"] = "Afficher les sacs Blizzard à l’ouverture",
 	["Off keeps this bar when you open CarefreeBag."] = "Si désactivé, cette barre reste visible quand tu ouvres CarefreeBag.",
@@ -1051,7 +1057,7 @@ ns.L.fr = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Tant que tes sacs sont fermés, seul le sac à dos reste. Ouvre tes sacs pour voir les emplacements de sac et le trousseau de clés. Uniquement pour ce personnage.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "CarefreeBag montre sur le bouton du sac à dos à quel point tes sacs sont pleins. Masquer les autres emplacements de sac et le trousseau de clés tant que tes sacs sont fermés ? Tu peux changer cela dans les options.",
 	["Sell at a vendor."] = "Vendre chez le marchand.",
-	["Grey items. Sold at a vendor."] = "Objets gris. Vendus chez le marchand.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Objets gris. Vous choisissez de les vendre automatiquement ou non chez un marchand.",
 	["always kept"] = "toujours gardé",
 	["from level %d"] = "à partir du niveau %d",
 	["Remind me"] = "Me le rappeler",
@@ -1386,6 +1392,8 @@ ns.L.fr = {
 }
 
 ns.L.es = {
+	["Right-click the icon for options."] = "Clic derecho en el icono para ver opciones.",
+	["Group saved. This item will go here next time you loot it."] = "Grupo guardado. La próxima vez que consigas este objeto, irá aquí.",
 	["Quest unknown. You may still need this item."] = "Misión desconocida. Puede que aún necesites este objeto.",
 	["Show Blizzard bags on open"] = "Mostrar bolsas de Blizzard al abrir",
 	["Off keeps this bar when you open CarefreeBag."] = "Si lo desactivas, esta barra sigue visible al abrir CarefreeBag.",
@@ -1512,7 +1520,7 @@ ns.L.es = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Mientras tus bolsas están cerradas, solo queda la mochila. Abre tus bolsas para ver las ranuras de bolsa y el llavero. Solo para este personaje.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "CarefreeBag muestra en el botón de la mochila lo llenas que están tus bolsas. ¿Ocultar las otras ranuras de bolsa y el llavero mientras tus bolsas están cerradas? Puedes cambiarlo en las opciones.",
 	["Sell at a vendor."] = "Vender al vendedor.",
-	["Grey items. Sold at a vendor."] = "Objetos grises. Se venden al vendedor.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Objetos grises. Tú decides si se venden automáticamente al visitar a un vendedor.",
 	["always kept"] = "siempre guardado",
 	["from level %d"] = "desde el nivel %d",
 	["Remind me"] = "Recordármelo",
@@ -1847,6 +1855,8 @@ ns.L.es = {
 }
 
 ns.L.pt = {
+	["Right-click the icon for options."] = "Clique com o botão direito no ícone para ver as opções.",
+	["Group saved. This item will go here next time you loot it."] = "Grupo salvo. Da próxima vez que você saquear este item, ele virá para cá.",
 	["Quest unknown. You may still need this item."] = "Missão desconhecida. Talvez você ainda precise deste item.",
 	["Show Blizzard bags on open"] = "Mostrar bolsas da Blizzard ao abrir",
 	["Off keeps this bar when you open CarefreeBag."] = "Desative para manter esta barra ao abrir o CarefreeBag.",
@@ -1973,7 +1983,7 @@ ns.L.pt = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Enquanto suas bolsas estão fechadas, só a mochila fica. Abra suas bolsas para ver os espaços de bolsa e o chaveiro. Só para este personagem.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "O CarefreeBag mostra no botão da mochila o quanto suas bolsas estão cheias. Ocultar os outros espaços de bolsa e o chaveiro enquanto suas bolsas estão fechadas? Você pode mudar isso nas opções.",
 	["Sell at a vendor."] = "Vender no vendedor.",
-	["Grey items. Sold at a vendor."] = "Itens cinza. Vendidos no vendedor.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Itens cinza. Você escolhe se quer vendê-los automaticamente ao visitar um vendedor.",
 	["always kept"] = "sempre guardado",
 	["from level %d"] = "a partir do nível %d",
 	["Remind me"] = "Lembrar",
@@ -2308,6 +2318,8 @@ ns.L.pt = {
 }
 
 ns.L.it = {
+	["Right-click the icon for options."] = "Clic destro sull’icona per le opzioni.",
+	["Group saved. This item will go here next time you loot it."] = "Gruppo salvato. La prossima volta che raccoglierai questo oggetto, finirà qui.",
 	["Quest unknown. You may still need this item."] = "Missione sconosciuta. Potresti avere ancora bisogno di questo oggetto.",
 	["Show Blizzard bags on open"] = "Mostra le borse Blizzard all’apertura",
 	["Off keeps this bar when you open CarefreeBag."] = "Disattiva per mantenere questa barra quando apri CarefreeBag.",
@@ -2434,7 +2446,7 @@ ns.L.it = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Finché le borse sono chiuse, resta solo lo zaino. Apri le borse per vedere gli spazi borsa e il portachiavi. Solo per questo personaggio.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "CarefreeBag mostra sul pulsante dello zaino quanto sono piene le tue borse. Nascondere gli altri spazi borsa e il portachiavi finché le borse sono chiuse? Puoi cambiarlo nelle opzioni.",
 	["Sell at a vendor."] = "Vendi al mercante.",
-	["Grey items. Sold at a vendor."] = "Oggetti grigi. Venduti al mercante.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Oggetti grigi. Decidi tu se venderli automaticamente quando visiti un mercante.",
 	["always kept"] = "sempre tenuto",
 	["from level %d"] = "dal livello %d",
 	["Remind me"] = "Ricordamelo",
@@ -2769,6 +2781,8 @@ ns.L.it = {
 }
 
 ns.L.ru = {
+	["Right-click the icon for options."] = "Щёлкните значок правой кнопкой для настройки.",
+	["Group saved. This item will go here next time you loot it."] = "Группа сохранена. В следующий раз этот предмет попадёт сюда автоматически.",
 	["Quest unknown. You may still need this item."] = "Задание неизвестно. Этот предмет может ещё пригодиться.",
 	["Show Blizzard bags on open"] = "Показывать сумки Blizzard при открытии",
 	["Off keeps this bar when you open CarefreeBag."] = "Если отключить, при открытии CarefreeBag эта панель останется на месте.",
@@ -2895,7 +2909,7 @@ ns.L.ru = {
 	["While your bags are closed, only the backpack stays. Open your bags to see the bag slots and key ring. Only for this character."] = "Пока сумки закрыты, остаётся только рюкзак. Откройте сумки, чтобы увидеть ячейки сумок и связку ключей. Только для этого персонажа.",
 	["CarefreeBag shows how full your bags are on the backpack button. Hide the other bag slots and key ring while your bags are closed? You can change this in the options."] = "CarefreeBag показывает на кнопке рюкзака, насколько заполнены сумки. Скрывать остальные ячейки сумок и связку ключей, пока сумки закрыты? Это можно изменить в настройках.",
 	["Sell at a vendor."] = "Продавать торговцу.",
-	["Grey items. Sold at a vendor."] = "Серые предметы. Продаются торговцу.",
+	["Grey items. You choose whether to sell them automatically at a vendor."] = "Серые предметы. Вы сами решаете, продавать ли их автоматически при посещении торговца.",
 	["always kept"] = "всегда хранить",
 	["from level %d"] = "с %d уровня",
 	["Remind me"] = "Напомнить",

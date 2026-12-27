@@ -46,6 +46,9 @@ check(BAGS[-2][1] and BAGS[-2][1].itemID == 9000, "sleutel zit gewoon nog in de 
 CarefreeBagDB.fixedOn.keys = true; E("BAG_UPDATE_DELAYED"); RunTimers()
 ring:Fire("OnClick", "LeftButton"); RunTimers()
 check(Tile(9000), "Keys aan: sleutel zichtbaar")
+CURSOR = { itemID = 9000, count = 1 }
+NS.DropOn("other"); RunTimers()
+check(not CURSOR and not ch.assign[9000] and not ch.groupHintSeen and Tile(9000).secKey == "keys", "geen loze bevestiging of regel voor een sleutel uit de sleutelring")
 
 -- #9 Niets te versturen: geen mailpaneel
 MailFrame.shown = true; E("MAIL_SHOW"); RunTimers()

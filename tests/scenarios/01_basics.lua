@@ -49,7 +49,7 @@ local function shownItems()
   return r
 end
 local function find(name) for _, b in ipairs(shownItems()) do if b.group and b.group.name == name then return b end end end
-local function plus(key) for _, f in ipairs(ALLFRAMES) do if f.section == key and f:IsShown() then return f end end end
+local plus = DropTarget
 local function sectionOfTile(name) local b = find(name); return b end
 
 print("tegels:", #shownItems())

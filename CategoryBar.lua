@@ -33,6 +33,27 @@ function ns.BuildCategoryFooter(main)
 	main.footer = footer
 end
 
+local function LeaveTarget(b)
+	if not b.targetName then return end
+	b.targetName = nil
+	if GameTooltip:IsOwned(b) then GameTooltip:Hide() end
+	b.match:SetShown(b.searchMatch)
+	b:SetAlpha(b.normalAlpha)
+end
+
+local function EnterButton(b)
+	if not b.entry then return end
+	if not CursorHasItem() then ns.ShowCategory(b); return end
+	if not b.entry.sec.plus then return end
+	ns.CloseCategory()
+	b:SetAlpha(1)
+	b.match:Show()
+	b.targetName = b.entry.sec.dropName or b.entry.title
+	GameTooltip:SetOwner(b, "ANCHOR_TOP")
+	GameTooltip:AddLine(b.targetName, 1, 0.82, 0)
+	GameTooltip:Show()
+end
+
 local function NewButton(i)
 	local b = CreateFrame("Button", "CarefreeBagCategory" .. i, ns.main.footer)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -47,14 +68,21 @@ local function NewButton(i)
 	b.match:SetBlendMode("ADD")
 	b.match:SetVertexColor(1, 0.82, 0)
 	b.match:SetPoint("CENTER")
-	b:SetScript("OnEnter", ns.ShowCategory)
+	b:SetScript("OnEnter", EnterButton)
+	b:SetScript("OnLeave", function(self)
+		LeaveTarget(self)
+		ns.CheckCategoryHover()
+	end)
+	b:SetScript("OnHide", LeaveTarget)
 	local function drop(self)
+		LeaveTarget(self)
 		ns.CloseCategory()
-		if self.entry.sec.plus then ns.DropOn(self.entry.sec.key) end
+		if self.entry and self.entry.sec.plus then ns.DropOn(self.entry.sec.key) end
 	end
 	b:SetScript("OnReceiveDrag", drop)
 	b:SetScript("OnClick", function(self, button)
 		if CursorHasItem() then drop(self); return end
+		if not self.entry or self.entry.dropOnly then return end
 		ns.CloseCategory()
 		local sec = self.entry.sec
 		if button == "RightButton" then
@@ -169,9 +197,16 @@ local function PlaceButtons(entries, width, size)
 			end
 		end
 		b.match:SetSize(w * 1.8, w * 1.8)
+		b.searchMatch = match
+		b.normalAlpha = f.dropOnly and 0.75 or (ns.searchText ~= "" and not match) and 0.3 or 1
 		b.match:SetShown(match)
-		b:SetAlpha(#f.cells == 0 and 0.4 or (ns.searchText ~= "" and not match) and 0.3 or 1)
+		b:SetAlpha(b.normalAlpha)
 		b:Show()
+		if CursorHasItem() and b:IsMouseOver() and f.sec.plus then
+			EnterButton(b)
+		else
+			LeaveTarget(b)
+		end
 	end
 	for i = #entries + 1, #buttons do
 		buttons[i].entry = nil

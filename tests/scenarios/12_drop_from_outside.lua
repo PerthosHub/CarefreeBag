@@ -16,12 +16,18 @@ CarefreeBagDB = { cats = { { key = "gear", name = "Gear" } } }
 E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN"); RunTimers()
 SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED"); RunTimers()
 local function A() for _, ch in pairs(CarefreeBagDB.chars) do return ch.assign end end
-local function plus(key) for _, f in ipairs(ALLFRAMES) do if f.section == key and f:IsShown() then return f end end end
+local plus = DropTarget
 local function count()
   local n = 0; for s = 1, BAGS[0].n do if BAGS[0][s] then n = n + 1 end end; return n
 end
 
 -- 1) Helm van je karakter op het "+"-vakje van groep Gear
+local pickup = C_Container.PickupContainerItem
+C_Container.PickupContainerItem = function() end
+CURSOR = { itemID = 7001, count = 1, outside = true }
+NS.DropOn("grey"); RunTimers()
+check(not A()[7001] and not NS.CS().groupHintSeen and not CURSOR, "weigering door WoW maakt geen verkoopregel en verbruikt de uitleg niet")
+C_Container.PickupContainerItem = pickup
 check(not plus("gear"), "lege groep Gear is verborgen")
 CURSOR = { itemID = 7001, count = 1, outside = true }
 E("CURSOR_CHANGED")

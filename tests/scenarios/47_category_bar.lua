@@ -64,14 +64,29 @@ refresh()
 check(m:GetHeight() < initial, "tas krimpt")
 check(not CarefreeBagItem1:IsShown(), "geen losse vakjes na inklappen")
 COMBAT = true
+local ms = 0
+function debugprofilestop() ms = ms + 0.5; return ms end
 b:Fire("OnEnter")
 local p = CarefreeBagCategoryPopup
 check(p:IsShown() and p.anchor == b, "direct open")
 local item = CarefreeBagItem1
 check(item:IsShown() and item:GetBagID() == 0 and item:GetID() == item.group.rep.slot and item.secKey == "prof", "echt vakje uit de tas")
 function p:IsMouseOver() return true end
+b:Fire("OnLeave")
+check(p:IsShown(), "bij verlaten van het icoon naar de popup blijft de inhoud staan")
 p:Fire("OnUpdate")
 check(p:IsShown(), "van icoon naar inhoud")
+local calls, setTexture = 0, SetItemButtonTexture
+function SetItemButtonTexture(...) calls = calls + 1; return setTexture(...) end
+function p:IsMouseOver() return false end
+p:Fire("OnLeave")
+check(not p:IsShown() and not item:IsShown(), "direct dicht bij verlaten zonder volgende frame")
+local log = table.concat(ns.DB.log, "\n")
+check(log:find("category popup open: 2 slots") and log:find("category popup close: 2 slots"), "lokale meting van openen en sluiten")
+b:Fire("OnEnter")
+check(p:IsShown() and item:IsShown() and item.group.itemID and calls == 0, "terug naar dezelfde groep zonder vakjes opnieuw in te stellen")
+check(table.concat(ns.DB.log, "\n") == log, "geen extra log bij snel opnieuw aanwijzen")
+function p:IsMouseOver() return true end
 for i = 3, 18 do
   ITEMS[i] = { name = "Cloth " .. i, quality = 1, stack = 20, bind = 0, icon = 4, class = 7 }
   BAGS[0][i] = { itemID = i, count = 1 }
@@ -79,6 +94,8 @@ end
 function b:GetTop() return 720 end
 function b:GetBottom() return 688 end
 event("BAG_UPDATE_DELAYED")
+check(calls >= 18 and CarefreeBagItem18:IsShown(), "nieuwe loot bouwt de inhoud wel opnieuw op")
+SetItemButtonTexture = setTexture
 check(p.points[1][1] == "TOP" and p.scrollMax == 0, "bij de bovenrand opent het venster naar beneden")
 function b:GetTop() return 40 end
 function b:GetBottom() return 8 end
@@ -96,6 +113,16 @@ check(p:IsShown() and b.count.text == 1 and not CarefreeBagItem2:IsShown(), "inh
 function p:IsMouseOver() return false end
 p:Fire("OnUpdate")
 check(not p:IsShown() and not item:IsShown(), "direct dicht")
+BAGS[0][1] = { itemID = 2589, count = 4 }
+event("BAG_UPDATE_DELAYED")
+b:Fire("OnEnter")
+check(item.group.itemID == 2589 and item.count == 4, "zelfde aantal vakjes, toch nieuwe inhoud na taswijziging")
+CURSOR = { itemID = 2589 }
+DRIVER:Fire("OnEvent", "CURSOR_CHANGED")
+check(not p:IsShown(), "oppakken sluit de inhoud meteen, voor het verversen van de tas")
+ClearCursor()
+BAGS[0][1] = { itemID = 2447, count = 6 }
+event("BAG_UPDATE_DELAYED")
 COMBAT = false
 local released
 IconDataProviderMixin, IconDataProviderExtraType = {}, { Spellbook = 1 }

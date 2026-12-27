@@ -63,8 +63,10 @@ E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN")
 -- A. Niet-lege tas (tas 3, 3 stapels) in het venster laten vallen: eerst leeg, dan uit.
 local total = Cloth()
 PickupBagFromSlot(33)
-check(NS.BagUnequip() == true, "tas uit de tassenbalk: CarefreeBag regelt het")
+NS.DropOn("other")
+check(not NS.Assign()[5764], "nog geen groepskeuze tijdens het leeghalen")
 Run()
+check(NS.Assign()[5764] == "other", "groep pas na geslaagd uitdoen onthouden")
 check(EQUIP[3] == nil, "tas 3 is uitgedaan (" .. tostring(refused) .. ")")
 check(refused == nil, "WoW hoefde niets te weigeren")
 check(Cloth() == total, "inhoud niet kwijt")
@@ -90,6 +92,9 @@ Run()
 check(EQUIP[1] == 4241 and CURSOR == nil, "tas blijft aan, cursor leeg")
 check(Cloth() == total, "niets kwijt")
 check(Said("Not enough room to take off"), "melding: niet genoeg plek")
+PickupBagFromSlot(31)
+NS.DropOn("grey"); Run()
+check(not NS.Assign()[4241] and EQUIP[1] == 4241, "geweigerde tas krijgt geen verkoopregel")
 
 -- D. Gewoon item op de cursor: BagUnequip doet niets.
 CURSOR = { itemID = 2589, count = 20 }

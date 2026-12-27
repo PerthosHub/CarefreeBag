@@ -13,7 +13,7 @@ LoadAddon(NS)
 local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...) ; RunTimers() end
 CarefreeBagDB = { lang = "en", autoSell = true, autoSellAsked = true }
 E("ADDON_LOADED", "CarefreeBag"); E("PLAYER_LOGIN"); RunTimers()
-local function plus(key) for _, f in ipairs(ALLFRAMES) do if f.section == key and f:IsShown() then return f end end end
+local plus = DropTarget
 local function order(key) return table.concat(NS.shownOrder[key] or {}, ",") end
 local function open() SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED") end
 

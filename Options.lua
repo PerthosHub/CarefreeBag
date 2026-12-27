@@ -637,7 +637,7 @@ function ns.BuildConfig()
 		quest = T("Quest items. Never sold or mailed."),
 		keys = T("Your keyring."),
 		boe = T("Unbound BoE items, green and better."),
-		grey = T("Grey items. Sold at a vendor."),
+		grey = T("Grey items. You choose whether to sell them automatically at a vendor."),
 		toBank = T("Goes to the bank when you open the bank."),
 		other = T("Everything without a group."),
 	}

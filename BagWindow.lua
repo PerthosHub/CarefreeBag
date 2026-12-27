@@ -192,7 +192,7 @@ local function FromBags(id)
 	for _, e in ipairs(lastItems) do
 		if e.itemID == id then
 			local ok, info = pcall(C_Container.GetContainerItemInfo, e.bag, e.slot)
-			if ok and info and info.isLocked then return true end
+			if ok and info and info.isLocked then return e end
 		end
 	end
 	return false
@@ -702,6 +702,7 @@ local function GetHeader()
 			GameTooltip:AddLine(self.ruleTitle or "")
 			if self.rules then GameTooltip:AddLine(self.rules, 1, 1, 1, true) end
 			if own then GameTooltip:AddLine(T("Learned: %d items"):format(LearnedCount(self.key)), 0.7, 0.7, 0.7) end
+			GameTooltip:AddLine(T("Right-click: options"), 0.7, 0.85, 1)
 			GameTooltip:Show()
 		end)
 		h:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -712,25 +713,28 @@ local function GetHeader()
 	return h
 end
 
--- Assign: wat er gebeurt als je een item op een "+"-vakje laat vallen.
-function ns.DropOn(sectionKey)
-	local id = CursorItemID()
-	if not id then return end
-	local outside = Loose(id)
+-- Ook na het verwijderen van de eerste eigen groep de uitleg niet herhalen.
+local function RememberGroup(id, sectionKey)
 	if sectionKey == "hidden" then
 		Hidden()[id] = true
-	elseif sectionKey == "other" then
-		Hidden()[id] = nil
-		Assign()[id] = "other"
-	else
-		Hidden()[id] = nil
-		Assign()[id] = sectionKey
+		return
 	end
+	local ch = CharEntry()
+	local assign = Assign()
+	local first = ch and not ch.groupHintSeen and not next(assign)
+	Hidden()[id] = nil
+	assign[id] = sectionKey
+	if ch then ch.groupHintSeen = true end
+	if first then
+		Print(T("Group saved. This item will go here next time you loot it."))
+		Log("first group assignment confirmed")
+	end
+end
+
+local function FinishDrop(id, sectionKey)
+	RememberGroup(id, sectionKey)
 	Log("dropped " .. id .. " -> " .. sectionKey)
 	if ns.StatsCount then ns.StatsCount("dr") end -- gebruiksstatistieken (Stats.lua)
-	-- Uit je tassen: terug naar zijn eigen vakje. Van ergens anders: in een vrij vakje leggen.
-	if not (outside and StoreCursorItem()) then ClearCursor() end
-	CheckSplit()
 	-- Bij open bank naar To Bank gesleept: meteen wegzetten (#32)
 	if sectionKey == "toBank" and ns.bankOpen and ns.BankMoveSoon then ns.BankMoveSoon("dropped") end
 	-- Niet opnieuw sorteren (Johan, 2026-11-21): het item komt achteraan in de groep waar je
@@ -740,6 +744,23 @@ function ns.DropOn(sectionKey)
 	if order then
 		for i = #order, 1, -1 do if order[i].id == id then table.remove(order, i) end end
 	end
+	ns.Refresh()
+end
+
+function ns.DropOn(sectionKey)
+	local id = CursorItemID()
+	if not id then return end
+	local source = FromBags(id)
+	if source and source.key and sectionKey ~= "hidden" then
+		ClearCursor() -- de sleutelring blijft leidend
+	elseif SplitOnCursor() or not source then
+		-- Een uitgeruste tas wordt in stappen leeggemaakt. Pas bij succes indelen.
+		if not StoreCursorItem(false, function() FinishDrop(id, sectionKey) end) then ClearCursor() end
+	else
+		ClearCursor()
+		FinishDrop(id, sectionKey)
+	end
+	CheckSplit()
 	ns.Refresh()
 end
 
@@ -816,17 +837,24 @@ local function FirstFreeSlot()
 end
 
 -- Item op de cursor in een vrij vakje leggen. Geen plek: melding (behalve als quiet).
-StoreCursorItem = function(quiet)
+StoreCursorItem = function(quiet, onStored)
 	if not CursorHasItem() then return false end
 	-- een tas uit de tassenbalk: eerst leeghalen, dan uitdoen (BagSwap.lua)
-	if ns.BagUnequip and ns.BagUnequip() then return true end
+	if ns.BagUnequip and ns.BagUnequip(onStored) then return true end
 	local f = FirstFreeSlot()
 	if not f then
 		if not quiet and UIErrorsFrame and ERR_INV_FULL then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, ERR_INV_FULL, 1, 0.1, 0.1) end
 		return false
 	end
-	Log("stored cursor item " .. tostring(CursorItemID()) .. " in " .. f.bag .. ":" .. f.slot)
+	local id = CursorItemID()
 	C_Container.PickupContainerItem(f.bag, f.slot)
+	if CursorHasItem() then
+		Log("cursor item not stored: " .. tostring(id))
+		-- Bij gewone itemklikken is de poging afgehandeld. Geen tweede ruil starten.
+		return not onStored
+	end
+	Log("stored cursor item " .. tostring(id) .. " in " .. f.bag .. ":" .. f.slot)
+	if onStored then onStored() end
 	return true
 end
 
@@ -1020,7 +1048,7 @@ local function FixedSection(key)
 		return { key = "keys", title = T("Keys"), plus = false, fixed = true,
 			rules = T("Your keyring.") }
 	elseif key == "toBank" then
-		return { key = "toBank", title = T("To Bank") .. (ns.BankAuto() and "" or ("  |cff888888(" .. T("moving is off") .. ")|r")), plus = true, fixed = true,
+		return { key = "toBank", dropName = T("To Bank"), title = T("To Bank") .. (ns.BankAuto() and "" or ("  |cff888888(" .. T("moving is off") .. ")|r")), plus = true, fixed = true,
 			tip = T("Drop an item: it goes here from now on."),
 			rules = T("Goes to the bank when you open the bank.") }
 	elseif key == "boe" then
@@ -1028,9 +1056,9 @@ local function FixedSection(key)
 			tip = T("Drop an item: it goes here from now on."),
 			rules = T("Unbound BoE items, green and better.") }
 	elseif key == "grey" then
-		return { key = "grey", title = "Auto Sell" .. ((ns.DB.autoSell or not ns.DB.autoSellAsked) and "" or ("  |cff888888(" .. T("selling is off") .. ")|r")), plus = true, byValue = true, fixed = true,
+		return { key = "grey", dropName = "Auto Sell", title = "Auto Sell" .. ((ns.DB.autoSell or not ns.DB.autoSellAsked) and "" or ("  |cff888888(" .. T("selling is off") .. ")|r")), plus = true, byValue = true, fixed = true,
 			tip = T("Drop an item: it goes here from now on."),
-			rules = T("Grey items. Sold at a vendor.") }
+			rules = T("Grey items. You choose whether to sell them automatically at a vendor.") }
 	elseif key == "other" then
 		return { key = "other", title = T("Other"), plus = true, fixed = true,
 			tip = T("Drop an item: it goes here from now on."),
@@ -1200,7 +1228,7 @@ local function BuildSections(bySection, dragging)
 		SortGroups(sec, groups)
 		local cells = FrozenCells(sec, s, groups)
 		if #cells == 0 then
-			-- Ook een ingeklapte bestemming krijgt tijdelijk een naam en een plusvak.
+			-- Lege doelen komen achter de bestaande iconen. De tasinhoud blijft staan.
 			if dragging and sec.plus then
 				targets[#targets + 1] = { sec = sec, cells = cells, title = sec.title, dropOnly = true }
 			end
@@ -1212,17 +1240,17 @@ local function BuildSections(bySection, dragging)
 		end
 	end
 	-- Alleen de weergave verandert. Na neerzetten gelden weer de eigen plek en stand.
-	for _, target in ipairs(targets) do full[#full + 1] = target end
+	for _, target in ipairs(targets) do collapsed[#collapsed + 1] = target end
 	return full, collapsed
 end
 
 -- Kop van een sectie: naam, in-/uitklappen, sorteerknop, post en (Quest) de restjes.
 local function SetupHeader(h, f)
 	h.key, h.sec = f.sec.key, f.sec
-	h.toggle:SetShown(not showHidden and not f.dropOnly)
+	h.toggle:SetShown(not showHidden)
 	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
 	h:SetText(t)
-	h.sort:SetShown(not f.dropOnly and ns.DB.showSort and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
+	h.sort:SetShown(ns.DB.showSort and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
 	h.sort.mode = SortMode(f.sec)
 	local mode = f.sec.mailTo and ns.MailMode(f.sec.key)
 	h.mail:SetShown(mode and mode ~= "manual" or false)
@@ -1231,12 +1259,29 @@ local function SetupHeader(h, f)
 end
 
 local mainItems = 0
+local lastPopup
 function ns.ReleasePopupItems()
 	for i = mainItems + 1, usedItems do
 		itemPool[i]:Hide()
 		itemPool[i].group = nil
 	end
 	usedItems = mainItems
+end
+
+-- Alleen dezelfde groep binnen dezelfde tasindeling kan de vakjes hergebruiken.
+-- Een nieuwe scan levert nieuwe cellen, ook als het aantal gelijk blijft.
+function ns.PlacePopupItems(content, f, cols)
+	if lastPopup == f and f.popupCols == cols and f.first == mainItems then
+		for i, cell in ipairs(f.cells) do
+			local b = itemPool[mainItems + i]
+			b.group = cell
+			b:Show()
+		end
+		usedItems = mainItems + #f.cells
+		return
+	end
+	ns.PlaceCategoryItems(content, f, cols, 0)
+	lastPopup, f.popupCols = f, cols
 end
 
 -- Beide vensters gebruiken dezelfde knoppen. De popup gebruikt de vrije vakjes achteraan.
@@ -1261,6 +1306,7 @@ end
 -- Stap 4: koppen, vakjes en +vakjes neerzetten. Geeft de hoogte van de inhoud terug.
 local function PlaceSections(full, cols, width, moveOnly)
 	if not moveOnly then
+		lastPopup = nil
 		usedItems, usedHeaders, usedPlus = 0, 0, 0
 		wipe(lastOrder)
 	end
@@ -1787,6 +1833,7 @@ end
 
 -- Ook bij annuleren buiten de tas, zonder wijziging van de inventaris.
 ns.OnEvent("CURSOR_CHANGED", "category targets", function()
+	if CursorHasItem() then ns.CloseCategory() end
 	if ns.main and ns.main:IsShown() and layout.dragging ~= (CursorItemID() ~= nil) then ns.Refresh() end
 end)
 

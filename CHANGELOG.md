@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.23.0
+### ✨ New
+- 🎒 **A quieter bag.** Empty groups disappear until you need them. Pick up an item to see their icons at the bottom of your bag. Hover to see the group name and drop to assign the item.
+- 📌 **Sort it once.** A short message confirms your first group choice. The next time you loot that item, it goes straight to the same group.
+- 🖱️ **Find group options.** Hover over a group name or icon for a reminder of what you can do with a right-click.
+
+### 🔧 Fixes
+- ⚡ **Quicker previews.** Move away to close a group preview. Return to the same icon to reuse its contents while your bag is unchanged.
+- 🛡️ **Safer sorting.** Dragging an item from outside your bags onto Auto Sell no longer sets a selling rule when your bags are full.
+
 ## 1.22.1
 ### ✨ New
 - 📖 **Quest items are easier to track.** CarefreeBag remembers which items WoW links to your character’s active quests, even after you log out.

@@ -257,6 +257,7 @@ local function Finish(ok, msg, skip)
 		if not ok and UIErrorsFrame then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, msg, 1, 0.1, 0.1) end
 	end
 	Log("bag swap " .. (ok and "done" or "stopped") .. ": " .. tostring(j and j.itemID))
+	if ok and j and j.onStored and j.put then j.onStored() end
 	if ns.Refresh then ns.Refresh() end
 	if ns.ScheduleRestack then ns.ScheduleRestack() end
 	-- Het tas-event van deze wissel viel tijdens het wisselen: nog een keer kijken (2e tas tegelijk gekregen).
@@ -316,7 +317,7 @@ local function CursorBagSlot()
 end
 
 -- Tas uit de tassenbalk in het CarefreeBag-venster laten vallen. true = wij regelen het.
-function ns.BagUnequip()
+function ns.BagUnequip(onStored)
 	local s = CursorBagSlot()
 	if not s then return false end
 	local name = ItemName(s.itemID, s.link)
@@ -330,7 +331,7 @@ function ns.BagUnequip()
 		return true
 	end
 	ClearCursor() -- de tas gaat terug in zijn vak; wij halen hem stap voor stap leeg
-	job = { off = true, c = s.c, itemID = s.itemID, link = s.link, steps = 0 }
+	job = { off = true, c = s.c, itemID = s.itemID, link = s.link, steps = 0, onStored = onStored }
 	Log("bag off start: " .. s.itemID .. " from bag slot " .. s.c .. " (" .. (need - 1) .. " items inside)")
 	Step()
 	return true
