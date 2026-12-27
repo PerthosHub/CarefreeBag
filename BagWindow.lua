@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 -- uit eerdere bestanden:
 local AHPrice, Assign, CatByKey, CharEntry, CS, Hidden = ns.AHPrice, ns.Assign, ns.CatByKey, ns.CharEntry, ns.CS, ns.Hidden
-local HookAHTooltip, KeyringBag, LearnedCount, Log, On, PRESET = ns.HookAHTooltip, ns.KeyringBag, ns.LearnedCount, ns.Log, ns.On, ns.PRESET
+local HookAHTooltip, LearnedCount, Log, On, PRESET = ns.HookAHTooltip, ns.LearnedCount, ns.Log, ns.On, ns.PRESET
 local Print, Scan, SectionOf, T = ns.Print, ns.Scan, ns.SectionOf, ns.T
 
 ---------------------------------------------------------------------------
@@ -1188,22 +1188,23 @@ local function FrozenCells(sec, s, groups)
 	return cells
 end
 
--- Stap 3: welke secties komen in beeld, met welke vakjes. Lege vaste groepen krijgen een
--- gewone regel (met het lege +vakje als die er een heeft); ingeklapte groepen gaan naar de voetregel.
-local function BuildSections(bySection)
+-- Stap 3: alleen echte vakjes tellen. Zoeken dimt items, maar verandert de indeling niet.
+-- SectionList blijft volledig voor de opties en voor het slepen.
+local function BuildSections(bySection, dragging)
 	local full, collapsed = {}, {}
-	CS().collapsed = CS().collapsed or {}
+	local ch = CS()
+	ch.collapsed = ch.collapsed or {}
 	for _, sec in ipairs(ns.SectionList()) do
 		local s = bySection[sec.key]
 		local groups = s and s.groups or {}
 		SortGroups(sec, groups)
 		local cells = FrozenCells(sec, s, groups)
-		if sec.key == "keys" and #cells == 0 then
-			-- Zonder sleutels geen lege sleutelring.
-		elseif not showHidden and (CS().collapsed[sec.key] or (sec.key == "keys" and not CS().keysExpanded)) then
-			local first = sec.key == "keys" and CS().order[#CS().order] == "keys"
+		if #cells == 0 and not (dragging and sec.plus) then
+			-- Een lege sleutelring is ook tijdens het slepen geen bestemming.
+		elseif not showHidden and (ch.collapsed[sec.key] or (sec.key == "keys" and not ch.keysExpanded)) then
+			local first = sec.key == "keys" and ch.order[#ch.order] == "keys"
 			table.insert(collapsed, first and 1 or #collapsed + 1, { sec = sec, cells = cells, title = sec.title })
-		elseif #cells > 0 or sec.plus or (sec.fixed and sec.key ~= "hidden" and (sec.key ~= "keys" or KeyringBag())) then
+		else
 			full[#full + 1] = { sec = sec, cells = cells, title = sec.title }
 		end
 	end
@@ -1254,7 +1255,10 @@ end
 
 -- Stap 4: koppen, vakjes en +vakjes neerzetten. Geeft de hoogte van de inhoud terug.
 local function PlaceSections(full, cols, width, moveOnly)
-	if not moveOnly then usedItems, usedHeaders, usedPlus = 0, 0, 0 end
+	if not moveOnly then
+		usedItems, usedHeaders, usedPlus = 0, 0, 0
+		wipe(lastOrder)
+	end
 	local y = #full == 0 and -1 or -8
 	local function place(frame, col)
 		frame:ClearAllPoints()
@@ -1464,7 +1468,8 @@ local function Layout()
 	lastFree, lastItems = free, items
 	local bySection, hiddenCount = GroupItems(items)
 	TrackNew(items)
-	local full, collapsed = BuildSections(bySection)
+	layout.dragging = CursorItemID() ~= nil
+	local full, collapsed = BuildSections(bySection, layout.dragging)
 
 	layout.full, layout.collapsed = full, collapsed
 	UpdateFooter(free, total, hiddenCount)
@@ -1774,6 +1779,11 @@ end
 ---------------------------------------------------------------------------
 -- Events: venster opnieuw opbouwen (Refresh wacht zelf even en doet niets als het venster dicht is)
 ---------------------------------------------------------------------------
+
+-- Ook bij annuleren buiten de tas, zonder wijziging van de inventaris.
+ns.OnEvent("CURSOR_CHANGED", "category targets", function()
+	if ns.main and ns.main:IsShown() and layout.dragging ~= (CursorItemID() ~= nil) then ns.Refresh() end
+end)
 
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED",
 	"MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS" }) do

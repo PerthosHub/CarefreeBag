@@ -22,8 +22,10 @@ local function count()
 end
 
 -- 1) Helm van je karakter op het "+"-vakje van groep Gear
-check(plus("gear"), "groep Gear heeft een + vakje")
+check(not plus("gear"), "lege groep Gear is verborgen")
 CURSOR = { itemID = 7001, count = 1, outside = true }
+E("CURSOR_CHANGED")
+check(plus("gear"), "lege groep Gear bereikbaar tijdens slepen van buiten")
 plus("gear"):Fire("OnReceiveDrag"); RunTimers()
 check(CURSOR == nil, "cursor leeg")
 check(count() == 2, "helm ligt nu in een vrij vakje")

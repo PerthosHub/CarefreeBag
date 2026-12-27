@@ -28,7 +28,7 @@ E("BAG_UPDATE_DELAYED")
 check(order("grey") == "8000,8001,3000", "ook na een tas-update niet opnieuw gesorteerd: " .. order("grey"))
 
 -- eruit en weer terug: ook dan achteraan (niet op zijn oude plek)
-CURSOR = { itemID = 8000 }; plus("other"):Fire("OnReceiveDrag"); RunTimers()
+CURSOR = { itemID = 8000 }; E("CURSOR_CHANGED"); plus("other"):Fire("OnReceiveDrag"); RunTimers()
 check(order("grey") == "8001,3000", "weggesleept item valt weg, de rest schuift op: " .. order("grey"))
 CURSOR = { itemID = 8000 }; plus("grey"):Fire("OnReceiveDrag"); RunTimers()
 check(order("grey") == "8001,3000,8000", "terug = weer achteraan: " .. order("grey"))

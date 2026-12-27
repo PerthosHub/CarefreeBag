@@ -104,12 +104,12 @@ local gh2; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "gear" and f.
 check(gh2.mail:IsShown() and gh2.mail.fs.text:find("Auto") and not gh2.fs.text:find("Bankie"), "kop: aparte Auto-knop met envelop, naam alleen in tooltip")
 local nb; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then nb = f end end
 check(not nb.mail:IsShown(), "geen Auto bij groep zonder post")
--- lege BoE blijft staan als hij aan staat
+-- De BoE-groep blijft ingeschakeld, ook als hij leeg uit beeld verdwijnt.
 BAGS[0][4] = nil; E("BAG_UPDATE_DELAYED"); CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED"); RunTimers()
 local bh; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "boe" and f.shown then bh = f end end
-check(bh ~= nil, "lege BoE-groep wordt getoond")
+check(not bh and CarefreeBagDB.fixedOn.boe, "lege BoE-groep blijft aan zonder kop")
 local bp = false; for _, f in ipairs(ALLFRAMES) do if f.section == "boe" and f.shown then bp = true end end
-check(bp, "lege BoE heeft een +vakje")
+check(not bp, "lege BoE heeft geen los +vakje")
 check(CarefreeBagDB.fixedOn.keys == true, "Keys staat standaard aan")
 GOLD_MOCK = true
 print("lastError:", CarefreeBagDB.lastError)

@@ -3,7 +3,7 @@ local function check(c, msg) if not c then error("MISLUKT: " .. msg, 2) end prin
 -- versturen is (#9), rechtsklik bij de mailbox = alle stapels in de mail (#12), en niet
 -- samenvoegen zolang de mailbox open is (#12).
 ITEMS = {
-  [2589] = { name = "Linen Cloth", quality = 1, stack = 20, bind = 0, icon = 4, price = 10 },
+  [2589] = { name = "Linen Cloth", quality = 1, stack = 20, bind = 0, icon = 4, price = 10, class = 7 },
   [9000] = { name = "Key to Searing Gorge", quality = 1, stack = 1, bind = 1, icon = 10 },
 }
 KEYRING_CONTAINER = -2

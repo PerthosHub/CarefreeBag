@@ -76,6 +76,7 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
+- **1a in uitvoering** · Lege groepen verdwijnen ook uit de voetregel. Tijdens slepen komen ze tijdelijk terug. Lokaal 57 testruns groen, geïnstalleerd met gecontroleerde hashes. Eerst plek van de sleepdoelen bespreken wegens verspringen, dan Forever-test en P1-opnames. Zie [PLAN.md](.github/PLAN.md).
 - **1.22.1** #35 gebruikt alleen WoW. Expliciete itemkoppelingen blijven per karakter bewaard en gelden alleen bij actieve quests. Bij twijfel een melding in de tooltip, geen opruimadvies. Alleen starters van al ingeleverde quests blijven op de opruimlijst.
 - Test in Forever na `/reload` de Flask of Mystery Goo bij terugkeer naar Donova. Verwacht actief of onbekend, geen oranje rand, geen opruimadvies. Sluit #35 na bevestiging door Johan.
 - Test nog post naar een eigen alt, met name meerdere brieven en het stoppen van de wachtrij. Automatische verkoop- en bankbestemmingen voor eigen groepen zijn voor later.

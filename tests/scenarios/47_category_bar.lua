@@ -49,10 +49,14 @@ refresh()
 check(m.money.points[1][5] > m.freeBar.points[1][5], "eerst alleen geld naar boven")
 function m.money:GetStringWidth() return 44 end
 function m.freeBar.text:GetStringWidth() return 70 end
+ITEMS[101] = { name = "Broken Fang", quality = 0, stack = 10, icon = 1 }
+ITEMS[102] = { name = "Quest item", quality = 1, stack = 1, icon = 2, quest = true }
+BAGS[0][3], BAGS[0][4] = { itemID = 101, count = 1 }, { itemID = 102, count = 1 }
 ch.collapsed.grey = true
 ch.collapsed.quest = true
 refresh()
 check(m.money.points[1][5] < m.freeBar.points[1][5], "alleen geld past naast iconen")
+BAGS[0][3], BAGS[0][4] = nil, nil
 ch.collapsed.grey, ch.collapsed.quest = nil, nil
 m.money.GetStringWidth, m.freeBar.text.GetStringWidth = nil, nil
 ns.DB.maxCols = 14
@@ -121,10 +125,13 @@ ch.collapsed.grey = true
 ns.searchText = "peace"
 refresh()
 local sell = CarefreeBagCategory2
+check(not sell:IsShown() and not sell.entry, "lege groep heeft geen icoon")
+BAGS[0][3] = { itemID = 101, count = 1 }
+refresh()
 check(b.match:IsShown() and not sell.match:IsShown(), "zoekresultaat alleen bij juiste icoon")
-check(sell.entry.sec.key == "grey" and sell.count.text == "", "lege groep blijft staan")
+check(sell.entry.sec.key == "grey" and sell.count.text == 1, "eerste item herstelt het icoon")
 sell:Fire("OnEnter")
-check(p.plus:IsShown() and p.plus.section == "grey" and p.plus.text.text == "+", "lege groep toont plusvakje")
+check(p:IsShown() and p.key == "grey", "gevuld icoon toont de inhoud")
 check(b.border:IsShown() and sell.border:IsShown(), "gelijke randen")
 sell:Fire("OnClick", "RightButton")
 MENU[2].fn()
@@ -144,10 +151,17 @@ CURSOR = { itemID = 2447 }
 sell:Fire("OnEnter")
 check(not p:IsShown(), "geen popup bij slepen")
 sell:Fire("OnReceiveDrag"); RunTimers()
-check(not p:IsShown() and ch.assign[2447] == "grey" and sell.match:IsShown(), "slepen naar gesloten categorie")
+check(not p:IsShown() and ch.assign[2447] == "grey" and b.entry.sec.key == "grey" and b.match:IsShown(), "slepen naar gesloten categorie")
 ns.searchText = ""
 ns.DB.maxCols = 5
-for _, sec in ipairs(ns.SectionList()) do ch.collapsed[sec.key] = true end
+for i, sec in ipairs(ns.SectionList()) do
+  ch.collapsed[sec.key] = true
+  if sec.key ~= "keys" then
+    local id = 200 + i
+    ITEMS[id] = { name = sec.key, quality = 1, stack = 1, icon = 1 }
+    BAGS[0][4+i], ch.assign[id] = { itemID = id, count = 1 }, sec.key
+  end
+end
 refresh()
 check(m.scroll:GetHeight() == 1 and m.scrollMax == 0, "alles ingeklapt zonder lege inhoud")
 check(m.freeBar:GetWidth() <= 76 and m.freeBar.points[1][5] > 48 and m.money.points[1][5] > 48, "smal venster zet balk en geld boven iconen")
@@ -170,4 +184,4 @@ m:Hide()
 check(not p:IsShown(), "sluiten tas sluit popup")
 ns.ShowMain(); RunTimers()
 b:Fire("OnClick", "LeftButton"); RunTimers()
-check(not ch.collapsed.consum and m.scroll:GetHeight() > 1, "linksklik opent groep")
+check(ch.collapsed.consum and not ch.collapsed.prof and m.scroll:GetHeight() > 1, "linksklik opent de eerste gevulde groep")

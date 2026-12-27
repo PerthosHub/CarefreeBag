@@ -68,17 +68,18 @@ check(qp, "groep Quest bestaat")
 local gp; for _, f in ipairs(ALLFRAMES) do if type(f.text)=="string" and H(f.text):find("^Auto Sell") and f.shown then gp = f end end
 check(gp and H(gp.text) == "Auto Sell", "kop Auto Sell zonder totaalwaarde: " .. tostring(gp and gp.text))
 check(CarefreeBagDB.lastError == nil, "layout zonder fout")
-check(plus("eten") and plus("buffs") and plus("other"), "lege categorieen tonen een + vakje")
+check(not plus("eten") and not plus("buffs") and plus("other"), "alleen gevulde groepen tonen een + vakje")
 
 -- ham naar Eten slepen
 CURSOR = { itemID = 4599 }
+E("CURSOR_CHANGED")
 plus("eten"):Fire("OnReceiveDrag"); RunTimers()
 check(A()[4599] == "eten" and CURSOR == nil, "ham hoort nu bij Eten, cursor leeg")
 
 -- verbergen via de Verbergen-knop
 CarefreeBagFrame.hiddenBtn:Fire("OnClick"); RunTimers()
 local hs = find("Hearthstone")
-check(hs.overlay:IsShown() and plus("hidden"), "verbergmodus: overlay over items en groep Verborgen zichtbaar")
+check(hs.overlay:IsShown() and not plus("hidden"), "verbergmodus: overlay zonder lege groep Verborgen")
 hs.overlay:Fire("OnClick", "LeftButton"); RunTimers()
 check((function() for _, ch in pairs(CarefreeBagDB.chars) do return ch.hidden[6948] end end)(), "Hearthstone verborgen met een klik")
 check(find("Hearthstone") ~= nil, "in verbergmodus nog zichtbaar (in Verborgen)")
@@ -87,7 +88,7 @@ check(find("Hearthstone") == nil, "na Klaar: Hearthstone weg")
 check(not find("Cured Ham Steak").overlay:IsShown(), "overlays weg na Klaar")
 check(CarefreeBagFrame.hiddenBtn.count.text == 1 or CarefreeBagFrame.hiddenBtn.count.text == "1", "oog-knop toont aantal verborgen: " .. tostring(CarefreeBagFrame.hiddenBtn.count.text))
 -- linen naar AH slepen
-CURSOR = { itemID = 2589 }; plus("ah"):Fire("OnReceiveDrag"); RunTimers()
+CURSOR = { itemID = 2589 }; E("CURSOR_CHANGED"); plus("ah"):Fire("OnReceiveDrag"); RunTimers()
 check(A()[2589] == "ah", "Linen naar AH-categorie")
 -- migratie: oude bank/boe-instellingen omgezet
 local ah; for _, c in ipairs(CFC().cats) do if c.key == "ah" then ah = c end end
@@ -144,7 +145,10 @@ ob:Fire("OnClick"); RunTimers()
 check(CarefreeBagConfig.newEdit:IsShown(), "Eigen categorie: naamveld verschijnt")
 CarefreeBagConfig.newEdit:SetText("Quest"); CarefreeBagConfig.addBtn:Fire("OnClick"); RunTimers()
 check(CFC().cats[#CFC().cats].name == "Quest", "nieuwe categorie toegevoegd")
-check(plus(CFC().cats[#CFC().cats].key), "nieuwe categorie zichtbaar met + vakje")
+local added = CFC().cats[#CFC().cats].key
+local addedRow
+for _, f in ipairs(ALLFRAMES) do if f.key == added and f.fixedName and f:IsShown() then addedRow = f end end
+check(addedRow and not plus(added), "nieuwe lege categorie alleen in de opties zichtbaar")
 -- hernoemen
 local row; for _, f in ipairs(ALLFRAMES) do if f.name and type(f.name)=="table" and f.index == 1 then row = f end end
 for _, f in ipairs(ALLFRAMES) do if f.index == 1 and f.name and f.mail then row = f end end
@@ -164,6 +168,7 @@ check(not CarefreeBagFrame:IsShown(), "vendor dicht sluit tassen")
 -- zelf iets naar "kan weg" slepen
 SlashCmdList.CAREFREEBAG("show"); RunTimers()
 CURSOR = { itemID = 3000 }
+E("CURSOR_CHANGED")
 check(plus("grey"), "kan weg heeft een + vakje")
 plus("grey"):Fire("OnReceiveDrag"); RunTimers()
 check(A()[3000] == "grey", "scroll onthouden bij kan weg")
@@ -230,9 +235,8 @@ do
 end
 -- ===== 0.5.0 =====
 local function visibleItems() local r = {}; for i = 1, 200 do local b = _G["CarefreeBagItem" .. i]; if b and b:IsShown() then r[#r+1] = b end end return r end
-local function chipFor(key) for _, f in ipairs(ALLFRAMES) do if f.section == key and f.shown and f.text and tostring(f.text):find("^%+ ") then return f end end end
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
-check(plus("craft"), "lege categorie: gewone regel met een leeg vakje")
+check(not plus("craft"), "lege categorie blijft weg na heropenen")
 -- zoeken
 CarefreeBagSearch:SetText("linen"); CarefreeBagSearch:Fire("OnTextChanged"); RunTimers()
 local lin, other
@@ -282,6 +286,7 @@ C_NewItems = { IsNewItem = function() return false end, RemoveNewItem = function
 -- quest: zelf erin slepen
 SlashCmdList.CAREFREEBAG("show"); RunTimers()
 CURSOR = { itemID = 1000 }
+E("CURSOR_CHANGED")
 check(plus("quest"), "Quest heeft nu ook een + vakje")
 plus("quest"):Fire("OnReceiveDrag"); RunTimers()
 check(A()[1000] == "quest", "item onthouden bij Quest")
