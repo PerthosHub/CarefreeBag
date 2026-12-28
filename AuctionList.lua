@@ -418,7 +418,7 @@ local function Build()
 		Pin()
 		local w, hh = math.floor(win:GetWidth() or W), math.floor(win:GetHeight() or MAX_H)
 		-- alleen breder of smaller gesleept: het onthouden maximum blijft, ook als het venster nu gekrompen is
-		if math.abs(hh - (win.startH or 0)) < 5 then hh = ns.DB.ahListSize and ns.DB.ahListSize.h or nil end
+		if math.abs(hh - (win.startH or 0)) < 20 then hh = ns.DB.ahListSize and ns.DB.ahListSize.h or nil end
 		ns.DB.ahListSize = { w = w, h = hh }
 		Log(("ah list: resized to %dx%s"):format(w, tostring(hh or "auto")))
 		ns.Try("ah list", Fill)
@@ -458,7 +458,7 @@ function Fill()
 	end
 	local empty = #list == 0
 	if empty and HasStash() then -- alleen gebonden items: niets voor het AH, en ook geen uitleg nodig
-		if win then win:Hide() end
+		if win and win:IsShown() then Why("closed: only soulbound items with Keep N"); win:Hide() end
 		return buy, vend
 	end
 	if not win then Build() end

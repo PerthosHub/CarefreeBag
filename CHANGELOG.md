@@ -7,6 +7,7 @@
 
 ### 🔧 Fixes
 - ↕️ **A tidier list.** The Running low list shrinks again when it is short. The height you drag is the most it will use.
+- 🎒 **Group previews stay out of the way.** The contents of a collapsed group now open below its icon when there is room, so your open groups stay visible.
 
 ## 1.24.0
 ### ✨ New

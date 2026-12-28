@@ -76,8 +76,7 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.25.0-dev · AH-lijstje (interview 2026-12-28)** · Krimpt bij een korte lijst (min. 4 regels, gesleepte hoogte = maximum). Zonder stashes een korte uitleg. "Never show" per karakter (`ch.ahListOff`), vervalt bij een nieuwe stash (`ns.LowListNew`). Nog in Forever te bekijken: past de uitleg in het venster, vinkje aan, AH opnieuw open.
-- **1.24.0 · AH-lijstje (2026-12-28)** · Meeste tekort bovenaan en na elke aankoop opnieuw gesorteerd, groep "Buy from a vendor", Search all zonder vendor-items, Keep N op het icoon, Nog door Johan in Forever te bekijken (leesbaarheid getal op het icoon, sorteren na een aankoop).
+- **1.25.0 · AH-lijstje klaar (2026-12-28)** · Johan heeft het in Forever goedgekeurd. Details in `GESCHIEDENIS.md`.
 - **Overdracht naar ZOLDER** · Verder op main met [stap 1b](.github/PLAN.md) (uitgebracht in 1.23.0). Op desktop eerst lokale wijzigingen controleren, main bijwerken en de ontwikkelversie installeren met hashcontrole.
 - **1a en 1b** · Lege groepen verdwijnen. Bij slepen komen ze als tijdelijke iconen na de gevulde iconen. Aanwijzen toont goud en de naam. Rechtsklik is vindbaar bij titel en icoon. De eerste groepskeuze geeft één chatregel per karakter. De laatste keuze is in Forever opgeslagen.
 - **Eerst testen in Forever** · Snel tussen iconen bewegen, vanuit icoon naar inhoud en eruit, item oppakken, neerzetten en annuleren. Blijft de tas rustig en reageert de popup direct? Controleer na opslaan de regels `category popup open/close` in het lokale log. De laatste aanpassing is alleen automatisch getest.

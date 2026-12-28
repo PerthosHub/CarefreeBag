@@ -54,6 +54,18 @@ CloseAH()
 stock[118] = nil; stock[159] = nil; stock[777] = 5; OpenAH()
 check(not W0:IsShown() and Logged("ah list: not shown: only soulbound"), "alleen gebonden: niets tonen")
 CloseAH(); stock[777] = nil
+-- uitleg open en dan alleen een gebonden item instellen: dicht, met reden
+OpenAH(); check(W0:IsShown(), "weer geen stash: uitleg")
+NS.StockStep(777, true); RunTimers()
+check(not W0:IsShown() and Logged("ah list: closed: only soulbound"), "gebonden item ingesteld: dicht, reden in de log")
+CloseAH(); stock[777] = nil
+-- Never show geldt per karakter (tweede karakter met dezelfde voornaam)
+NS.CharEntry().ahListOff = true
+MY_SURNAME = "Bankalt"; NS.charKey = nil
+check(not NS.CharEntry().ahListOff, "ander karakter, zelfde voornaam: eigen instelling")
+OpenAH(); check(W0:IsShown() and not W0.never:GetChecked(), "ander karakter: lijst gewoon open"); CloseAH()
+MY_SURNAME = nil; NS.charKey = nil
+check(NS.CharEntry().ahListOff, "terug: Never show nog aan"); NS.CharEntry().ahListOff = nil
 
 -- niets tekort: venster met alleen de groep Enough (dicht); klik op de kop = open, onthouden
 stock[159] = 20; OpenAH()
@@ -262,7 +274,7 @@ CloseAH(); OpenAH()
 CarefreeBagDB.ahListSize.h = 600; CloseAH(); OpenAH()
 check(win:GetHeight() == MIN and win.contentH <= win.viewH, "korte lijst: krimpt tot 4 regels")
 -- alleen breder slepen terwijl hij gekrompen is: het maximum blijft
-win.grip:Fire("OnMouseDown", "LeftButton"); win:SetSize(340, MIN); win.grip:Fire("OnMouseUp")
+win.grip:Fire("OnMouseDown", "LeftButton"); win:SetSize(340, MIN + 10); win.grip:Fire("OnMouseUp")
 check(CarefreeBagDB.ahListSize.w == 340 and CarefreeBagDB.ahListSize.h == 600, "alleen breder: maximale hoogte blijft 600")
 for id = 200, 230 do ITEMS[id] = { name = "Filler " .. id, quality = 1, stack = 20, bind = 0, icon = 9, price = 5 }; stock[id] = 3 end
 CloseAH(); OpenAH()

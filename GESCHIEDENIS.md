@@ -3,6 +3,8 @@
 Verhuisd uit `CLAUDE.md` (2026-11-30) om tokens te sparen. Nieuwste bovenaan. Alleen lezen als het nodig is.
 
 ## Versies
+- **1.25.0 (2026-12-28)** AH-lijstje na interview, door Johan in Forever goedgekeurd. Krimpt bij een korte lijst (min. 4 regels, gesleepte hoogte `DB.ahListSize.h` = maximum, alleen breder slepen laat het maximum staan). Zonder stashes een korte uitleg. "Never show" per karakter (`ch.ahListOff`), vervalt bij een nieuwe stash (`ns.LowListNew`). Inhoud van een ingeklapte groep opent bij voorkeur onder het icoon. Tests 24, 45 en 47.
+- **1.24.0 (2026-12-28)** AH-lijstje: meeste tekort bovenaan en na elke aankoop opnieuw gesorteerd, groep "Buy from a vendor" (`DB.vendorItems`), Search all zonder vendor-items, Keep N op het icoon (`ns.StockColor`). Test 45.
 - **1.22.1** #35 gebruikt alleen WoW. Expliciete itemkoppelingen blijven per karakter bewaard en gelden alleen bij actieve quests. Bij twijfel een melding in de tooltip, geen opruimadvies. Alleen starters van al ingeleverde quests blijven op de opruimlijst.
 - **1.22.0** Compacte groepen, sleutelring, tassenbalk met previews, drie poststanden en questmenu. Johan heeft de bediening van Recent loot in Forever gecontroleerd. Per stand kun je kiezen welke tassen bij openen terugkomen. Vanaf 1.21 is een volledige herstart nodig.
 - **1.21.0 uitgebracht (2026-12-21).** Johan heeft de weergave in Forever goedgekeurd. Questmenu per item, uitstel 72 uur, aparte AI-taal en compacte kopieerlink met vraag bij aanwijzen. Tasbreedte via slepen. Keep N heeft voorrang op verkoop en bank.
