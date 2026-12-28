@@ -65,14 +65,15 @@ check(win:IsShown() and win.all.shown, "volgend bezoek: weer open, met 'Search a
 Row("Spring Water"):Fire("OnClick", "LeftButton")
 check(got == "CarefreeBag:Spring Water", "klik: exact zoeken in Auctionator")
 win.all:Fire("OnClick")
-check(got == "CarefreeBag:Healing Potion,Spring Water", "Search all: alles wat je nog moet kopen")
+check(got == "CarefreeBag:Spring Water,Healing Potion", "Search all: alles wat je nog moet kopen, meeste tekort eerst")
+check(Row("Healing Potion").stock.text == "5" and Row("Spring Water").stock.text == "40", "Keep N op het icoon")
 
 -- kopen: pas geteld als de server ja zegt
 C_AuctionHouse.ConfirmCommoditiesPurchase(118, 3); E("COMMODITY_PURCHASE_FAILED")
 check(not NS.CharEntry().ahMail[118], "kopen mislukt: niet geteld")
 C_AuctionHouse.ConfirmCommoditiesPurchase(118, 3); E("COMMODITY_PURCHASE_SUCCEEDED")
 local r = Row("Healing Potion")
-check(r.item.done and r.item.sect == 2 and r.note.text:find("Bought: 3 in your mail", 1, true) and r.count.text:find("2/5", 1, true), "gekocht: in de post (groep Enough), tas nog 2/5")
+check(r.item.done and r.item.sect == 3 and r.note.text:find("Bought: 3 in your mail", 1, true) and r.count.text:find("2/5", 1, true), "gekocht: in de post (groep Enough), tas nog 2/5")
 win.all:Fire("OnClick")
 check(got == "CarefreeBag:Spring Water", "Search all slaat gekochte items over")
 C_AuctionHouse.PlaceBid(55, 100); E("AUCTION_HOUSE_PURCHASE_COMPLETED", 55)
@@ -90,10 +91,10 @@ MailFrame.shown = true; E("MAIL_INBOX_UPDATE")
 check(NS.CharEntry().ahMail[118] == 3 and not NS.CharEntry().ahMail[159], "mailbox open: wat er echt in zit telt")
 INBOX = {}; BAGS[0][1].count = 5; E("MAIL_INBOX_UPDATE"); MailFrame.shown = false; E("BAG_UPDATE_DELAYED")
 OpenAH()
-check(Row("Healing Potion") and Row("Healing Potion").item.enough and Row("Healing Potion").item.sect == 2 and Row("Spring Water").item.sect == 1, "opgehaald: naar de groep Enough")
+check(Row("Healing Potion") and Row("Healing Potion").item.enough and Row("Healing Potion").item.sect == 3 and Row("Spring Water").item.sect == 1, "opgehaald: naar de groep Enough")
 CloseAH()
 
--- verkoopt een vendor het onbeperkt: wel in het lijstje, met "Also sold by a vendor" (Johan, 2026-12-18)
+-- verkoopt een vendor het onbeperkt: eigen groep onder de AH-lijst (Johan, 2026-12-28)
 ITEMS[33] = { name = "Vendor Reagent", quality = 1, stack = 20, bind = 0, icon = 4, price = 5 }
 ITEMS[34] = { name = "Rare Recipe Part", quality = 1, stack = 20, bind = 0, icon = 5, price = 5 }
 stock[33] = 5; stock[34] = 5; OpenAH()
@@ -104,8 +105,13 @@ function GetMerchantItemID(i) return 32 + i end
 function GetMerchantItemInfo(i) return "x", 1, 99999999, 1, i == 1 and -1 or 2, true, true, nil end
 MerchantFrame.shown = true; E("MERCHANT_SHOW"); MerchantFrame.shown = false; E("MERCHANT_CLOSED")
 OpenAH()
-check(Row("Vendor Reagent") and Row("Vendor Reagent").note.text:find("Also sold by a vendor", 1, true), "vendor verkoopt het: staat erin, met regeltje")
-check(Row("Rare Recipe Part") and not Row("Rare Recipe Part").note.text:find("vendor", 1, true), "beperkte voorraad: geen vendor-regeltje")
+local function Y(f) return f.points[1][5] end
+check(Row("Vendor Reagent").item.sect == 2 and win.vhead.shown and win.vhead.text.text == "Buy from a vendor (1)", "vendor verkoopt het: eigen groep")
+check(Row("Rare Recipe Part").item.sect == 1, "beperkte voorraad: gewoon bij het AH")
+check(Y(Row("Rare Recipe Part")) > Y(win.vhead) and Y(win.vhead) > Y(Row("Vendor Reagent")) and Y(Row("Vendor Reagent")) > Y(win.head), "volgorde: AH, vendor, Enough")
+win.all:Fire("OnClick")
+check(got == "CarefreeBag:Spring Water,Rare Recipe Part", "Search all slaat vendor-items over")
+check(Logged("ah list: shown: 2 to buy, 1 from vendor, 1 enough"), "log: aantallen per groep")
 
 -- Shift + muiswiel: Keep N veranderen; regel blijft op zijn plek tot het venster dicht gaat
 local r = Row("Vendor Reagent")
@@ -142,6 +148,27 @@ SHIFT = false
 CloseAH(); OpenAH()
 check(not Row("Vendor Reagent") and Row("Rare Recipe Part"), "volgend bezoek: uitgezet item is weg")
 CloseAH()
+
+-- volgorde: meeste tekort bovenaan, na een aankoop opnieuw; genoeg gekocht = naar Enough, ook na Shift + wiel
+stock[34] = 30; OpenAH()
+check(Y(Row("Rare Recipe Part")) > Y(Row("Spring Water")), "30 tekort boven 20 tekort")
+C_AuctionHouse.ConfirmCommoditiesPurchase(34, 15); E("COMMODITY_PURCHASE_SUCCEEDED")
+check(Y(Row("Spring Water")) > Y(Row("Rare Recipe Part")) and Row("Rare Recipe Part").item.miss == 15, "deel gekocht: zakt onder wat je meer mist")
+SHIFT = true; Row("Rare Recipe Part"):Fire("OnMouseWheel", -1); RunTimers(); SHIFT = false
+check(stock[34] == 25 and Row("Rare Recipe Part").stock.text == "25", "Shift + wiel: getal op het icoon gaat mee")
+C_AuctionHouse.ConfirmCommoditiesPurchase(34, 10); E("COMMODITY_PURCHASE_SUCCEEDED")
+check(Row("Rare Recipe Part").item.sect == 3, "genoeg gekocht: naar Enough, ook na Shift + wiel")
+CloseAH(); stock[34] = 1; NS.CharEntry().ahMail[34] = nil
+-- een ander item kopen: het item dat je net veranderde blijft in zijn groep
+OpenAH()
+SHIFT = true; Row("Healing Potion"):Fire("OnMouseWheel", 1); RunTimers(); SHIFT = false
+C_AuctionHouse.ConfirmCommoditiesPurchase(34, 1); E("COMMODITY_PURCHASE_SUCCEEDED")
+check(Row("Healing Potion").item.buy and Row("Healing Potion").item.sect == 3 and Row("Rare Recipe Part").item.sect == 3, "ander item gekocht: veranderd item blijft in zijn groep")
+CloseAH(); stock[118] = 5; NS.CharEntry().ahMail[34] = nil
+-- vendor-item waar je genoeg van hebt: gewoon in Enough, met regeltje
+CarefreeBagDB.vendorItems[118] = true; OpenAH()
+check(Row("Healing Potion").item.sect == 3 and Row("Healing Potion").note.text:find("Also sold by a vendor", 1, true) and not win.vhead.shown, "genoeg vendor-item: in Enough, met regeltje")
+CloseAH(); CarefreeBagDB.vendorItems[118] = nil
 
 -- CarefreeBuddy's boodschappenlijst staat al naast het AH: daarnaast
 CarefreeBuddyShopping = CreateFrame("Frame", "CarefreeBuddyShopping"); OpenAH()
@@ -196,7 +223,7 @@ check(Logged("ah list: scrolled"), "scrollen: logregel")
 SHIFT = true
 local hp = Row("Healing Potion")
 hp:Fire("OnMouseWheel", 1); RunTimers()
-check(stock[118] == 10 and Row("Healing Potion") == hp and hp.item.buy and hp.item.sect == 2, "Enough-regel omhoog: blijft in Enough tot het venster dicht gaat")
+check(stock[118] == 10 and Row("Healing Potion") == hp and hp.item.buy and hp.item.sect == 3, "Enough-regel omhoog: blijft in Enough tot het venster dicht gaat")
 hp:Fire("OnMouseWheel", -1); RunTimers()
 SHIFT = false
 -- AH dicht terwijl je de hoek sleept: daarna past het venster zich weer gewoon aan
@@ -205,4 +232,10 @@ check(Logged("ah list: resize stopped (window closed)"), "dicht tijdens slepen: 
 OpenAH()
 check(win:GetHeight() == 250, "volgend bezoek: hoogte weer zelf ingesteld")
 for id = 200, 215 do stock[id] = nil end
+CloseAH(); OpenAH()
+check(win.contentH < win.viewH and win:GetHeight() == 250, "korte lijst: jouw hoogte blijft")
+UIParent.h = 700; CarefreeBagDB.ahListSize.h = 5000; CloseAH(); OpenAH()
+check(win:GetHeight() == 700 and CarefreeBagDB.ahListSize.h == 5000,"hoger dan dit scherm: past op het scherm")
+CarefreeBagDB.ahListSize = nil; CloseAH(); OpenAH()
+check(win.contentH == win.viewH, "nooit gesleept: zo hoog als nodig")
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

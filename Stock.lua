@@ -64,6 +64,12 @@ ns.StockNext = Next -- voor de tests
 -- Op het vakje en in de tooltip
 ---------------------------------------------------------------------------
 
+-- Kleur van het Keep N-getal: goud = op peil, oranje = te weinig (ook in het AH-lijstje).
+function ns.StockColor(n, have)
+	if n and n > 0 and have < n then return 1, 0.6, 0.2 end
+	return 1, 0.82, 0
+end
+
 -- Klein getal rechtsboven op het vakje (linksboven staat "2x", rechtsonder het aantal):
 -- goud = op peil, oranje = te weinig. "0" = alles naar de bank.
 function ns.StockBadge(b, g)
@@ -78,7 +84,7 @@ function ns.StockBadge(b, g)
 		b.stockText:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -2)
 	end
 	b.stockText:SetText(tostring(n))
-	if n > 0 and Have(g.itemID) < n then b.stockText:SetTextColor(1, 0.6, 0.2) else b.stockText:SetTextColor(1, 0.82, 0) end
+	b.stockText:SetTextColor(ns.StockColor(n, Have(g.itemID)))
 	b.stockText:Show()
 end
 
@@ -173,7 +179,7 @@ local function MerchantInfo(i)
 	end
 end
 
--- Onthouden wat vendors onbeperkt voor goud verkopen (account-breed): dat hoeft niet in het AH-lijstje (AuctionList.lua).
+-- Onthouden wat vendors onbeperkt voor goud verkopen (account-breed): eigen groep in het AH-lijstje (AuctionList.lua).
 local function LearnVendor()
 	if not (MerchantFrame and MerchantFrame:IsShown()) then return end
 	ns.DB.vendorItems = ns.DB.vendorItems or {}
@@ -183,7 +189,7 @@ local function LearnVendor()
 		local _, _, avail, _, ext = MerchantInfo(i)
 		if id and avail == -1 and not ext and not known[id] then known[id] = true; new = new + 1 end
 	end
-	if new > 0 then Log(("vendor: %d new item(s) remembered, not shown in the AH list"):format(new)) end
+	if new > 0 then Log(("vendor: %d new item(s) remembered, own group in the AH list"):format(new)) end
 end
 
 local lastBuy = -10
