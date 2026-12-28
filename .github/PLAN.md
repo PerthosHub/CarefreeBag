@@ -4,7 +4,7 @@
 
 Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verder spelen. Wie later werk wil besparen, leert CarefreeBag één keer waar een item hoort of wat ermee moet gebeuren. Ook een leveler met kleine tassen en een speler met meerdere alts hebben daar direct iets aan.
 
-**Startpunt** · v1.22.1, commit `89ea47b`. **1b is in uitvoering.** 1a is gebouwd en automatisch getest. De visuele speltest en P1-opnames zijn voorlopig geparkeerd. Werk steeds aan één kleine verbetering en de bijbehorende presentatie.
+**Stand op 28 december 2026** · De Engelse teksten voor 1c zijn goedgekeurd. De bouw volgt later. De resterende speltests van 1a en 1b en de P1-opnames zijn geparkeerd.
 
 ## Route en voortgang
 
@@ -62,12 +62,68 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
-**Volgende actie** · Bespreek de indeling en voorrang van 1c met Johan vóór de bouw.
+**Volgende actie** · Bespreek vóór de bouw van 1c wat voorrang krijgt bij overlap met Gear, BoE en bestaande postregels.
 
 ### 1c · Professions en Sell on AH
 
-- [ ] Gebruik bekende professions meteen. Stel bij later leren één passende groep voor. Bij ontbrekende informatie blijft een algemene indeling bruikbaar. Geen aparte regels voor iedere combinatie.
-- [ ] Probeer Mining + Skinning als Gathering, Mining + Blacksmithing als gezamenlijke materiaalgroep en Enchanting met eigen materialen. Laat de speler zelf bepalen welke BoE's naar een enchanter gaan.
+**Goedgekeurde Engelse teksten · 28 december 2026**
+
+Johan heeft de vier teksten hieronder goedgekeurd. Leg nieuwe of gewijzigde teksten vóór de bouw opnieuw voor. Gebruik in het tweede venster de naam van het geleerde beroep.
+
+**1. Geen beroepen**
+
+> **Where should your materials go?**
+>
+> You haven't learned any professions yet. Where would you like to keep your tradeable crafting materials?
+>
+> 🪙 **Sell on the AH**<br>
+> 📬 **Mail to Bank Alt**
+>
+> *This is just a suggestion. Drag an item to another group at any time and CarefreeBag will remember your choice.*
+
+**2. Nieuw beroep**
+
+> **You learned Blacksmithing!**
+>
+> Where would you like to keep your Blacksmithing materials?
+>
+> 🆕 **Create a new group**<br>
+> 📂 **Use an existing group**<br>
+> **Do nothing**
+>
+> *This is just a suggestion. Drag an item to another group at any time and CarefreeBag will remember your choice.*
+
+**3. Bankalt en postinstellingen**
+
+> **Choose your bank alt**
+>
+> Which character should receive these materials?
+>
+> **[ Select character ▼ ]**
+>
+> When you open your mailbox:
+>
+> ☐ **Automatically attach items**<br>
+> ☐ **Automatically send mail**
+>
+> *Auto send also enables auto attach.*
+>
+> **[ Save ] [ Cancel ]**
+
+**4. Eenmalige chatmelding bij de eerste handmatige groepskeuze per karakter**
+
+> **CarefreeBag:** Got it! I'll remember where you want this item.
+
+**Bouw en controle**
+
+- [ ] Hergebruik de bestaande chatmelding en de opgeslagen status per karakter. Toon de melding na een update niet opnieuw aan spelers die haar al hebben gezien.
+- [ ] Test een andere ontvanger kiezen en annuleren. De oude ontvanger en poststand blijven behouden. Na opslaan met een nieuwe ontvanger mag automatisch verzenden alleen aanstaan als de speler dat voor die ontvanger heeft aangevinkt.
+- [ ] Vraag een speler zonder beroepen waar geschikte materialen thuishoren. Bied alleen Sell on the AH en Mail to Bank Alt aan. Onderscheid een karakter zonder beroepen van ontbrekende beroepsgegevens.
+- [ ] Laat de speler bij Mail to Bank Alt een ontvanger kiezen en toon twee vinkjes voor automatisch bijvoegen en automatisch verzenden. Verzenden aanvinken zet ook bijvoegen aan. Bijvoegen uitzetten zet ook verzenden uit. Alleen verzenden uitzetten laat bijvoegen aan. Gebruik de bestaande drie poststanden per groep. Begin bij een nieuwe ontvanger met beide vinkjes uit.
+- [ ] Maak bij elk voorstel duidelijk dat het een voorzet is. Als de speler een item naar een andere groep sleept, onthoudt CarefreeBag die voorkeur voor dat item op dit karakter. Latere voorstellen respecteren die keuze.
+- [ ] Gebruik alleen de bekende beroepen van het huidige karakter. Bij ontbrekende informatie blijft de algemene indeling bruikbaar. Beroepen van alts tellen niet mee bij het indelen of bij Sell on AH. Geef hierover ook geen tips.
+- [ ] Vraag bij het leren van een nieuw beroep één keer of de speler een nieuwe categorie wil maken, een bestaande categorie wil kiezen of niets wil doen (Do nothing). Vraag dit niet bij een hoger niveau in hetzelfde beroep.
+- [ ] Test de keuzes van de speler met Mining en Skinning samen in Gathering, Mining en Blacksmithing in aparte groepen en Enchanting in een eigen groep. Laat de speler zelf bepalen welke BoE's naar een enchanter gaan.
 - [ ] Selecteer voor Sell on AH alleen herkenbare verhandelbare witte materialen die niet bij de eigen professions horen. Bescherm o.a. questitems, gebonden spullen, eten, gereedschap en Hearthstone. Bij twijfel geen AH-advies.
 - [ ] Bied een keuze voor groene BoE's. Toon bij de eerste voorselectie het aantal voorgestelde items en hoe verslepen de indeling leert. Sell on AH is een indeling. Er volgt geen verkoop of verzending zonder eigen keuze.
 - [ ] **Open** · Bepaal de voorrang bij overlap met Gear en BoE, mogelijke upgrades, onbekende professions en bestaande mailregels. Test dat suggesties nooit onbedoeld een automatische actie starten.
