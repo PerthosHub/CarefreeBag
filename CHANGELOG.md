@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.0
+### ✨ New
+- 🛒 **Biggest gaps first.** The Running low list at the auction house now starts with what you are missing most. It sorts again after every purchase, and items you bought enough of move down to Enough. With the older auction house, that happens after you check your mail.
+- 🧪 **Vendor items apart.** Items you have seen a vendor sell without a limit get their own group below the auction house items. Search all skips them.
+- 🔢 **Your number on the icon.** See how many you want to keep on each item in the list, just like in your bag.
+
+### 🔧 Fixes
+- ↕️ **Keeps your size.** If you resize the Running low list, it stays exactly that tall on every visit.
+
 ## 1.23.0
 ### ✨ New
 - 🎒 **A quieter bag.** Empty groups disappear until you need them. Pick up an item to see their icons at the bottom of your bag. Hover to see the group name and drop to assign the item.

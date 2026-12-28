@@ -5,13 +5,17 @@
 --    (Johan, 2026-12-20; DB.ahListPos van daarvoor wordt niet meer gebruikt). Dichte achtergrond.
 --  * Groep "Enough (N)" onderaan (interview 2026-12-20): genoeg in je tassen of gekocht in de post. Klik op de kop =
 --    open/dicht (DB.ahEnoughOpen). Niets tekort maar wel Keep N? Dan opent het lijstje met alleen die groep.
---  * Te lang: scrollen met het muiswiel. Hoek rechtsonder = grootte slepen (DB.ahListSize, hoogte = maximum).
+--  * Volgorde (Johan, 2026-12-28): waar je het meest van mist bovenaan; na elke aankoop opnieuw gesorteerd.
+--  * Groep "Buy from a vendor (N)" onder de AH-lijst (Johan, 2026-12-28): een vendor verkoopt het onbeperkt voor goud
+--    (geleerd bij het vendorbezoek). "Search all" slaat die over; klikken op de regel zoekt nog wel.
+--  * Op het icoon het Keep N-getal, zelfde kleuren als in de tas (ns.StockBadge).
+--  * Te lang: scrollen met het muiswiel. Hoek rechtsonder = grootte slepen (DB.ahListSize). Zelf gesleept = altijd
+--    precies die hoogte (Johan, 2026-12-28), anders zo hoog als nodig is.
 --  * Klik op een item = meteen zoeken: in Auctionator als die er is (ook "Search all"), anders WoW's eigen zoekbalk.
 --  * Gekocht maar nog in de post: groene regel (ch.ahMail[itemID] = aantal). Bij het AH tellen we wat je koopt; bij de
 --    mailbox telt wat er echt in je post zit. Op als het in je tassen zit.
 --  * Shift + muiswiel op een regel (interview 2026-12-18) = Keep N veranderen, zelfde stappen als in de tas.
 --    0 of uit: grijs en doorgestreept, blijft staan tot het venster dicht gaat; volgende bezoek weg.
---  * Verkoopt een vendor het ook (geleerd bij het vendorbezoek)? Dan staat het er wel, met "Also sold by a vendor".
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 -- uit eerdere bestanden:
@@ -25,8 +29,9 @@ local rows = {}
 local list = {} -- wat er nu in het lijstje staat
 local lastWhy   -- laatste reden in de log (alleen bij verandering)
 local touched = {} -- dit bezoek met Shift + muiswiel veranderd: blijft staan tot het venster dicht gaat
-local order       -- [itemID] = plek; vast zolang het venster open is, zodat er niets onder je muis wegschuift
-local sect = {}   -- [itemID] = 1 (kopen) of 2 (Enough); vast voor items die je dit bezoek veranderde
+local order       -- [itemID] = plek; vast tot je iets koopt, zodat er niets onder je muis wegschuift
+local AH, VENDOR, ENOUGH = 1, 2, 3 -- groepen, van boven naar onder
+local sect = {}   -- [itemID] = groep; vast voor items die je dit bezoek veranderde
 local sizing      -- true terwijl je de hoek rechtsonder sleept
 local GREY = "|cff888888"
 local Fill
@@ -57,7 +62,7 @@ end
 
 -- keep = items die je dit bezoek met Shift + muiswiel hebt veranderd: die blijven staan tot het venster dicht
 -- gaat, ook als ze niet meer tekort zijn of uit staan (dan grijs en doorgestreept).
--- Per regel: buy = nog kopen, done = gekocht en in de post, enough = genoeg in je tassen,
+-- Per regel: buy = nog kopen, miss = hoeveel nog (post telt mee), done = gekocht en in de post, enough = genoeg in je tassen,
 -- off = Keep N uit of 0 (volgende keer weg). Alle items met Keep N > 0 staan erin (groep Enough, interview 2026-12-20).
 function ns.LowList(keep)
 	keep = keep or {}
@@ -82,17 +87,18 @@ function ns.LowList(keep)
 				local done = low and n + m >= want
 				out[#out + 1] = {
 					id = id, name = name, link = link, icon = icon, have = n, want = want or 0, mail = m,
-					done = done, buy = low and not done, off = want == nil or want == 0,
+					done = done, buy = low and not done, miss = math.max(0, (want or 0) - n - m), off = want == nil or want == 0,
 					enough = not low and want ~= nil and want > 0,
 					vendor = vendor[id] and true or nil, -- verkoopt een vendor het ook (Stock.lua, LearnVendor)
 				}
 			end
 		end
 	end
-	-- eerst wat je nog moet kopen, dan wat al in de post zit, dan genoeg, dan uit
+	-- eerst wat je nog moet kopen (meeste tekort bovenaan), dan wat al in de post zit, dan genoeg, dan uit
 	local function rank(it) return it.buy and 1 or it.done and 2 or it.off and 4 or 3 end
 	table.sort(out, function(a, b)
 		if rank(a) ~= rank(b) then return rank(a) < rank(b) end
+		if a.miss ~= b.miss then return a.miss > b.miss end
 		return (a.name or tostring(a.id)) < (b.name or tostring(b.id))
 	end)
 	return out
@@ -169,6 +175,9 @@ local function Row(i)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(24, 24)
 	r.icon:SetPoint("LEFT", r, "LEFT", 2, 0)
+	-- Keep N op het icoon, zelfde plek en letter als in de tas (ns.StockBadge)
+	r.stock = r:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+	r.stock:SetPoint("TOPRIGHT", r.icon, "TOPRIGHT", 0, 0)
 	r.count = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	r.count:SetPoint("RIGHT", r, "RIGHT", -4, 0)
 	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -229,6 +238,9 @@ local function FillRow(r, it)
 	r.icon:SetTexture(it.icon)
 	r.icon:SetDesaturated(it.off)
 	r.strike:SetShown(it.off)
+	local keepN = ns.Stock()[it.id]
+	r.stock:SetText(keepN and tostring(keepN) or "")
+	r.stock:SetTextColor(ns.StockColor(keepN, it.have))
 	local name = it.name or ("item " .. it.id)
 	if it.off then r.name:SetText(GREY .. name .. "|r")
 	else r.name:SetText(it.link and it.link:gsub("[%[%]]", "") or name) end
@@ -241,7 +253,7 @@ local function FillRow(r, it)
 	elseif it.mail > 0 then note = "|cff40ff40" .. T("Bought: %d in your mail"):format(it.mail) .. "|r"
 	else
 		local parts = {}
-		if it.vendor then parts[#parts + 1] = T("Also sold by a vendor") end
+		if it.vendor and it.sect ~= VENDOR then parts[#parts + 1] = T("Also sold by a vendor") end
 		local where = ns.ElsewhereText(it.id)
 		if where and where ~= "" then parts[#parts + 1] = where end
 		note = #parts > 0 and table.concat(parts, " · ") or nil
@@ -316,6 +328,14 @@ local function Build()
 	win.scroll:SetScrollChild(win.content)
 	win.scroll:EnableMouseWheel(true)
 	win.scroll:SetScript("OnMouseWheel", Wheel)
+	-- kop van de groep "Buy from a vendor": altijd open
+	local v = CreateFrame("Frame", nil, win.content)
+	v:SetHeight(HEAD)
+	v.text = v:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	v.text:SetPoint("LEFT", v, "LEFT", 6, 0)
+	v:EnableMouseWheel(true)
+	v:SetScript("OnMouseWheel", Wheel)
+	win.vhead = v
 	-- kop van de groep Enough: klik = open/dicht (onthouden in DB.ahEnoughOpen)
 	local h = CreateFrame("Button", nil, win.content)
 	h:SetHeight(HEAD)
@@ -337,10 +357,10 @@ local function Build()
 	win.all:SetPoint("BOTTOM", win, "BOTTOM", 0, 14)
 	win.all:SetScript("OnClick", function()
 		local names = {}
-		for _, it in ipairs(list) do if it.buy and it.name then names[#names + 1] = it.name end end
+		for _, it in ipairs(list) do if it.buy and not it.vendor and it.name then names[#names + 1] = it.name end end
 		Search(names)
 	end)
-	-- hoek rechtsonder: grootte slepen (onthouden in DB.ahListSize; de hoogte is het maximum, korter als alles past)
+	-- hoek rechtsonder: grootte slepen (onthouden in DB.ahListSize)
 	win:SetResizable(true)
 	if win.SetResizeBounds then pcall(win.SetResizeBounds, win, W, TOP + ROW + 44, 700, 1400)
 	elseif win.SetMinResize then pcall(win.SetMinResize, win, W, TOP + ROW + 44); pcall(win.SetMaxResize, win, 700, 1400) end
@@ -373,14 +393,14 @@ end
 
 function Fill()
 	list = ns.LowList(touched)
-	-- groep per regel: 1 = nog kopen, 2 = Enough (genoeg, in de post, of uit). Wat je dit bezoek veranderde
-	-- blijft in zijn groep tot het venster dicht gaat.
+	-- groep per regel: AH, VENDOR (nog kopen) of ENOUGH (genoeg, in de post, of uit). Wat je dit bezoek veranderde
+	-- blijft in zijn groep tot je het koopt of het venster dicht gaat.
 	for _, it in ipairs(list) do
-		local s = it.buy and 1 or 2
+		local s = not it.buy and ENOUGH or it.vendor and VENDOR or AH
 		if touched[it.id] and sect[it.id] then s = sect[it.id] end
 		sect[it.id], it.sect = s, s
 	end
-	-- zolang het venster open is blijft elke regel op zijn plek; nieuwe regels komen onderaan hun groep
+	-- tot je iets koopt blijft elke regel op zijn plek; nieuwe regels komen onderaan hun groep
 	local fresh = {}
 	for i, it in ipairs(list) do fresh[it.id] = i end
 	table.sort(list, function(a, b)
@@ -392,14 +412,17 @@ function Fill()
 	end)
 	order = {}
 	for i, it in ipairs(list) do order[it.id] = i end
-	local buy, enough = 0, 0
+	local buy, vend = 0, 0 -- nog te kopen op het AH en bij een vendor
+	local inSect = { 0, 0, 0 }
 	for _, it in ipairs(list) do
-		if it.buy then buy = buy + 1 end
-		if it.sect == 2 then enough = enough + 1 end
+		if it.buy then
+			if it.vendor then vend = vend + 1 else buy = buy + 1 end
+		end
+		inSect[it.sect] = inSect[it.sect] + 1
 	end
 	if #list == 0 then
 		if win then win:Hide() end
-		return buy
+		return buy, vend
 	end
 	if not win then Build() end
 	local y, n = 0, 0
@@ -413,18 +436,27 @@ function Fill()
 		r:Show()
 		y = y - ROW
 	end
-	for _, it in ipairs(list) do if it.sect == 1 then Put(it) end end
-	local open = ns.DB.ahEnoughOpen and true or false
-	local h = win.head
-	h:SetShown(enough > 0)
-	if enough > 0 then
+	local function PutSect(s) for _, it in ipairs(list) do if it.sect == s then Put(it) end end end
+	local function PutHead(h, text)
+		if n > 0 then y = y - 4 end
 		h:ClearAllPoints()
-		h:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, y - (n > 0 and 4 or 0))
-		h:SetPoint("TOPRIGHT", win.content, "TOPRIGHT", 0, y - (n > 0 and 4 or 0))
-		h.icon:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-		h.text:SetText(T("Enough (%d)"):format(enough))
-		y = y - HEAD - (n > 0 and 4 or 0)
-		if open then for _, it in ipairs(list) do if it.sect == 2 then Put(it) end end end
+		h:SetPoint("TOPLEFT", win.content, "TOPLEFT", 0, y)
+		h:SetPoint("TOPRIGHT", win.content, "TOPRIGHT", 0, y)
+		h.text:SetText(text)
+		y = y - HEAD
+	end
+	PutSect(AH)
+	win.vhead:SetShown(inSect[VENDOR] > 0)
+	if inSect[VENDOR] > 0 then
+		PutHead(win.vhead, T("Buy from a vendor (%d)"):format(inSect[VENDOR]))
+		PutSect(VENDOR)
+	end
+	local open = ns.DB.ahEnoughOpen and true or false
+	win.head:SetShown(inSect[ENOUGH] > 0)
+	if inSect[ENOUGH] > 0 then
+		win.head.icon:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+		PutHead(win.head, T("Enough (%d)"):format(inSect[ENOUGH]))
+		if open then PutSect(ENOUGH) end
 	end
 	for i = n + 1, #rows do rows[i].item = nil; rows[i]:Hide() end
 	win.contentH = -y
@@ -437,12 +469,15 @@ function Fill()
 	win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, -TOP)
 	win.scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -ns.PAD, bottom)
 	local size = ns.DB.ahListSize
-	local maxH = size and size.h or MAX_H
-	local hh = math.max(TOP + math.min(win.contentH, ROW) + bottom, math.min(TOP + win.contentH + bottom, maxH))
+	-- zelf gesleept: precies die hoogte (niet hoger dan dit scherm: de laptop is kleiner dan de desktop)
+	local hh = size and size.h or math.min(TOP + win.contentH + bottom, MAX_H)
+	local screen = UIParent:GetHeight() or 0
+	if screen > 0 then hh = math.min(hh, screen) end
+	hh = math.max(hh, TOP + math.min(win.contentH, ROW) + bottom)
 	if not sizing then win:SetHeight(hh) end
 	win.viewH = (sizing and win:GetHeight() or hh) - TOP - bottom
 	ScrollBy(0)
-	return buy
+	return buy, vend
 end
 
 -- Alleen bijwerken als het lijstje open staat (weggeklikt = weg tot het volgende bezoek).
@@ -463,13 +498,13 @@ local function Open()
 	if not AHOpen() then Why("not shown: no AH window found"); return end
 	touched, order, sect = {}, nil, {} -- nieuw bezoek: wat je uitzette is nu echt weg, volgorde opnieuw
 	if win then win.offset, win.scrolled = 0, nil end
-	local buy = Fill()
+	local buy, vend = Fill()
 	if #list == 0 then Why("not shown: no items with Keep N"); return end
 	win.offset = 0
 	local where = Place()
 	win:Show()
 	ScrollBy(0)
-	Why(("shown: %d to buy, %d enough (%s, Enough %s)"):format(buy, #list - buy, where, ns.DB.ahEnoughOpen and "open" or "closed"))
+	Why(("shown: %d to buy, %d from vendor, %d enough (%s, Enough %s)"):format(buy, vend, #list - buy - vend, where, ns.DB.ahEnoughOpen and "open" or "closed"))
 	-- Buddy's lijst gaat later open of juist dicht: opnieuw ernaast
 	local buddy = rawget(_G, "CarefreeBuddyShopping")
 	if buddy and not watched and buddy.HookScript then
@@ -495,6 +530,7 @@ local function Bought(id, n)
 	if not want or want <= 0 then return end
 	local mail = InMail()
 	mail[id] = (mail[id] or 0) + n
+	order, sect[id] = nil, nil -- opnieuw sorteren; genoeg gekocht = naar Enough, ook als je het getal net veranderde
 	Log(("ah list: bought %d x%d, %d in the mail"):format(id, n, mail[id]))
 	ns.LowListRefresh()
 end

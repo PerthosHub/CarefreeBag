@@ -19,7 +19,7 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `Blizzard.lua` | Tassen openen/vervangen (bindings, hooks), aan/uit, andere tassen-addons herkennen. |
 | `Chores.lua` | Stapels samenvoegen, Auto Sell bij de vendor, clams openen. |
 | `Stock.lua` | "Keep N" per item (`ch.stock[itemID]`): Shift + muiswiel, vendor koopt bij, bank vult aan/neemt de rest (0 = alles naar de bank), "Running low" in de chat. |
-| `AuctionList.lua` | Lijstje "Running low" naast het AH: klik = zoeken (Auctionator, anders WoW), "Search all", gekocht maar nog in de post (`ch.ahMail[itemID]`), plek na slepen `DB.ahListPos`. |
+| `AuctionList.lua` | Lijstje "Running low" naast het AH: klik = zoeken (Auctionator, anders WoW), "Search all", gekocht maar nog in de post (`ch.ahMail[itemID]`), grootte na slepen `DB.ahListSize`. |
 | `Mail.lua` | Post per groep (handmatig, klaarzetten of versturen). Nieuw adres begint handmatig. Rechtsklik bij mail of trade = alle stapels van het vakje (`MailAttachRest`, `TradeAddRest`). |
 | `BlizzBagBar.lua`, `RecentMenu.lua` | Voorbeelden en balkkeuze per karakter. Aantal vakjes geldt alleen voor het losse venster. |
 | `BagScroll.lua`, `CategoryBar.lua`, `CategoryPopup.lua` | Scrollen, compacte categorieën en interactieve inhoud. |
@@ -76,7 +76,8 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **Overdracht naar ZOLDER · 1.23.0-dev** · Verder op main met [stap 1b](.github/PLAN.md). Nog niets publiceren. Op desktop eerst lokale wijzigingen controleren, main bijwerken en de ontwikkelversie installeren met hashcontrole.
+- **1.24.0 · AH-lijstje (2026-12-28)** · Meeste tekort bovenaan en na elke aankoop opnieuw gesorteerd, groep "Buy from a vendor", Search all zonder vendor-items, Keep N op het icoon, zelf gesleepte hoogte blijft exact. Nog door Johan in Forever te bekijken (leesbaarheid getal op het icoon, sorteren na een aankoop, hoogte na heropenen).
+- **Overdracht naar ZOLDER** · Verder op main met [stap 1b](.github/PLAN.md) (uitgebracht in 1.23.0). Op desktop eerst lokale wijzigingen controleren, main bijwerken en de ontwikkelversie installeren met hashcontrole.
 - **1a en 1b** · Lege groepen verdwijnen. Bij slepen komen ze als tijdelijke iconen na de gevulde iconen. Aanwijzen toont goud en de naam. Rechtsklik is vindbaar bij titel en icoon. De eerste groepskeuze geeft één chatregel per karakter. De laatste keuze is in Forever opgeslagen.
 - **Eerst testen in Forever** · Snel tussen iconen bewegen, vanuit icoon naar inhoud en eruit, item oppakken, neerzetten en annuleren. Blijft de tas rustig en reageert de popup direct? Controleer na opslaan de regels `category popup open/close` in het lokale log. De laatste aanpassing is alleen automatisch getest.
 - **Geparkeerd** · Plusknop, uitgebreide speltest 1a en P1-opnames. Bespreek de prioriteit van Professions, BoE, Gear en Sell on AH vóór de bouw van 1c.
