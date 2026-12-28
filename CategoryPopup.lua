@@ -79,7 +79,8 @@ local function Render(anchor)
 	local height = math.max(ns.TILE, math.ceil(#f.cells / cols) * step - ns.GAP)
 	p.hint:SetWidth(width)
 	local padding = 34 + p.hint:GetStringHeight() + 4
-	local down = above < padding + height and below > above
+	-- Houd de open groepen vrij. Onder het icoon is één rij met scrollen genoeg.
+	local down = below >= padding + ns.TILE or below > above
 	local space = down and below or above
 	local view = math.min(height, math.max(ns.TILE, math.floor((space - padding + ns.GAP) / step) * step - ns.GAP))
 	local extra = height > view and 14 or 0

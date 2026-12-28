@@ -60,7 +60,9 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Vervolgtest op ZOLDER, 27 december** · Met 12 Camp Chairs op de cursor annuleerde rechtsklik op het lege vlak rechts van de itemvakjes de sleepactie. De tas bleef open, de stapel bleef in Camp + pot en alle tijdelijke doelen verdwenen. Daarna nam het tijdelijke Auction House-icoon de hele stapel aan. Dat icoon bleef als gevulde categorie met één stapel zichtbaar en de overige tijdelijke doelen verdwenen. Bij terugplaatsen in Camp + pot verdween Auction House weer. De stapel staat nu achteraan in Camp + pot.
 
-**Volgende actie** · Test snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
+**Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
+
+**Volgende actie** · Bespreek de indeling en voorrang van 1c met Johan vóór de bouw.
 
 ### 1c · Professions en Sell on AH
 

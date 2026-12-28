@@ -66,9 +66,13 @@ check(not CarefreeBagItem1:IsShown(), "geen losse vakjes na inklappen")
 COMBAT = true
 local ms = 0
 function debugprofilestop() ms = ms + 0.5; return ms end
+UIParent:SetHeight(800)
+function b:GetTop() return 332 end
+function b:GetBottom() return 300 end
 b:Fire("OnEnter")
 local p = CarefreeBagCategoryPopup
 check(p:IsShown() and p.anchor == b, "direct open")
+check(p.points[1][1] == "TOP" and p.points[1][3] == "BOTTOM", "bij ruimte aan beide kanten opent de inhoud onder het icoon")
 local item = CarefreeBagItem1
 check(item:IsShown() and item:GetBagID() == 0 and item:GetID() == item.group.rep.slot and item.secKey == "prof", "echt vakje uit de tas")
 function p:IsMouseOver() return true end
@@ -97,6 +101,10 @@ event("BAG_UPDATE_DELAYED")
 check(calls >= 18 and CarefreeBagItem18:IsShown(), "nieuwe loot bouwt de inhoud wel opnieuw op")
 SetItemButtonTexture = setTexture
 check(p.points[1][1] == "TOP" and p.scrollMax == 0, "bij de bovenrand opent het venster naar beneden")
+function b:GetTop() return 132 end
+function b:GetBottom() return 100 end
+event("BAG_UPDATE_DELAYED")
+check(p.points[1][1] == "TOP" and p.scrollMax > 0 and p:GetHeight() <= 100, "liever onder het icoon scrollen dan open groepen bedekken")
 function b:GetTop() return 40 end
 function b:GetBottom() return 8 end
 UIParent:SetHeight(130)
