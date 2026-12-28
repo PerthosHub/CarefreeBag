@@ -24,10 +24,36 @@ AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
 local function OpenAH() AuctionHouseFrame:Show(); E("AUCTION_HOUSE_SHOW") end
 local function CloseAH() AuctionHouseFrame:Hide(); E("AUCTION_HOUSE_CLOSED") end
 
--- geen Keep N: geen venster, wel een reden in de log
-OpenAH()
-check(not (CarefreeBagLowList and CarefreeBagLowList:IsShown()) and Logged("ah list: not shown: no items with Keep N"), "geen Keep N: geen lijstje, reden in de log")
+-- geen stash: klein venster met uitleg (0 = naar de bank telt niet als stash)
+stock[159] = 0; OpenAH()
+local W0 = CarefreeBagLowList
+check(W0 and W0:IsShown() and W0.empty.shown and not W0.hint.shown and not W0.head.shown and not W0.all.shown and Logged("ah list: shown: explanation, no stashes yet"), "geen stash: uitleg")
+local MIN = W0:GetHeight()
+check(MIN == 60 + 4 * 30 + 64, "uitleg: minimale hoogte (4 regels)")
+-- Never show: blijft nu nog staan, volgend bezoek weg, per karakter
+W0.never:SetChecked(true); W0.never:Fire("OnClick")
+check(NS.CharEntry().ahListOff and W0:IsShown() and Logged("ah list: never show on"), "Never show: onthouden, venster nog open")
+CloseAH(); OpenAH()
+check(not W0:IsShown() and Logged("ah list: not shown: never show is on"), "volgend bezoek: weg, reden in de log")
+-- nieuwe stash: meteen weer open, want je staat bij het AH
+NS.StockStep(118, true); RunTimers()
+check(stock[118] == 1 and not NS.CharEntry().ahListOff and W0:IsShown() and not W0.empty.shown and W0.hint.shown and not W0.never:GetChecked(), "nieuwe stash: lijst weer open")
+-- ander aantal van een bestaande stash: Never show blijft
+W0.never:SetChecked(true); W0.never:Fire("OnClick"); CloseAH()
+NS.StockStep(118, true); OpenAH()
+check(stock[118] == 2 and NS.CharEntry().ahListOff and not W0:IsShown(), "bestaande stash veranderen: blijft weg")
 CloseAH()
+-- nieuwe stash zonder AH: volgend bezoek weer open; vinkje terug uit werkt ook
+NS.StockStep(159, true); RunTimers()
+check(not W0:IsShown(), "niet bij het AH: niets openen")
+OpenAH(); check(W0:IsShown(), "volgend bezoek: weer open")
+W0.never:SetChecked(true); W0.never:Fire("OnClick"); W0.never:SetChecked(false); W0.never:Fire("OnClick"); CloseAH(); OpenAH()
+check(W0:IsShown(), "vinkje weer uit: blijft tonen")
+CloseAH()
+-- alleen een gebonden item: geen lijst en geen uitleg
+stock[118] = nil; stock[159] = nil; stock[777] = 5; OpenAH()
+check(not W0:IsShown() and Logged("ah list: not shown: only soulbound"), "alleen gebonden: niets tonen")
+CloseAH(); stock[777] = nil
 
 -- niets tekort: venster met alleen de groep Enough (dicht); klik op de kop = open, onthouden
 stock[159] = 20; OpenAH()
@@ -233,9 +259,17 @@ OpenAH()
 check(win:GetHeight() == 250, "volgend bezoek: hoogte weer zelf ingesteld")
 for id = 200, 215 do stock[id] = nil end
 CloseAH(); OpenAH()
-check(win.contentH < win.viewH and win:GetHeight() == 250, "korte lijst: jouw hoogte blijft")
+CarefreeBagDB.ahListSize.h = 600; CloseAH(); OpenAH()
+check(win:GetHeight() == MIN and win.contentH <= win.viewH, "korte lijst: krimpt tot 4 regels")
+-- alleen breder slepen terwijl hij gekrompen is: het maximum blijft
+win.grip:Fire("OnMouseDown", "LeftButton"); win:SetSize(340, MIN); win.grip:Fire("OnMouseUp")
+check(CarefreeBagDB.ahListSize.w == 340 and CarefreeBagDB.ahListSize.h == 600, "alleen breder: maximale hoogte blijft 600")
+for id = 200, 230 do ITEMS[id] = { name = "Filler " .. id, quality = 1, stack = 20, bind = 0, icon = 9, price = 5 }; stock[id] = 3 end
+CloseAH(); OpenAH()
+check(win:GetHeight() == 600, "lange lijst: weer tot jouw maximum")
 UIParent.h = 700; CarefreeBagDB.ahListSize.h = 5000; CloseAH(); OpenAH()
-check(win:GetHeight() == 700 and CarefreeBagDB.ahListSize.h == 5000,"hoger dan dit scherm: past op het scherm")
+check(win:GetHeight() == 700 and CarefreeBagDB.ahListSize.h == 5000, "hoger dan dit scherm: past op het scherm")
 CarefreeBagDB.ahListSize = nil; CloseAH(); OpenAH()
-check(win.contentH == win.viewH, "nooit gesleept: zo hoog als nodig")
+check(win:GetHeight() == 60 + 12 * 30 + 64, "nooit gesleept: hoogstens 12 regels")
+for id = 200, 230 do stock[id] = nil end
 check(CarefreeBagDB.lastError == nil, "geen fout: " .. tostring(CarefreeBagDB.lastError))

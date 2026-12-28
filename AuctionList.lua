@@ -9,8 +9,10 @@
 --  * Groep "Buy from a vendor (N)" onder de AH-lijst (Johan, 2026-12-28): een vendor verkoopt het onbeperkt voor goud
 --    (geleerd bij het vendorbezoek). "Search all" slaat die over; klikken op de regel zoekt nog wel.
 --  * Op het icoon het Keep N-getal, zelfde kleuren als in de tas (ns.StockBadge).
---  * Te lang: scrollen met het muiswiel. Hoek rechtsonder = grootte slepen (DB.ahListSize). Zelf gesleept = altijd
---    precies die hoogte (Johan, 2026-12-28), anders zo hoog als nodig is.
+--  * Te lang: scrollen met het muiswiel. Hoek rechtsonder = grootte slepen (DB.ahListSize; hoogte = maximum).
+--    Korte lijst: het venster krimpt mee, tot minimaal 4 regels (interview 2026-12-28).
+--  * Nog geen stashes: korte uitleg over Shift + muiswiel (interview 2026-12-28).
+--  * Vinkje "Never show" (per karakter, ch.ahListOff): vanaf het volgende bezoek weg, tot er een nieuwe stash bij komt.
 --  * Klik op een item = meteen zoeken: in Auctionator als die er is (ook "Search all"), anders WoW's eigen zoekbalk.
 --  * Gekocht maar nog in de post: groene regel (ch.ahMail[itemID] = aantal). Bij het AH tellen we wat je koopt; bij de
 --    mailbox telt wat er echt in je post zit. Op als het in je tassen zit.
@@ -23,7 +25,9 @@ local Log, Scan, T = ns.Log, ns.Scan, ns.T
 
 local W, ROW, HEAD = 290, 30, 22
 local TOP = 60                -- kop + twee uitlegregels boven de lijst
-local MAX_H = TOP + 12 * ROW + 44 -- standaard hoogste venster (12 regels), tot je zelf sleept (DB.ahListSize)
+local FOOT, FOOT_ALL = 36, 64 -- onder de lijst: vinkje "Never show", met "Search all" erboven
+local MIN_H = TOP + 4 * ROW + FOOT_ALL  -- nooit lager dan 4 regels
+local MAX_H = TOP + 12 * ROW + FOOT_ALL -- standaard hoogste venster (12 regels), tot je zelf sleept (DB.ahListSize)
 local win
 local rows = {}
 local list = {} -- wat er nu in het lijstje staat
@@ -46,6 +50,12 @@ local function AHOpen()
 		local f = rawget(_G, name)
 		if f and f.IsShown and f:IsShown() then return f end
 	end
+end
+
+-- Is er een stash ("Keep N" boven 0)? 0 = alles naar de bank, dat komt niet in de lijst.
+local function HasStash()
+	for _, n in pairs(ns.Stock()) do if n > 0 then return true end end
+	return false
 end
 
 -- Gekocht en nog in de post, per karakter.
@@ -354,16 +364,39 @@ local function Build()
 	end)
 	win.head = h
 	win.all = ns.MakeButton(win, T("Search all"), 130)
-	win.all:SetPoint("BOTTOM", win, "BOTTOM", 0, 14)
+	win.all:SetPoint("BOTTOM", win, "BOTTOM", 0, 36)
 	win.all:SetScript("OnClick", function()
 		local names = {}
 		for _, it in ipairs(list) do if it.buy and not it.vendor and it.name then names[#names + 1] = it.name end end
 		Search(names)
 	end)
+	-- uitleg als er nog geen stashes zijn
+	win.empty = win:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	win.empty:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, -36)
+	win.empty:SetPoint("RIGHT", win, "RIGHT", -ns.PAD, 0)
+	win.empty:SetJustifyH("LEFT")
+	win.empty:SetWordWrap(true)
+	win.empty:SetText(T("No stashes yet. Hold Shift and scroll the mouse wheel over an item in your bag to set how many you always carry. It then shows up in this list."))
+	-- vinkje "Never show": het venster blijft nu nog staan, zodat je het meteen terug kunt zetten
+	local c = CreateFrame("CheckButton", nil, win, "UICheckButtonTemplate")
+	c:SetSize(20, 20)
+	c:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 12, 12)
+	c.label = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
+	c.label:SetText(T("Never show"))
+	c:SetHitRectInsets(0, -((c.label:GetStringWidth() or 60) + 4), 0, 0)
+	c:SetScript("OnClick", function(self)
+		local ch = ns.CharEntry()
+		if not ch then self:SetChecked(false); return end
+		ch.ahListOff = self:GetChecked() and true or nil
+		Log("ah list: never show " .. (ch.ahListOff and "on" or "off"))
+	end)
+	ns.Tooltip(c, T("Never show"), T("From your next visit, this list stays closed for this character until you add a new stash."))
+	win.never = c
 	-- hoek rechtsonder: grootte slepen (onthouden in DB.ahListSize)
 	win:SetResizable(true)
-	if win.SetResizeBounds then pcall(win.SetResizeBounds, win, W, TOP + ROW + 44, 700, 1400)
-	elseif win.SetMinResize then pcall(win.SetMinResize, win, W, TOP + ROW + 44); pcall(win.SetMaxResize, win, 700, 1400) end
+	if win.SetResizeBounds then pcall(win.SetResizeBounds, win, W, MIN_H, 700, 1400)
+	elseif win.SetMinResize then pcall(win.SetMinResize, win, W, MIN_H); pcall(win.SetMaxResize, win, 700, 1400) end
 	win:SetScript("OnSizeChanged", function(self, w) if w then self.content:SetWidth(w - 2 * ns.PAD) end end)
 	local grip = CreateFrame("Button", nil, win)
 	grip:SetSize(16, 16)
@@ -375,6 +408,7 @@ local function Build()
 		if btn ~= "LeftButton" then return end
 		GameTooltip:Hide()
 		sizing = true
+		win.startH = win:GetHeight()
 		win:StartSizing("BOTTOMRIGHT")
 	end)
 	grip:SetScript("OnMouseUp", function(_, btn)
@@ -383,8 +417,10 @@ local function Build()
 		win:StopMovingOrSizing()
 		Pin()
 		local w, hh = math.floor(win:GetWidth() or W), math.floor(win:GetHeight() or MAX_H)
+		-- alleen breder of smaller gesleept: het onthouden maximum blijft, ook als het venster nu gekrompen is
+		if math.abs(hh - (win.startH or 0)) < 5 then hh = ns.DB.ahListSize and ns.DB.ahListSize.h or nil end
 		ns.DB.ahListSize = { w = w, h = hh }
-		Log(("ah list: resized to %dx%d"):format(w, hh))
+		Log(("ah list: resized to %dx%s"):format(w, tostring(hh or "auto")))
 		ns.Try("ah list", Fill)
 	end)
 	ns.Tooltip(grip, T("Resize"), T("Drag to change the size of this list."))
@@ -420,11 +456,18 @@ function Fill()
 		end
 		inSect[it.sect] = inSect[it.sect] + 1
 	end
-	if #list == 0 then
+	local empty = #list == 0
+	if empty and HasStash() then -- alleen gebonden items: niets voor het AH, en ook geen uitleg nodig
 		if win then win:Hide() end
 		return buy, vend
 	end
 	if not win then Build() end
+	win.empty:SetShown(empty)
+	win.hint:SetShown(not empty)
+	win.hint2:SetShown(not empty)
+	win.scroll:SetShown(not empty)
+	local ch = ns.CharEntry()
+	win.never:SetChecked(ch and ch.ahListOff and true or false)
 	local y, n = 0, 0
 	local function Put(it)
 		n = n + 1
@@ -464,16 +507,16 @@ function Fill()
 	-- alles in één keer zoeken kan alleen met Auctionator
 	local canAll = Auctionator() ~= nil and buy > 1
 	win.all:SetShown(canAll)
-	local bottom = canAll and 44 or 24 -- onder de lijst: knop "Search all" of alleen de sleephoek
+	local bottom = canAll and FOOT_ALL or FOOT
 	win.scroll:ClearAllPoints()
 	win.scroll:SetPoint("TOPLEFT", win, "TOPLEFT", ns.PAD, -TOP)
 	win.scroll:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -ns.PAD, bottom)
 	local size = ns.DB.ahListSize
-	-- zelf gesleept: precies die hoogte (niet hoger dan dit scherm: de laptop is kleiner dan de desktop)
-	local hh = size and size.h or math.min(TOP + win.contentH + bottom, MAX_H)
+	-- zo hoog als nodig, tot jouw maximum (niet hoger dan dit scherm: de laptop is kleiner dan de desktop)
+	local hh = math.min(TOP + win.contentH + bottom, size and size.h or MAX_H)
 	local screen = UIParent:GetHeight() or 0
 	if screen > 0 then hh = math.min(hh, screen) end
-	hh = math.max(hh, TOP + math.min(win.contentH, ROW) + bottom)
+	hh = math.max(hh, MIN_H)
 	if not sizing then win:SetHeight(hh) end
 	win.viewH = (sizing and win:GetHeight() or hh) - TOP - bottom
 	ScrollBy(0)
@@ -493,18 +536,32 @@ function ns.LowListRefresh()
 end
 
 local watched
-local function Open()
+local Open
+
+-- Er kwam een nieuwe stash bij (Stock.lua): "Never show" vervalt. Sta je bij het AH, dan opent de lijst meteen.
+function ns.LowListNew(id)
+	local ch = ns.CharEntry()
+	if not (ch and ch.ahListOff) then return end
+	ch.ahListOff = nil
+	Log("ah list: never show off (new stash " .. tostring(id) .. ")")
+	if AHOpen() and not (win and win:IsShown()) then C_Timer.After(0.1, function() ns.Try("ah list", Open) end) end
+end
+
+function Open()
 	if not ns.DB.enabled then Why("not shown: CarefreeBag is off"); return end
 	if not AHOpen() then Why("not shown: no AH window found"); return end
+	local ch = ns.CharEntry()
+	if ch and ch.ahListOff then Why("not shown: never show is on"); return end
 	touched, order, sect = {}, nil, {} -- nieuw bezoek: wat je uitzette is nu echt weg, volgorde opnieuw
 	if win then win.offset, win.scrolled = 0, nil end
 	local buy, vend = Fill()
-	if #list == 0 then Why("not shown: no items with Keep N"); return end
+	if #list == 0 and HasStash() then Why("not shown: only soulbound items with Keep N"); return end
 	win.offset = 0
 	local where = Place()
 	win:Show()
 	ScrollBy(0)
-	Why(("shown: %d to buy, %d from vendor, %d enough (%s, Enough %s)"):format(buy, vend, #list - buy - vend, where, ns.DB.ahEnoughOpen and "open" or "closed"))
+	if #list == 0 then Why("shown: explanation, no stashes yet (" .. where .. ")")
+	else Why(("shown: %d to buy, %d from vendor, %d enough (%s, Enough %s)"):format(buy, vend, #list - buy - vend, where, ns.DB.ahEnoughOpen and "open" or "closed")) end
 	-- Buddy's lijst gaat later open of juist dicht: opnieuw ernaast
 	local buddy = rawget(_G, "CarefreeBuddyShopping")
 	if buddy and not watched and buddy.HookScript then

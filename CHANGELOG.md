@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.0
+### ✨ New
+- 💡 **Learn about stashes.** No stashes yet? The Running low list at the auction house now explains how to make one with Shift and the mouse wheel.
+- 🙈 **Never show.** Tick this box to keep the list closed from your next visit. It is per character, and the list returns when you add a new stash.
+
+### 🔧 Fixes
+- ↕️ **A tidier list.** The Running low list shrinks again when it is short. The height you drag is the most it will use.
+
 ## 1.24.0
 ### ✨ New
 - 🛒 **Biggest gaps first.** The Running low list at the auction house now starts with what you are missing most. It sorts again after every purchase, and items you bought enough of move down to Enough. With the older auction house, that happens after you check your mail.

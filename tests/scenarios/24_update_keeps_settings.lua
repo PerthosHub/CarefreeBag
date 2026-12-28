@@ -37,7 +37,7 @@ local function SAVED()
         categoryIcons = { grey = 12345 }, keysExpanded = true,
         questLinks = { [5085] = { [12813] = true } },
         hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true, [4599] = 1900000000 }, questOffered = { [5003] = true },
-        stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 },
+        stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 }, ahListOff = true,
         miniOpen = true, miniRecent = { 2589, 4599, 7777 }, miniGone = { [7777] = { k = "sold", n = 3 } }, stacksApart = true,
         snap = { name = "Thrall Frostwolf", class = "SHAMAN", bags = {}, bagsTime = 1000, bank = { { id = 2589, n = 20 } }, bankTime = 900 },
       },
@@ -82,7 +82,7 @@ local function KeptAll(NS, label)
   check(ch.questOffered and ch.questOffered[5003], label .. ": al gevraagde quest-items blijven onthouden")
   check(ch.questLinks[5085][12813] and not (db.chars[ALT].questLinks or {})[5085], label .. ": questkoppeling blijft op de juiste realm")
   check(ch.stacksApart == true and NS.StacksTogether() == false, label .. ": 'Show stacks together' uit blijft uit")
-  check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and db.ahListPos.x == 50 and db.ahEnoughOpen and db.ahListSize.h == 400 and db.vendorItems[159], label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
+  check(ch.stock and ch.stock[4599] == 20 and ch.stock[2589] == 0 and ch.ahMail[4599] == 6 and ch.ahListOff == true and db.ahListPos.x == 50 and db.ahEnoughOpen and db.ahListSize.h == 400 and db.vendorItems[159], label .. ": 'Keep N' per item blijft (ook 0 = naar de bank)")
   check(db.lang == "nl" and db.autoSell == true and db.autoSellAsked == true and db.mailAlwaysAuto == false, label .. ": taal en Auto Sell blijven")
   check(db.showSort == true and db.maxCols == 10 and db.maxViewH == 300 and db.autoBags == false and db.lootPanel == false, label .. ": opties blijven")
   check(db.fixedOn.boe == false and db.fixedOn.keys == true, label .. ": vaste groepen aan/uit blijven")
