@@ -7,6 +7,7 @@
 - 🪙 **See your total gold.** Hover over the total for a breakdown by character. Hover over the capacity bar to see when the inventory was updated.
 
 ### 🔧 Fixes
+- ⛏️ **Profession prompts stay out of the bank.** Material questions show the profession name without saying you just learned it.
 - 🔍 **Clearer searches.** The bank and bags share a dark background. Empty plus slots dim along with items outside your search.
 - 🎒 **Drag by category name.** Move your bags by dragging a category heading. Right-click still opens its menu.
 

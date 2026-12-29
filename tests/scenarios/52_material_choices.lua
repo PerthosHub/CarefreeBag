@@ -28,6 +28,22 @@ local function click(text)
 end
 local function item(i) return ns.Scan()[i] end
 local function sec(i) return ns.SectionOf(item(i)) end
+job = 1
+login(false)
+ns.ShowMain()
+event("BANKFRAME_OPENED")
+check(not visible(), "automatisch geopende tassen stellen bij de bank geen beroepsvraag")
+event("PLAYER_REGEN_ENABLED")
+check(not visible(), "ook na combat geen beroepsvraag bij de bank")
+event("BANKFRAME_CLOSED")
+ns.main:Hide(); open()
+check(visible() and CarefreeBagMaterials.rows.title1:GetText() == "Mining", "bestaand beroep krijgt een neutrale titel")
+event("BANKFRAME_OPENED")
+check(not visible(), "bank sluit een al geopende beroepsvraag")
+event("BANKFRAME_CLOSED")
+ns.main:Hide(); open()
+check(visible() and CarefreeBagMaterials.question == 186, "bankbezoek stelt de vraag niet uit tot de volgende login")
+job = nil
 for _,action in ipairs({"Decide later","X","Escape"}) do
   login(false); open()
   local f = CarefreeBagMaterials

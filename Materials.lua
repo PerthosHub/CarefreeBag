@@ -510,7 +510,7 @@ end
 local function AskProfession(ch, id, job, demo)
 	local name = job.name
 	if not demo then ns.Log("profession choice: " .. name) end
-	local row = Begin(T("You learned %s!"):format(name), T("Where should your %s materials go?"):format(name),
+	local row = Begin(name, T("Where should your %s materials go?"):format(name),
 		id, demo, nil, job.icon or ns.SuggestIcon(name))
 	local function Choose(c)
 		if not known or not known[id] or ns.CharEntry() ~= ch or not c or ns.CatByKey(c.key) ~= c then return end
@@ -594,7 +594,7 @@ function ns.TestMaterials()
 end
 
 local function Check()
-	if not ns.main or not ns.main:IsShown() or ns.viewKey or InCombatLockdown() or
+	if not ns.main or not ns.main:IsShown() or ns.bankOpen or ns.viewKey or InCombatLockdown() or
 		(dialog and dialog:IsShown()) or ns.SidePanelOpen(dialog) or ns.mail.busy or (MailFrame and MailFrame:IsShown()) then return end
 	local ch = ns.CharEntry()
 	if not ch or not ns.UniqueCharacter() then return end
@@ -626,6 +626,15 @@ function ns.CheckMaterials()
 	Update()
 	C_Timer.After(0, function() ns.Try("materials", Check) end)
 end
+
+-- WoW kan de tassen al vóór BANKFRAME_OPENED openen. Een onderbroken
+-- vraag is geen keuze voor 'Decide later' en mag bij de volgende tasopening terugkomen.
+ns.OnEvent("BANKFRAME_OPENED", "materials", function()
+	if dialog and dialog:IsShown() and dialog.question then
+		dialog.question = nil
+		dialog:Hide()
+	end
+end)
 
 -- Uitstel overleeft een UI-reload en zonewissel, niet een nieuwe login.
 -- Alleen de tas zelf opent een vraag, nooit het inloggen.
