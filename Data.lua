@@ -17,7 +17,7 @@ ns.needInfo = false
 
 local function ItemExtra(itemID)
 	local ok, name, _, _, _, _, _, _, stack, equipLoc, _, price, classID, subclassID, bind = pcall(C_Item.GetItemInfo, itemID)
-	if ok and name then return stack or 1, bind or 0, price or 0, classID, equipLoc, subclassID end
+	if ok and name then return stack or 1, bind, price or 0, classID, equipLoc, subclassID end
 	ns.needInfo = true
 	if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemID) end
 	return nil, nil, 0, nil, nil, nil
@@ -207,6 +207,7 @@ local function MakeEntry(bag, slot, info, isKey)
 		maxStack = stack or ((info.stackCount or 1) > 1 and 20 or 1),
 		stackKnown = stack ~= nil,
 		bindType = bind or 0,
+		bindKnown = bind ~= nil,
 		price = price or 0,
 		quest = IsQuestItem(bag, slot, classID),
 		classID = classID, subclassID = subclassID, equipLoc = equipLoc,
@@ -529,7 +530,7 @@ end
 
 function ns.On(k) return not (ns.DB.fixedOn and ns.DB.fixedOn[k] == false) end
 
-function ns.SectionOf(e)
+function ns.OriginalSection(e)
 	if Hidden()[e.itemID] then return "hidden" end
 	-- Sleutels uit de keyring: groep Keys uit = niet in het venster (ze blijven gewoon in de keyring).
 	if e.key then return "keys" end
@@ -552,10 +553,19 @@ function ns.SectionOf(e)
 	return "other"
 end
 
+function ns.SectionOf(e)
+	local original = ns.OriginalSection(e)
+	return ns.MaterialSection(e, original) or original
+end
+
 -- Waar moet een item heen bij de mailbox? (nil = nergens)
 function ns.MailTarget(e)
 	if Hidden()[e.itemID] or e.bound or e.key then return nil end
-	local sec = ns.SectionOf(e)
+	local original = ns.OriginalSection(e)
+	local proposed, bank = ns.MaterialSection(e, original)
+	-- Alleen de expliciet ingestelde bankalt krijgt post uit een voorstel.
+	if proposed and not bank then return nil end
+	local sec = proposed or original
 	local name
 	if sec == "boe" then
 		name = ns.DB.boeMail

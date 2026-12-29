@@ -290,6 +290,13 @@ local function ItemName(itemID, link)
 	return C_Item and C_Item.GetItemInfo and Try(C_Item.GetItemInfo, itemID) or nil
 end
 
+-- Gewone materialen kunnen ook in een questdoel staan zonder questvlag.
+function ns.QuestMaterial(e)
+	Index()
+	local name = ItemName(e.itemID, e.link)
+	return not name or byItem[e.itemID] or QuestForName(name)
+end
+
 -- Wat weten we van het item in dit tasvak?
 -- kind: "active" (hoort bij een quest in je log), "start" (start een quest die je nog niet hebt),
 -- "done" (start een quest die je al gedaan hebt), "unknown" (geen betrouwbare koppeling),

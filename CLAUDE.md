@@ -21,6 +21,7 @@ Hieronder alleen wat specifiek is voor CarefreeBag.
 | `Stock.lua` | "Keep N" per item (`ch.stock[itemID]`): Shift + muiswiel, vendor koopt bij, bank vult aan/neemt de rest (0 = alles naar de bank), "Running low" in de chat. |
 | `AuctionList.lua` | Lijstje "Running low" naast het AH: klik = zoeken (Auctionator, anders WoW), "Search all", gekocht maar nog in de post (`ch.ahMail[itemID]`), grootte na slepen `DB.ahListSize`. |
 | `Mail.lua` | Post per groep (handmatig, klaarzetten of versturen). Nieuw adres begint handmatig. Rechtsklik bij mail of trade = alle stapels van het vakje (`MailAttachRest`, `TradeAddRest`). |
+| `Materials.lua` | Beroepen en voorstellen voor bekende materialen per karakter. `c.professions` koppelt beroepen aan groepen, `c.materialRole` kiest bankalt of AH voor overige materialen. |
 | `BlizzBagBar.lua`, `RecentMenu.lua` | Voorbeelden en balkkeuze per karakter. Aantal vakjes geldt alleen voor het losse venster. |
 | `BagScroll.lua`, `CategoryBar.lua`, `CategoryPopup.lua` | Scrollen, compacte categorieën en interactieve inhoud. |
 | `CategoryIcons.lua`, `CategoryIconRules.lua`, `CategoryMenu.lua` | Eenmalige suggesties, pictogramkiezer en gedeeld rechtermuisknopmenu. |
@@ -77,7 +78,7 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
 - **1.25.0 · AH-lijstje klaar (2026-12-28)** · Johan heeft het in Forever goedgekeurd. Details in `GESCHIEDENIS.md`.
-- **Stap 1c · plan (2026-12-28)** · Johan keurde de vier Engelse teksten in [het plan](.github/PLAN.md) goed. Nog niet gebouwd. Bespreek eerst de voorrang bij overlap met Gear, BoE en bestaande postregels.
+- **Stap 1c · 2026-12-29** · Voorrang en vier teksten uit [het plan](.github/PLAN.md) verwerkt. Lokale scenario's groen (28 controles in 51), laptop 1.25.0-dev hashes ok. Volledig herstarten en beroepsherkenning in Forever controleren via B en `/cfb log`. Nog open zijn de extra teksten voor groene BoE's en overige materialen bij bestaande beroepen.
 - **1a en 1b** · Lege groepen verdwijnen. Bij slepen komen ze als tijdelijke iconen na de gevulde iconen. Aanwijzen toont goud en de naam. Rechtsklik is vindbaar bij titel en icoon. De eerste groepskeuze geeft één chatregel per karakter. De laatste keuze is in Forever opgeslagen.
 - **Geparkeerd** · Plusknop, resterende speltests 1a en 1b en P1-opnames. Controleer later in Forever de inhoud onder het icoon, snel wisselen, de uitleg bij rechtsklik in een smal venster en de eerste chatmelding. Controleer de regels `category popup open/close` in het lokale log.
 - Test in Forever na `/reload` de Flask of Mystery Goo bij terugkeer naar Donova. Verwacht actief of onbekend, geen oranje rand, geen opruimadvies. Sluit #35 na bevestiging door Johan.

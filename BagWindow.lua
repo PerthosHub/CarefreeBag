@@ -726,7 +726,7 @@ local function RememberGroup(id, sectionKey)
 	assign[id] = sectionKey
 	if ch then ch.groupHintSeen = true end
 	if first then
-		Print(T("Group saved. This item will go here next time you loot it."))
+		Print(T("Got it! I'll remember where you want this item."))
 		Log("first group assignment confirmed")
 	end
 end
@@ -1622,6 +1622,7 @@ function ns.BuildMain()
 		ns.main:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -80, 120)
 	end
 	ns.main:SetScript("OnShow", function()
+		ns.CheckMaterials()
 		if PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.IG_BACKPACK_OPEN) end
 		-- Gesplitst en de tas ging dicht bij een open mailbox (enz.): pas bij het weer openen
 		-- zonder zo'n venster mag het samen (Johan, 2026-12-08). Staat er nog een open: apart laten.
@@ -1638,6 +1639,7 @@ function ns.BuildMain()
 		end
 	end)
 	ns.main:SetScript("OnHide", function()
+		ns.CloseMaterials()
 		showHidden = false
 		nextOffset, savedOffset = savedOffset, nil
 		ns.ResetOrder() -- volgende keer openen: netjes opnieuw gesorteerd

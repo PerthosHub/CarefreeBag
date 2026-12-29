@@ -36,7 +36,7 @@ local function drop(key)
 end
 local function hints()
   local n = 0
-  for _, line in ipairs(LOG) do if line:find("Group saved.", 1, true) then n = n + 1 end end
+  for _, line in ipairs(LOG) do if line:find("Got it!", 1, true) then n = n + 1 end end
   return n
 end
 login()

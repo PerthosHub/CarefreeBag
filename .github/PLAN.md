@@ -4,7 +4,7 @@
 
 Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verder spelen. Wie later werk wil besparen, leert CarefreeBag één keer waar een item hoort of wat ermee moet gebeuren. Ook een leveler met kleine tassen en een speler met meerdere alts hebben daar direct iets aan.
 
-**Stand op 28 december 2026** · De Engelse teksten voor 1c zijn goedgekeurd. De bouw volgt later. De resterende speltests van 1a en 1b en de P1-opnames zijn geparkeerd.
+**Stand op 29 december 2026** · De vier goedgekeurde teksten en de eerste keuzes van 1c zijn gebouwd. De resterende speltests van 1a en 1b en de P1-opnames zijn geparkeerd.
 
 ## Route en voortgang
 
@@ -40,7 +40,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 - [x] Controleer automatisch dat B direct de tas opent en na uitschakelen weer de Blizzard-tassen opent. Geen verplichte rondleiding, configuratie of extra omschakelmodus. De bestaande WoW-itemknoppen blijven in gebruik.
 - [x] Controleer de bestaande indeling in `Core.lua` en `Data.lua`. Quest, Auto Sell voor grijze items, Consumables, Gear, algemene Professions en Other werken al. BoE, Keys en de hulp bij oude questitems blijven behouden. De uitleg bij Auto Sell maakt duidelijk dat verkopen een keuze is.
-- [ ] Vul Professions op basis van bekende beroepen en Sell on AH volgens de nog te bespreken voorrangsregels van 1c. Laat bij twijfel de algemene indeling staan.
+- [ ] Controleer Professions en Sell on AH in Forever volgens de voorrangsregels van 1c. Laat bij twijfel de algemene indeling staan.
 - [x] Controleer wat al kan vanuit de tas. Slepen naar een plusvak of ingeklapt icoon vult de groep. Rechtsklik geeft o.a. icoon, sortering en groepsgebonden acties. Aanmaken en eigen groepen hernoemen kan via Opties → Groepen.
 - [ ] **Geparkeerd** · Plusknop voor een eigen groep vanuit de tas. Aanmaken blijft mogelijk via Opties → Groepen.
 - [x] Maak rechtsklik vindbaar in de tooltip van de titel en onder de inhoud van het ingeklapte icoon. Test dat beide hetzelfde menu openen. Geen extra tip op het minnetje of wijziging aan itemklikken.
@@ -62,7 +62,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
-**Volgende actie** · Bespreek vóór de bouw van 1c wat voorrang krijgt bij overlap met Gear, BoE en bestaande postregels.
+**Volgende actie** · Na volledig herstarten in Forever bij de eerste B controleren wat `/cfb log` bij `professions:` meldt. Controleer de vensters met en zonder beroepen en de postkeuze met een bankalt.
 
 ### 1c · Professions en Sell on AH
 
@@ -114,9 +114,13 @@ Johan heeft de vier teksten hieronder goedgekeurd. Leg nieuwe of gewijzigde teks
 
 > **CarefreeBag:** Got it! I'll remember where you want this item.
 
+**Voorrang goedgekeurd op 29 december** · Eerst de eigen indeling, dan bescherming van questitems en mogelijke upgrades, dan bestaande BoE- en postregels, dan gekozen beroepsgroepen en ten slotte overige geschikte materialen. Bij twijfel blijft de bestaande indeling gelden.
+
 **Bouw en controle**
 
-- [ ] Hergebruik de bestaande chatmelding en de opgeslagen status per karakter. Toon de melding na een update niet opnieuw aan spelers die haar al hebben gezien.
+Scenario 51 controleert de keuzes met nagebootste beroepsgegevens. De eerste selectie gebruikt bekende witte materialen uit Classic. Zonder beroepen kies je AH of bankalt. Na het leren van een beroep blijft die bestemming gelden voor de overige materialen. Voor wie al beroepen heeft zonder eerdere bestemming en voor groene BoE's staan de aanvullende teksten nog open. Gear en BoE blijven voorlopig ongewijzigd.
+
+- [x] Hergebruik de bestaande chatmelding en de opgeslagen status per karakter. Toon de melding na een update niet opnieuw aan spelers die haar al hebben gezien.
 - [ ] Test een andere ontvanger kiezen en annuleren. De oude ontvanger en poststand blijven behouden. Na opslaan met een nieuwe ontvanger mag automatisch verzenden alleen aanstaan als de speler dat voor die ontvanger heeft aangevinkt.
 - [ ] Vraag een speler zonder beroepen waar geschikte materialen thuishoren. Bied alleen Sell on the AH en Mail to Bank Alt aan. Onderscheid een karakter zonder beroepen van ontbrekende beroepsgegevens.
 - [ ] Laat de speler bij Mail to Bank Alt een ontvanger kiezen en toon twee vinkjes voor automatisch bijvoegen en automatisch verzenden. Verzenden aanvinken zet ook bijvoegen aan. Bijvoegen uitzetten zet ook verzenden uit. Alleen verzenden uitzetten laat bijvoegen aan. Gebruik de bestaande drie poststanden per groep. Begin bij een nieuwe ontvanger met beide vinkjes uit.
@@ -126,7 +130,7 @@ Johan heeft de vier teksten hieronder goedgekeurd. Leg nieuwe of gewijzigde teks
 - [ ] Test de keuzes van de speler met Mining en Skinning samen in Gathering, Mining en Blacksmithing in aparte groepen en Enchanting in een eigen groep. Laat de speler zelf bepalen welke BoE's naar een enchanter gaan.
 - [ ] Selecteer voor Sell on AH alleen herkenbare verhandelbare witte materialen die niet bij de eigen professions horen. Bescherm o.a. questitems, gebonden spullen, eten, gereedschap en Hearthstone. Bij twijfel geen AH-advies.
 - [ ] Bied een keuze voor groene BoE's. Toon bij de eerste voorselectie het aantal voorgestelde items en hoe verslepen de indeling leert. Sell on AH is een indeling. Er volgt geen verkoop of verzending zonder eigen keuze.
-- [ ] **Open** · Bepaal de voorrang bij overlap met Gear en BoE, mogelijke upgrades, onbekende professions en bestaande mailregels. Test dat suggesties nooit onbedoeld een automatische actie starten.
+- [x] Bepaal de voorrang bij overlap met Gear en BoE, mogelijke upgrades, onbekende professions en bestaande mailregels. Test dat suggesties nooit onbedoeld een automatische actie starten.
 
 ### 1d · Nieuwe alts
 

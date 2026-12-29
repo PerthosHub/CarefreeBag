@@ -33,6 +33,7 @@ Stock.lua
 AuctionList.lua
 Mail.lua
 CategoryMenu.lua
+Materials.lua
 Loot.lua
 BagSwap.lua
 BlizzBagBar.lua

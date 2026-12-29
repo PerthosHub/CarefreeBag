@@ -24,7 +24,7 @@ function ns.ShowMailModes(anchor, key)
 end
 
 local editor
-local function EnterName(anchor, key)
+function ns.EnterRecipient(anchor, value, accept)
 	if not editor then
 		local p = ns.NewMenu("CarefreeBagRecipient", ns.main)
 		editor = p
@@ -34,23 +34,24 @@ local function EnterName(anchor, key)
 		local ok = ns.MakeButton(p, OKAY or "OK", 80)
 		ok:SetPoint("BOTTOM", 0, 7)
 		local function Save()
-			ns.SetMailRecipient(p.key, p.input:GetText())
+			local name = p.input:GetText():match("^%s*(.-)%s*$")
+			p.accept(name)
 			p:Hide()
 		end
 		p.input:SetScript("OnEnterPressed", Save)
 		p.input:SetScript("OnEscapePressed", function() p:Hide() end)
 		ok:SetScript("OnClick", Save)
 	end
-	editor.key = key
+	editor.accept = accept
 	editor:ClearAllPoints()
 	editor:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT")
-	editor.input:SetText(ns.MailRecipient(key))
+	editor.input:SetText(value)
 	ns.ShowMenu(editor)
 	editor.input:SetFocus()
 	editor.input:HighlightText()
 end
 
-local function ChooseRecipient(anchor, key)
+function ns.RecipientNames()
 	local names, seen = {}, {}
 	for id, ch in pairs(ns.DB.chars) do
 		local name = ch.snap and ch.snap.name or ch.lastName
@@ -65,6 +66,11 @@ local function ChooseRecipient(anchor, key)
 		end
 	end
 	table.sort(names)
+	return names
+end
+
+local function ChooseRecipient(anchor, key)
+	local names = ns.RecipientNames()
 	local list = {}
 	local function Add(name)
 		list[#list + 1] = {
@@ -75,7 +81,9 @@ local function ChooseRecipient(anchor, key)
 	end
 	Add("")
 	for _, name in ipairs(names) do Add(name) end
-	list[#list + 1] = { text = T("Enter name") .. "...", fn = function() EnterName(anchor, key) end }
+	list[#list + 1] = { text = T("Enter name") .. "...", fn = function()
+		ns.EnterRecipient(anchor, ns.MailRecipient(key), function(name) ns.SetMailRecipient(key, name) end)
+	end }
 	ns.ChoiceMenu(anchor, T("Mail to"), list)
 end
 
@@ -93,6 +101,10 @@ function ns.CategoryMenu(anchor, sec)
 		list[#list + 1] = { divider = true, text = T("Move automatically"),
 			checked = ns.BankAuto, fn = function() ns.SetBankAuto(not ns.BankAuto()); Refresh() end }
 	elseif key == "boe" or ns.CatByKey(key) then
+		local cat = ns.CatByKey(key)
+		if cat and cat.materialRole == "bank" then
+			list[#list + 1] = { text = T("Choose your bank alt"), fn = function() ns.EditBankAlt(cat) end }
+		end
 		local to = ns.MailRecipient(key)
 		list[#list + 1] = { divider = true, text = T("Mail to") .. "  " .. (to ~= "" and to or T("no mail")) .. "  >",
 			fn = function() C_Timer.After(0, function() ChooseRecipient(anchor, key) end) end }
