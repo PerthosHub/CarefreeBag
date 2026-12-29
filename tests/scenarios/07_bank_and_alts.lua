@@ -46,21 +46,40 @@ check(B and B ~= A and A.snap.bank, "Stormrage heeft eigen gegevens, Frostwolf b
 SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED")
 CarefreeBagBankButton:Fire("OnClick"); RunTimers()
 check(CarefreeBagViewer:IsShown() and CarefreeBagViewer.part == "bank" and CarefreeBagViewer.key == "Thrall Stormrage-", "standaard: bank van jezelf")
-check(CarefreeBagViewer.title == "Your bank", "titel: jouw bank")
+local viewer = CarefreeBagViewer
+check(viewer.character.text:find("Thrall Stormrage") and viewer.tabs.bank:IsShown(), "eigen naam en bank")
 check(not CarefreeBagViewer.tabs.bags:IsShown(), "bij jezelf geen knop Tassen (die staan al open)")
--- karakter wisselen: portretten links, jij eerst, gekozen = gouden rand
-local P = CFB_NS.viewPortraits
-local function shownP() local n = {}; for _, p in ipairs(P) do if p.shown then n[#n+1] = p.char.name end end return table.concat(n, ",") end
-check(shownP() == "Thrall Stormrage,Thrall Frostwolf", "portretten (jij eerst): " .. shownP())
-check(P[1].sel.shown and not P[2].sel.shown, "gouden rand om wie je bekijkt")
-P[2]:Fire("OnClick")
-check(CarefreeBagViewer.title == "Bank of Thrall Frostwolf", "titel: bank van Frostwolf: " .. tostring(CarefreeBagViewer.title))
+viewer.character:Fire("OnClick")
+check(#MENU == 2 and MENU[1].text:find("Thrall Stormrage") and MENU[2].text:find("Thrall Frostwolf"), "karakterkeuze, zelf eerst")
+MENU[2].fn()
+check(viewer.character.text:find("Thrall Frostwolf") and viewer.part == "bank", "bank van Frostwolf")
 check(CarefreeBagViewer.tabs.bags:IsShown(), "bij een ander karakter wel Tassen en Bank")
 check(table.concat(tiles(), ",") == "Green Sword,Linen Cloth", "bank van Frostwolf: " .. table.concat(tiles(), ","))
+local function groups()
+  local found = {}
+  for _, f in ipairs(ALLFRAMES) do
+    if f.shown and f.toggle and f.toggle.parent == viewer.content and f.toggle.shown then found[f.text] = f.toggle end
+  end
+  return found
+end
+A.assign[2589], A.assign[2000] = "toBank", "boe"
+viewer.tabs.bank:Fire("OnClick")
+local heads = groups()
+check(heads.Materials and heads.Gear and not heads.BoE and not heads["To Bank"], "bank hergroepeert To Bank en BoE")
+heads.Materials:Fire("OnClick")
+check(table.concat(tiles(), ",") == "Green Sword", "materialen inklappen")
+groups().Materials:Fire("OnClick")
+check(#tiles() == 2 and A.assign[2589] == "toBank" and A.assign[2000] == "boe", "uitklappen, tasregels bewaard")
+A.cats[#A.cats+1] = { key = "auction", name = "To AH", greenRole = "ah" }
+A.assign[2589], A.assign[2000] = "grey", "auction"
+viewer.tabs.bank:Fire("OnClick")
+check(groups().Materials and groups().Gear and not groups()["To AH"] and not groups()["Auto Sell"] and #tiles() == 2, "verkoopgroepen alleen in de tas")
+table.remove(A.cats)
+A.assign[2589], A.assign[2000] = "prof", nil
 CarefreeBagViewer.tabs.bags:Fire("OnClick")
-check(CarefreeBagViewer.title == "Bags of Thrall Frostwolf", "titel: tassen van Frostwolf")
+check(viewer.part == "bags", "tassen van Frostwolf")
 check(table.concat(tiles(), ",") == "Cured Ham Steak,Linen Cloth", "tassen van Frostwolf: " .. table.concat(tiles(), ","))
-check(CarefreeBagViewer.note.text:find("Updated"), "toont wanneer bijgewerkt")
+check(viewer.bar.note:find("Updated"), "toont wanneer bijgewerkt")
 check(not CarefreeBagViewer.offWarn, "CFB aan voor Frostwolf (of onbekend): geen waarschuwing")
 -- CFB staat uit voor Frostwolf in WoW's AddOns-lijst (volledige naam, zoals Forever; 0 = uit)
 C_AddOns.GetAddOnEnableState = function(addon, who) return (addon == "CarefreeBag" and who == "Thrall Frostwolf") and 0 or 2 end
@@ -79,14 +98,32 @@ check(CarefreeBagViewer.key == "Thrall Stormrage-" and seen, "opnieuw open: weer
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
 check(not CarefreeBagViewer:IsShown(), "bankpaneel dicht voor het zoeken")
 local function search(t) CarefreeBagSearch:SetText(t); CarefreeBagSearch:Fire("OnTextChanged"); RunTimers() end
+local plus, header
+for _, f in ipairs(ALLFRAMES) do
+  if f.shown and f.parent == CarefreeBagFrame.content then
+    if f.section and f.text and f.text.text == "+" then plus = f end
+    if f.sec and f.toggle then header = f end
+  end
+end
+check(header and header:GetScript("OnDragStart") and header:GetScript("OnDragStop") and header:GetScript("OnMouseUp"), "kop ondersteunt slepen en rechtsklik")
+local moving, stopped
+function CarefreeBagFrame:StartMoving() moving = true end
+function CarefreeBagFrame:StopMovingOrSizing() stopped = true end
+header:Fire("OnDragStart")
+header:Fire("OnDragStop")
+check(moving and stopped, "de kop verplaatst het hele tasvenster en laat weer los")
+function plus:SetAlpha(value) self.alpha = value end
 search("l")
 check(not CarefreeBagViewer:IsShown() and (CarefreeBagBankButton.hits == nil or CarefreeBagBankButton.hits.text == ""), "1 teken: nog niet zoeken")
 search("linen")
+check(plus.alpha == 0.3, "plus gedimd tijdens zoeken")
 check(CarefreeBagViewer:IsShown() and CarefreeBagViewer.key == "Thrall Frostwolf-" and CarefreeBagViewer.part == "bags", "hits: paneel opent bij de alt, eerst tassen")
 check(CarefreeBagBankButton.hits.text == 2 and CarefreeBagBankButton.glow.shown, "getal en gloed op Bank & alts: " .. tostring(CarefreeBagBankButton.hits.text))
-check(P[2].hits.text == 2 and P[1].hits.text == "", "portret van Frostwolf toont 2 hits")
+viewer.character:Fire("OnClick")
+check(MENU[2].text:find("2|r"), "Frostwolf toont 2 hits")
 check(CarefreeBagViewer.tabs.bank.text:find("1"), "knop Bank toont ook een hit: " .. CarefreeBagViewer.tabs.bank.text)
 search("")
+check(plus.alpha == 1, "plus hersteld na zoeken")
 check(not CarefreeBagViewer:IsShown() and not CarefreeBagBankButton.glow.shown, "zoekbalk leeg: paneel (zelf geopend door zoeken) weer dicht")
 search("linen"); CarefreeBagViewer:Hide(); search("linen c")
 check(not CarefreeBagViewer:IsShown(), "zelf dichtgedaan tijdens zoeken: blijft dicht")

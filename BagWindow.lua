@@ -491,6 +491,8 @@ local function RedButton(parent, name, size, kit, fallback, iconAtlases)
 	return b
 end
 
+ns.SetRedKit = SetRedKit
+
 local MAIL_ICON = "|TInterface\\Minimap\\Tracking\\Mailbox:14:14|t"
 function ns.MailIndicator(mode)
 	if mode == "send" then return "|cff888888" .. T("Auto") .. "|r " .. MAIL_ICON end
@@ -663,13 +665,20 @@ function ns.OpenSortMenu(anchor, sec)
 	ns.ShowMenu(sortMenu)
 end
 
+local function DragBags(frame)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", function() ns.main:StartMoving() end)
+	frame:SetScript("OnDragStop", function() ns.main:StopMovingOrSizing(); ns.SavePos() end)
+end
+
 local function GetHeader()
 	usedHeaders = usedHeaders + 1
 	local h = headerPool[usedHeaders]
 	if not h then
 		h = CreateFrame("Frame", nil, ns.main.content)
 		h:SetSize(200, 16)
-		h:EnableMouse(true)
+		DragBags(h)
 		h:SetScript("OnMouseUp", function(self, button)
 			if button == "RightButton" and self.sec then ns.CategoryMenu(self, self.sec) end
 		end)
@@ -1354,6 +1363,7 @@ local function PlaceSections(full, cols, width, moveOnly)
 				f.plus.tipTitle = StripColors(f.sec.title)
 				f.plus.tipText = f.sec.tip
 			end
+			f.plus:SetAlpha(ns.searchText == "" and 1 or 0.3)
 			place(f.plus, col)
 			col = col + 1
 		end
@@ -1391,7 +1401,25 @@ function ns.FillColor(frac)
 	return 1.00 - 0.10 * t, 0.70 - 0.50 * t, 0.10 + 0.05 * t
 end
 
-local function FillBar(b, usedN, totalN)
+function ns.NewBar(parent, name, w, h)
+	local b = CreateFrame("StatusBar", name, parent)
+	b:SetSize(w, h)
+	b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	b:SetMinMaxValues(0, 1)
+	b.bg = b:CreateTexture(nil, "BACKGROUND")
+	b.bg:SetAllPoints(b)
+	b.bg:SetColorTexture(0, 0, 0, 0.6)
+	b.border = b:CreateTexture(nil, "OVERLAY")
+	b.border:SetTexture("Interface\\Tooltips\\UI-StatusBar-Border")
+	b.border:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
+	b.border:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+	b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	b.text:SetPoint("LEFT", b, "RIGHT", 6, 0)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	return b
+end
+
+function ns.FillBar(b, usedN, totalN)
 	local frac = totalN > 0 and usedN / totalN or 0
 	b:SetValue(frac)
 	b:SetStatusBarColor(ns.FillColor(frac))
@@ -1410,7 +1438,7 @@ local function UpdateFooter(free, total, hiddenCount)
 	end
 	total = total - rTotal
 	local nFree = #free - rFree
-	FillBar(ns.main.freeBar, math.max(0, total - nFree), total)
+	ns.FillBar(ns.main.freeBar, math.max(0, total - nFree), total)
 	ns.main.freeBar.free, ns.main.freeBar.total = nFree, total
 	ns.main.freeBar.rFree, ns.main.freeBar.rTotal = rFree, rTotal
 	-- Reagent-tas: kleine balk, breedte in verhouding tot de grote (tussen 20 en 60 pixels).
@@ -1419,7 +1447,7 @@ local function UpdateFooter(free, total, hiddenCount)
 		if rTotal > 0 then
 			local w = 150 * rTotal / math.max(1, total)
 			rb:SetWidth(math.max(20, math.min(60, math.floor(w + 0.5))))
-			FillBar(rb, rTotal - rFree, rTotal)
+			ns.FillBar(rb, rTotal - rFree, rTotal)
 			rb:Show()
 		else
 			rb:Hide()
@@ -1630,10 +1658,7 @@ function ns.BuildMain()
 	local art = logo:CreateTexture(nil, "ARTWORK")
 	art:SetAllPoints()
 	art:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
-	logo:EnableMouse(true)
-	logo:RegisterForDrag("LeftButton")
-	logo:SetScript("OnDragStart", function() ns.main:StartMoving() end)
-	logo:SetScript("OnDragStop", function() ns.main:StopMovingOrSizing(); ns.SavePos() end)
+	DragBags(logo)
 	ns.Tooltip(logo, "CarefreeBag")
 	ns.main:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); ns.SavePos() end)
 	if ns.DB.pos then
@@ -1784,24 +1809,7 @@ function ns.BuildMain()
 
 	-- Balk die laat zien hoe vol je tassen zitten (groen, oranje, rood).
 	-- Balk in Blizzard-stijl, zoals de levensbalk in een tooltip.
-	local function NewBar(name, w, h)
-		local b = CreateFrame("StatusBar", name, ns.main.footer)
-		b:SetSize(w, h)
-		b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-		b:SetMinMaxValues(0, 1)
-		b.bg = b:CreateTexture(nil, "BACKGROUND")
-		b.bg:SetAllPoints(b)
-		b.bg:SetColorTexture(0, 0, 0, 0.6)
-		b.border = b:CreateTexture(nil, "OVERLAY")
-		b.border:SetTexture("Interface\\Tooltips\\UI-StatusBar-Border")
-		b.border:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
-		b.border:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
-		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		b.text:SetPoint("LEFT", b, "RIGHT", 6, 0)
-		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		return b
-	end
-	local bar = NewBar("CarefreeBagFreeBar", 150, 10)
+	local bar = ns.NewBar(ns.main.footer, "CarefreeBagFreeBar", 150, 10)
 	bar:SetPoint("LEFT", ns.main, "BOTTOMLEFT", ns.PAD + 4, ns.PAD - 2 + ns.TILE / 2)
 	bar:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1813,7 +1821,7 @@ function ns.BuildMain()
 	end)
 	ns.main.freeBar = bar
 	-- Kleinere balk voor de reagent-tas (retail/Forever), rechts naast de grote; breedte in verhouding.
-	local rbar = NewBar("CarefreeBagReagentBar", 40, 6)
+	local rbar = ns.NewBar(ns.main.footer, "CarefreeBagReagentBar", 40, 6)
 	rbar:SetPoint("LEFT", bar.text, "RIGHT", 12, 0)
 	rbar.text:SetFontObject("GameFontDisableSmall")
 	rbar:EnableMouse(true) -- voor de tooltip

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.27.0
+### ✨ New
+- 🏦 **Browse your bank by item type.** Collapse groups and find materials together. Sale, mail, bank transfer and BoE rules stay in your bags.
+- 👥 **Switch characters by name.** Open the character menu to see search matches, then choose Bank or Bags.
+- 🪙 **See your total gold.** Hover over the total for a breakdown by character. Hover over the capacity bar to see when the inventory was updated.
+
+### 🔧 Fixes
+- 🔍 **Clearer searches.** The bank and bags share a dark background. Empty plus slots dim along with items outside your search.
+- 🎒 **Drag by category name.** Move your bags by dragging a category heading. Right-click still opens its menu.
+
 ## 1.26.0
 ### ✨ New
 - ⛏️ **A home for your materials.** Choose a new or existing group for each profession. Hover over a group to see up to three items already in it.

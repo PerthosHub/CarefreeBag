@@ -13,9 +13,7 @@ local SectionList, SectionOf, SLOT_TEX, T = ns.SectionList, ns.SectionOf, ns.SLO
 
 local viewer
 local viewTiles, viewHeads = {}, {}
-local Hits, UpdatePortraits, ViewLayout -- verderop
-local PORT = 36 -- grootte van een karakterportret (knop met ronde rand)
-local PORT_W = PORT + 8 -- breedte van de portrettenrij links (plus de gouden streep)
+local Hits, ViewLayout
 
 -- Goud als tekst met munt-icoontjes.
 local function Money(m)
@@ -123,8 +121,15 @@ local function ViewHead(i)
 	if not h then
 		h = viewer.content:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		h:SetJustifyH("LEFT")
+		h.toggle = CreateFrame("Button", nil, viewer.content)
+		h.toggle:SetSize(15, 15)
+		h.toggle:SetScript("OnClick", function(self)
+			self.state[self.key] = not self.state[self.key]
+			ViewLayout()
+		end)
 		viewHeads[i] = h
 	end
+	h:ClearAllPoints()
 	h:Show()
 	return h
 end
@@ -180,127 +185,116 @@ local function PartWithHits(key, current)
 end
 
 ---------------------------------------------------------------------------
--- Karakter wisselen: ronde klasse-portretten langs de linkerkant
----------------------------------------------------------------------------
-
-local portraits = {}
-ns.viewPortraits = portraits -- voor de tests
-
--- Rond klasse-icoon met de ronde rand van de minimapknoppen. Het gekozen karakter is in kleur
--- met een gouden rand en een gouden streep ernaast; de andere zijn grijs en doorzichtig.
-local function Portrait(i)
-	local p = portraits[i]
-	if p then p:Show(); return p end
-	p = CreateFrame("Button", nil, viewer)
-	p:SetSize(PORT, PORT)
-	local k = PORT / 32 -- Blizzard-maten 32/20/54
-	p.icon = p:CreateTexture(nil, "ARTWORK")
-	p.icon:SetSize(20 * k, 20 * k)
-	p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 6 * k, -6 * k)
-	local okM, mask = pcall(p.CreateMaskTexture, p)
-	if okM and mask then
-		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-		mask:SetAllPoints(p.icon)
-		pcall(p.icon.AddMaskTexture, p.icon, mask)
-	end
-	p.ring = p:CreateTexture(nil, "OVERLAY")
-	p.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-	p.ring:SetSize(54 * k, 54 * k)
-	p.ring:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0)
-	-- gouden streep rechts van het gekozen karakter (wijst naar het paneel)
-	-- gekozen karakter: zachte ronde gouden gloed achter het icoon
-	p.sel = p:CreateTexture(nil, "BACKGROUND")
-	p.sel:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-	p.sel:SetBlendMode("ADD")
-	p.sel:SetVertexColor(1, 0.8, 0.2, 0.9)
-	p.sel:SetSize(34 * k, 34 * k)
-	p.sel:SetPoint("CENTER", p.icon, "CENTER", 0, 0)
-	p.sel:Hide()
-	p.hits = p:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-	p.hits:SetPoint("BOTTOMRIGHT", p.icon, "BOTTOMRIGHT", 4, -3)
-	p.hits:SetTextColor(1, 0.82, 0)
-	p:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
-	local hl = p:GetHighlightTexture()
-	if hl then hl:ClearAllPoints(); hl:SetSize(28 * k, 28 * k); hl:SetPoint("CENTER", p.icon, "CENTER", 0, 0) end
-	p:SetScript("OnEnter", function(self)
-		local c = self.char
-		if not c then return end
-		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-		local col = self.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[self.class]
-		GameTooltip:AddLine(c.name .. (c.key == ns.charKey and (" |cff33ff99" .. T("(you)") .. "|r") or ""),
-			col and col.r or 1, col and col.g or 1, col and col.b or 1)
-		local m = CharMoney(c.key)
-		if m then GameTooltip:AddLine(Money(m), 1, 1, 1) end
-		GameTooltip:Show()
-	end)
-	p:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	p:SetScript("OnClick", function(self)
-		if PlaySound and SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB then pcall(PlaySound, SOUNDKIT.IG_CHARACTER_INFO_TAB) end
-		viewer.key = self.char.key
-		viewer.part = PartWithHits(viewer.key, viewer.part)
-		viewer.scroll:SetVerticalScroll(0)
-		ViewLayout()
-	end)
-	portraits[i] = p
-	return p
+local function ClassInfo(key)
+	local snap = ns.DB.chars[key].snap
+	local class = snap and snap.class or (key == ns.charKey and UnitClass and select(2, UnitClass("player")))
+	return class, class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
 end
 
--- Zet de portretten neer; geeft de hoogte van de rij terug.
-function UpdatePortraits()
-	for _, p in ipairs(portraits) do p:Hide() end
-	local list = ViewChars()
-	for i, c in ipairs(list) do
-		local p = Portrait(i)
-		p.char = c
-		p:ClearAllPoints()
-		p:SetPoint("TOPLEFT", viewer, "TOPLEFT", ns.PAD - 2, -32 - (i - 1) * (PORT + 4))
-		local ch = ns.DB.chars[c.key]
-		local class = (ch and ch.snap and ch.snap.class) or (c.key == ns.charKey and UnitClass and select(2, UnitClass("player")))
-		p.class = class
-		-- Klasse-icoon: atlas "classicon-warrior" als die bestaat, anders de klassencirkels.
-		local atlas = class and ("classicon-" .. class:lower())
-		local tc = class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
-		if atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) and p.icon.SetAtlas then
-			p.icon:SetAtlas(atlas)
-		elseif tc then
-			p.icon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
-			p.icon:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
-		else
-			p.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-			p.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-		end
-		local chosen = c.key == viewer.key
-		p.sel:SetShown(chosen)
-		p.icon:SetDesaturated(not chosen)
-		p.icon:SetAlpha(chosen and 1 or 0.5)
-		p.ring:SetDesaturated(not chosen)
-		if chosen then p.ring:SetVertexColor(1, 0.9, 0.4) else p.ring:SetVertexColor(0.6, 0.6, 0.6) end
-		local n = Hits(c.key, "bank") + (c.key ~= ns.charKey and Hits(c.key, "bags") or 0)
-		p.hits:SetText(n > 0 and n or "")
+local function CharacterLabel(key, name)
+	local class, color = ClassInfo(key)
+	local icon = ""
+	local atlas = class and "classicon-" .. class:lower()
+	if atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+		icon = "|A:" .. atlas .. ":16:16|a "
+	elseif class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class] then
+		local t = CLASS_ICON_TCOORDS[class]
+		icon = ("|TInterface\\TargetingFrame\\UI-Classes-Circles:16:16:0:0:256:256:%d:%d:%d:%d|t "):format(
+			t[1]*256, t[2]*256, t[3]*256, t[4]*256)
 	end
-	return 32 + #list * (PORT + 4)
+	if color then
+		local function byte(v) return math.floor(v * 255 + 0.5) end
+		name = ("|cff%02x%02x%02x%s|r"):format(byte(color.r), byte(color.g), byte(color.b), name)
+	end
+	return icon .. name
+end
+
+local function CharacterChoices()
+	local choices = {}
+	for _, c in ipairs(ViewChars()) do
+		local key = c.key
+		local n = Hits(key, "bank") + (key ~= ns.charKey and Hits(key, "bags") or 0)
+		local label = CharacterLabel(key, c.name)
+		if key == ns.charKey then label = label .. " " .. T("(you)") end
+		if n > 0 then label = label .. " |cffffd100" .. n .. "|r" end
+		choices[#choices + 1] = {
+			text = ns.MenuMark(key == viewer.key) .. label,
+			fn = function()
+				viewer.key = key
+				viewer.part = PartWithHits(key, viewer.part)
+				viewer.scroll:SetVerticalScroll(0)
+				ViewLayout()
+			end,
+		}
+	end
+	return choices
+end
+
+local function GoldTooltip(self)
+	local list = ViewChars()
+	for _, c in ipairs(list) do c.money = CharMoney(c.key) or 0 end
+	table.sort(list, function(a, b)
+		if a.money == b.money then return a.name < b.name end
+		return a.money > b.money
+	end)
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:AddLine(T("All characters: %s"):format(viewer.goldText))
+	for _, c in ipairs(list) do
+		GameTooltip:AddDoubleLine(CharacterLabel(c.key, c.name), Money(c.money), 1, 1, 1, 1, 1, 1)
+	end
+	GameTooltip:Show()
+end
+
+-- Alleen de bank gebruikt deze indeling. Post- en verkoopregels blijven in de tassen.
+local function BankSection(e, titles)
+	if ns.Hidden()[e.itemID] then return "hidden" end
+	local key = ns.Assign()[e.itemID]
+	if key and titles[key] then return key end
+	if e.quest and ns.DB.questAuto and titles.quest then return "quest" end
+	local best
+	for _, c in ipairs(ns.CS().cats) do
+		local preset = titles[c.key] and ns.PRESET[c.preset]
+		if preset and (not best or preset.rank < best.rank) and preset.match(e) then
+			best, key = preset, c.key
+		end
+	end
+	if best then return key end
+	if ns.PRESET.prof.match(e) then return "bankMaterials" end
+	return "other"
+end
+
+local function BankTitle(sec)
+	if sec.fixed then
+		if sec.key == "quest" or sec.key == "other" or sec.key == "keys" then return sec.title end
+		return
+	end
+	local cat = ns.CatByKey(sec.key)
+	if cat.materialRole or cat.greenRole or sec.title:lower() == "to ah" then return end
+	if sec.mailTo and not cat.preset and not cat.professions then return end
+	if cat.preset == "prof" then return T("Materials") end
+	return sec.title
 end
 
 function ViewLayout()
 	if not viewer or not viewer:IsShown() then return end
 	for _, t in ipairs(viewTiles) do t:Hide() end
-	for _, h in ipairs(viewHeads) do h:Hide() end
+	for _, h in ipairs(viewHeads) do h:Hide(); h.toggle:Hide() end
 	-- Standaard: de bank van het karakter waarmee je speelt.
 	viewer.key = viewer.key or ns.charKey
 	viewer.part = viewer.part or "bank"
 	-- Je eigen tassen staan al rechts open: bij jezelf alleen de bank.
 	if viewer.key == ns.charKey then viewer.part = "bank" end
 	viewer.tabs.bags:SetShown(viewer.key ~= ns.charKey)
-	viewer.tabs.bank:SetShown(viewer.key ~= ns.charKey)
+	viewer.tabs.bank:Show()
 	local choice = { key = viewer.key, part = viewer.part }
-	local ch0 = ns.DB.chars[choice.key]
+	local ch = ns.DB.chars[choice.key]
 	local me = choice.key == ns.charKey
-	local who = (ch0 and ch0.snap and ch0.snap.name) or (me and MyFullName()) or choice.key
-	-- Titel zegt meteen wiens bank (of tassen) je ziet.
-	local title = me and T("Your bank") or (choice.part == "bank" and T("Bank of %s") or T("Bags of %s")):format(who)
-	viewer:SetHeaderText(title)
-	viewer.title = title
-	local portH = UpdatePortraits()
+	local who = (ch and ch.snap and ch.snap.name) or (me and MyFullName()) or choice.key
+	viewer.character:SetDefaultText(CharacterLabel(choice.key, who))
+	if viewer.character.GenerateMenu then viewer.character:GenerateMenu() end
+	local stateKey = choice.key .. ":" .. choice.part
+	viewer.collapsed[stateKey] = viewer.collapsed[stateKey] or {}
+	local collapsed = viewer.collapsed[stateKey]
 	-- Tassen/Bank: gekozen = gouden tekst met gouden streep eronder, de andere grijs.
 	for _, part in ipairs({ "bags", "bank" }) do
 		local b = viewer.tabs[part]
@@ -312,7 +306,6 @@ function ViewLayout()
 		b.sel:SetShown(on)
 		if on then b.label:SetTextColor(1, 0.82, 0) else b.label:SetTextColor(0.6, 0.6, 0.6) end
 	end
-	local ch = ns.DB.chars[choice.key]
 	local s = ch and ch.snap
 	local rows = s and s[choice.part]
 	local stamp = s and s[choice.part .. "Time"]
@@ -322,13 +315,19 @@ function ViewLayout()
 	end
 	-- vrije vakjes van wat je bekijkt
 	local free, slots = s and s[choice.part .. "Free"], s and s[choice.part .. "Slots"]
+	local bar = viewer.bar
+	bar.note, bar.free, bar.slots = note, free, slots
 	if free and slots and slots > 0 then
-		local col = (free == 0 and "|cffff2020") or (free <= 3 and "|cffff9900") or "|cff33ff99"
-		note = col .. T("Free slots: %s of %s"):format(free, slots) .. "|r" .. (note ~= "" and ("   " .. note) or "")
+		ns.FillBar(bar, slots - free, slots)
+	else
+		bar:SetValue(0)
+		bar.text:SetText("?")
 	end
-	viewer.note:SetText(note)
-	local cols = 8 -- vast: breed genoeg voor de knoppen bovenin
+	local cols = 10
 	local width = cols * (ns.TILE + GAP) - GAP
+	local room = width - 90 - viewer.tabs.bank:GetWidth()
+	if not me then room = room - viewer.tabs.bags:GetWidth() - 8 end
+	viewer.character:SetWidth(math.max(100, room))
 	local y = 0
 	-- CFB staat uit voor dat karakter: zeg dat erbij, anders lijkt het alsof het klopt.
 	viewer.offWarn = not me and ns.AddonOffFor(choice.key) or nil
@@ -354,16 +353,26 @@ function ViewLayout()
 		local bySec, order, titles = {}, {}, {}
 		local ok, err = pcall(function()
 			ns.viewKey = choice.key
+			local bank = choice.part == "bank"
+			for _, sec in ipairs(SectionList()) do
+				local title = sec.title
+				if bank then title = BankTitle(sec) end
+				if bank and sec.key == "other" then
+					order[#order + 1] = "bankMaterials"
+					titles.bankMaterials = T("Materials")
+				end
+				if title then order[#order + 1] = sec.key; titles[sec.key] = title end
+			end
 			for _, r in ipairs(rows) do
 				local e = { itemID = r.id, quality = r.q or 1, bound = r.b, quest = r.qu, bindType = r.bt or 0,
 					classID = r.c, subclassID = r.s, equipLoc = r.e, key = r.k }
-				local sec = SectionOf(e)
+				local sec = bank and BankSection(e, titles) or SectionOf(e)
+				if sec ~= "hidden" and not titles[sec] then sec = "other" end
 				if sec ~= "hidden" then
 					bySec[sec] = bySec[sec] or {}
 					table.insert(bySec[sec], r)
 				end
 			end
-			for _, sec in ipairs(SectionList()) do order[#order + 1] = sec.key; titles[sec.key] = sec.title end
 		end)
 		ns.viewKey = nil
 		if not ok then Log("viewer: " .. tostring(err)) end
@@ -378,8 +387,21 @@ function ViewLayout()
 				end)
 				nh = nh + 1
 				local h = ViewHead(nh)
-				h:SetPoint("TOPLEFT", viewer.content, "TOPLEFT", 0, -y)
+				h:SetPoint("TOPLEFT", viewer.content, "TOPLEFT", 18, -y)
+				h:SetWidth(width - 18)
 				h:SetText(titles[key])
+				local toggle = h.toggle
+				toggle.key, toggle.state = key, collapsed
+				toggle:ClearAllPoints()
+				toggle:SetPoint("TOPLEFT", viewer.content, "TOPLEFT", 0, -y)
+				local folded = collapsed[key]
+				if folded then
+					for _, row in ipairs(list) do if Matches(row) then folded = false; break end end
+				end
+				ns.SetRedKit(toggle, folded and "128-redbutton-plus" or "128-redbutton-minus",
+					folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+				toggle:Show()
+				if folded then list = {} end
 				y = y + 18
 				-- "Show stacks together" uit (#34): elke onthouden stapel een eigen vakje.
 				-- Oude snapshots zonder r.st: één vakje tot de tas/bank opnieuw onthouden is.
@@ -416,51 +438,46 @@ function ViewLayout()
 						t.border:Hide()
 					end
 					-- zoekbalk van je tassen telt hier ook
-					local match = ns.searchText == "" or ((r.l or ""):lower():match("%[(.-)%]") or ""):find(ns.searchText, 1, true)
+					local match = ns.searchText == "" or Matches(r)
 					t.icon:SetDesaturated(not match)
-					t:SetAlpha(match and 1 or 0.35)
+					t:SetAlpha(match and 1 or 0.3)
 				end
-				y = y + ns.TILE + GAP + 6
+				y = y + (folded and 0 or ns.TILE + GAP) + 6
 			end
 		end
-		if nt == 0 then
+		if nh == 0 then
 			local h = ViewHead(nh + 1)
 			h:SetPoint("TOPLEFT", viewer.content, "TOPLEFT", 0, -y)
 			h:SetText("|cffaaaaaa" .. T("Empty") .. "|r")
 			y = y + 20
 		end
 	end
-	-- Onderaan: goud van het gekozen karakter en van al je karakters samen.
-	local total, mine = 0, CharMoney(choice.key)
+	local total = 0
 	for _, c in ipairs(ViewChars()) do total = total + (CharMoney(c.key) or 0) end
-	-- Twee regels, zodat lange namen of veel goud niet over de rand lopen.
-	local goldText = "|cffffd100" .. T("All characters: %s"):format("|r" .. Money(total))
-	if mine and not me then goldText = "|cffffd100" .. who .. ":|r " .. Money(mine) .. "\n" .. goldText
-	elseif mine then goldText = "|cffffd100" .. T("You: %s"):format("|r" .. Money(mine)) .. "\n" .. goldText end
-	viewer.gold:SetText(goldText)
-	viewer.goldText = goldText -- voor de tests
-	local GOLD_H = 34
-	local maxH = math.max(200, (UIParent:GetHeight() or 800) - 200 - GOLD_H)
-	local h = math.min(y, maxH)
+	viewer.goldText = Money(total)
+	viewer.gold.label:SetText(viewer.goldText)
+	viewer.gold:SetWidth((viewer.gold.label:GetStringWidth() or 120) + 8)
+	local h = math.max(40, math.min(y, math.max(200, (UIParent:GetHeight() or 800) - 234)))
 	viewer.content:SetSize(width, math.max(y, 1))
-	viewer.scroll:SetSize(width, math.max(h, 40))
+	viewer.scroll:SetSize(width, h)
 	viewer.scrollMax = math.max(0, y - h)
-	viewer:SetSize(width + ns.PAD * 2 + PORT_W, math.max(math.max(h, 40) + 76 + ns.PAD + GOLD_H, portH + ns.PAD + GOLD_H))
+	viewer.scroll:SetVerticalScroll(math.min(viewer.scroll:GetVerticalScroll() or 0, viewer.scrollMax))
+	viewer:SetSize(width + ns.PAD * 2, h + 54 + ns.TILE + ns.PAD)
 end
 
 local function BuildViewer()
-	viewer = NewWindow("CarefreeBagViewer", T("Bank & alts"), 300, 200)
+	viewer = NewWindow("CarefreeBagViewer", nil, 300, 200, 0.95)
 	viewer:SetMovable(false)
 	viewer:SetScript("OnDragStart", nil)
-	-- Links de karakterportretten; bovenin Tassen of Bank (alleen bij andere karakters).
-	local left = ns.PAD + PORT_W
+	viewer.collapsed = {}
+	viewer.character = ns.ActionDropdown(viewer, 180, CharacterChoices)
+	viewer.character:SetPoint("TOPLEFT", viewer, "TOPLEFT", 34, -13)
 	viewer.tabs = {}
-	local prev
-	for _, part in ipairs({ "bags", "bank" }) do
+	local prev = viewer.character
+	for _, part in ipairs({ "bank", "bags" }) do
 		local b = CreateFrame("Button", nil, viewer)
 		b:SetSize(60, 22)
-		if prev then b:SetPoint("LEFT", prev, "RIGHT", 8, 0)
-		else b:SetPoint("TOPLEFT", viewer, "TOPLEFT", left, -30) end
+		b:SetPoint("LEFT", prev, "RIGHT", 6, 0)
 		prev = b
 		b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		b.label:SetPoint("CENTER", b, "CENTER", 0, 1)
@@ -481,13 +498,28 @@ local function BuildViewer()
 		end)
 		viewer.tabs[part] = b
 	end
-	viewer.note = viewer:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	viewer.note:SetPoint("TOPLEFT", viewer, "TOPLEFT", left + 2, -56)
-	viewer.gold = viewer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	viewer.gold:SetPoint("BOTTOMLEFT", viewer, "BOTTOMLEFT", ns.PAD + 4, ns.PAD + 2)
-	viewer.gold:SetJustifyH("LEFT")
 	viewer.scroll = CreateFrame("ScrollFrame", nil, viewer)
-	viewer.scroll:SetPoint("TOPLEFT", viewer, "TOPLEFT", left, -76)
+	viewer.scroll:SetPoint("TOPLEFT", viewer, "TOPLEFT", ns.PAD, -54)
+	ns.BuildCategoryFooter(viewer)
+	viewer.footer.edge:Show()
+	local bar = ns.NewBar(viewer.footer, nil, 85, 10)
+	viewer.bar = bar
+	bar:SetPoint("LEFT", viewer.footer, "LEFT", 10, 0)
+	bar:EnableMouse(true)
+	bar:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		if self.free then GameTooltip:AddLine(T("Free slots: %s of %s"):format(self.free, self.slots)) end
+		if self.note ~= "" then GameTooltip:AddLine(self.note, 0.8, 0.8, 0.8) end
+		GameTooltip:Show()
+	end)
+	local gold = CreateFrame("Button", nil, viewer.footer)
+	viewer.gold = gold
+	gold:SetPoint("RIGHT", viewer.footer, "RIGHT", -8, 0)
+	gold:SetHeight(26)
+	gold.label = gold:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	gold.label:SetPoint("RIGHT")
+	gold:SetScript("OnEnter", GoldTooltip)
+	gold:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	viewer.content = CreateFrame("Frame", nil, viewer.scroll)
 	viewer.scroll:SetScrollChild(viewer.content)
 	viewer.offNote = viewer.content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -517,6 +549,7 @@ local function OpenViewer(key, part)
 	-- Opties en bankpaneel zitten op dezelfde plek: één tegelijk.
 	ns.CloseMaterials()
 	if ns.HideConfig then ns.HideConfig() end
+	if viewer.key ~= key or viewer.part ~= part then viewer.scroll:SetVerticalScroll(0) end
 	viewer.key, viewer.part = key, part
 	ns.DockPanel(viewer) -- kant kan per karakter verschillen
 	if viewer:IsShown() then ViewLayout() else viewer:Show() end
@@ -525,7 +558,7 @@ end
 ns.ToggleViewer = function()
 	if viewer and viewer:IsShown() then viewer:Hide(); return end
 	-- Knop Bank & alts: altijd eerst je eigen bank (issue #18), ook als er zoek-hits bij een alt zijn
-	-- (die zie je aan het getal op het portret). Alleen tijdens het typen springt het paneel naar hits.
+	-- (die zie je in de karakterkeuze). Alleen tijdens het typen springt het paneel naar hits.
 	if ns.StatsCount then ns.StatsCount("bk") end -- gebruiksstatistieken (Stats.lua)
 	OpenViewer(nil, nil)
 end

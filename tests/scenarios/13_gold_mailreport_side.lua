@@ -20,8 +20,11 @@ check(me.snap and me.snap.money == 123456, "goud van dit karakter onthouden: " .
 CarefreeBagDB.chars["Jaina Proudmoore-"] = { snap = { name = "Jaina Proudmoore", class = "MAGE", money = 5000, bags = {} } }
 NS.ToggleViewer(); RunTimers()
 local g = CarefreeBagViewer.goldText or ""
-check(g:find("You: |r123456c", 1, true), "bankpaneel: jouw goud: " .. g)
-check(g:find("All characters: |r128456c", 1, true), "bankpaneel: alles samen 123456 + 5000: " .. g)
+check(g == "128456c", "bankpaneel toont alleen het totaal: " .. g)
+local lines = {}
+function GameTooltip:AddDoubleLine(name, money) lines[#lines+1] = {name, money} end
+CarefreeBagViewer.gold:Fire("OnEnter")
+check(#lines == 2 and lines[1][2] == "123456c" and lines[2][1]:find("Jaina") and lines[2][2] == "5000c", "goud per karakter op volgorde")
 GetMoney = function() return 200000 end
 E("PLAYER_MONEY"); RunTimers()
 check(me.snap.money == 200000, "goud veranderd: opnieuw onthouden")
