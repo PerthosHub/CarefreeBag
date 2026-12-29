@@ -62,7 +62,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
-**Volgende actie** · Na volledig herstarten in Forever bij de eerste B controleren wat `/cfb log` bij `professions:` meldt. Controleer de vensters met en zonder beroepen en de postkeuze met een bankalt.
+**Volgende actie** · Bekijk met `/cfb test` alle vier de vragen en de postkeuze met fictieve gegevens. Controleer daarna bij B de echte beroepsvraag. Forever herkende Mining en Skinning maar gaf geen realm door. Eén ondubbelzinnig profiel met volledige naam is nu voldoende.
 
 ### 1c · Professions en Sell on AH
 

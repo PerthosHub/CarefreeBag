@@ -64,7 +64,7 @@ Materials({10940,10938,10939,10978,11083,11082,11084,11137,11134,11135,11138,111
 	11176,11174,11175,11177,11178,16204,16202,16203,14343,14344}, 333)
 
 local function Eligible(e, original)
-	if ns.viewKey or ns.charKeyUnsure or not known or not uses[e.itemID] or e.quality ~= 1 or e.classID ~= 7 or e.bound or
+	if ns.viewKey or not known or not uses[e.itemID] or e.quality ~= 1 or e.classID ~= 7 or e.bound or
 		e.bindType ~= 0 or not e.bindKnown or e.quest or e.key or (e.equipLoc or "") ~= "" or
 		not e.info or e.info.quality ~= 1 or ns.Assign()[e.itemID] or original == "hidden" or
 		ns.QuestMaterial(e) then return false end
@@ -105,7 +105,7 @@ local function Destination(ch, role)
 end
 
 function ns.MaterialSection(e, original)
-	if ns.viewKey or ns.charKeyUnsure then return end
+	if ns.viewKey or (ns.charKeyUnsure and not ns.UniqueCharacter()) then return end
 	if Green(e, original) then return Destination(ns.CS(), "greenRole") end
 	if not Eligible(e, original) then return end
 	local owner, ch = Owner(e), ns.CS()
@@ -134,7 +134,7 @@ local function Done()
 end
 
 -- Eén herbruikbaar venster. Teksthoogte volgt de vertaling.
-local function Begin(title, body, question)
+local function Begin(title, body, question, demo)
 	if not dialog then
 		dialog = ns.NewWindow("CarefreeBagMaterials", nil, 440, 300, 0.96)
 		dialog:SetPoint("CENTER")
@@ -149,7 +149,13 @@ local function Begin(title, body, question)
 		row:Hide()
 		if key:match("^check") then row.label:Hide() end
 	end
-	dialog.question, dialog.character = question, ns.CharEntry()
+	if demo then
+		title = "|cff66ccffTEST " .. demo.step .. "/4|r  " .. title
+		dialog.question, dialog.character = nil, nil
+	else
+		dialog.question, dialog.character = question, ns.CharEntry()
+	end
+	dialog.demo = demo
 	if dialog.help then dialog.help:Hide() end
 	dialog.details = nil
 	dialog.y, dialog.n = 24, 0
@@ -190,9 +196,9 @@ function ns.CloseMaterials()
 	if dialog then dialog:Hide() end
 end
 
-function ns.EditAlt(cat, role)
+function ns.EditAlt(cat, role, demo)
 	role = role or (cat and cat.greenRole and "greenRole" or "materialRole")
-	local row = Begin(T("Choose your alt"), T("Which character should receive these items?"), not cat and role or nil)
+	local row = Begin(T("Choose your alt"), T("Which character should receive these items?"), not cat and role or nil, demo)
 	local to = cat and ns.MailRecipient(cat.key) or ""
 	local mode = cat and ns.MailMode(cat.key) or "manual"
 	local attach, send, selectAlt
@@ -206,11 +212,13 @@ function ns.EditAlt(cat, role)
 	end
 	selectAlt = row("button", "", function(b)
 		local list = {}
-		for _, value in ipairs(ns.RecipientNames()) do
+		for _, value in ipairs(demo and { "Thrall Frostwolf", "Jaina Proudmoore" } or ns.RecipientNames()) do
 			local name = value
 			list[#list + 1] = { text = name, fn = function() Select(name) end }
 		end
-		list[#list + 1] = { text = T("Enter name") .. "...", fn = function() ns.EnterRecipient(b, to, Select) end }
+		if not demo then
+			list[#list + 1] = { text = T("Enter name") .. "...", fn = function() ns.EnterRecipient(b, to, Select) end }
+		end
 		ns.ChoiceMenu(b, T("Select character"), list)
 	end)
 	Select(to)
@@ -225,6 +233,7 @@ function ns.EditAlt(cat, role)
 	send:SetChecked(mode == "send")
 	row("body", T("Auto send also enables auto attach."))
 	row("button", T("Save"), function()
+		if demo then return demo.next() end
 		if to == "" or ns.SameName(to, ns.MyFullName()) then return end
 		if cat and ns.CatByKey(cat.key) ~= cat then return end
 		local title = T("Mail to Alt")
@@ -236,7 +245,7 @@ function ns.EditAlt(cat, role)
 		ns.SetMailMode(c.key, send:GetChecked() and "send" or attach:GetChecked() and "attach" or "manual")
 		Done()
 	end)
-	row("button", T("Cancel"), ns.CloseMaterials)
+	row("button", T("Cancel"), demo and demo.show or ns.CloseMaterials)
 end
 
 -- De uitleg staat naast de vraag. De knoppen blijven bij Shift op hun plaats.
@@ -281,9 +290,9 @@ local function Icon(name)
 	return "|TInterface\\Icons\\" .. name .. ":16:16:0:0:64:64:5:59:5:59|t "
 end
 
-local function Footer(row, details, other)
-	row("button", Icon("INV_Misc_Bag_08") .. T("Leave uncategorized"), other)
-	row("button", Icon("INV_Misc_PocketWatch_01") .. T("Decide later"), ns.CloseMaterials)
+local function Footer(row, details, other, demo)
+	row("button", Icon("INV_Misc_Bag_08") .. T("Leave uncategorized"), demo and demo.next or other)
+	row("button", Icon("INV_Misc_PocketWatch_01") .. T("Decide later"), demo and demo.next or ns.CloseMaterials)
 	row("body", "|cffffd100" .. T("Hold Shift for more information.") .. "|r")
 	row("body", T("Drag an item to another group at any time. CarefreeBag will remember your choice."))
 	details[#details + 1] = Explain(T("Leave uncategorized"), T("Keep these items in Other until you decide where they belong."))
@@ -299,9 +308,9 @@ local function Other(ch, key)
 	Done()
 end
 
-local function AskProfession(ch, id, name)
-	ns.Log("profession choice: " .. name)
-	local row = Begin(T("You learned %s!"):format(name), T("Where would you like to keep your %s materials?"):format(name), id)
+local function AskProfession(ch, id, name, demo)
+	if not demo then ns.Log("profession choice: " .. name) end
+	local row = Begin(T("You learned %s!"):format(name), T("Where would you like to keep your %s materials?"):format(name), id, demo)
 	local function Choose(c)
 		if not known or not known[id] or ns.CharEntry() ~= ch or not c or ns.CatByKey(c.key) ~= c then return end
 		c.professions = c.professions or {}
@@ -309,23 +318,25 @@ local function AskProfession(ch, id, name)
 		ns.Log("profession " .. id .. ": " .. c.key)
 		Done()
 	end
-	row("button", Icon("INV_Misc_Note_01") .. T("Create a new group"), function() Choose(NewGroup(name)) end)
+	row("button", Icon("INV_Misc_Note_01") .. T("Create a new group"), demo and demo.next or function() Choose(NewGroup(name)) end)
 	row("button", Icon("INV_Misc_Bag_10_Blue") .. T("Use an existing group"), function(b)
 		local choices = {}
 		for _, cat in ipairs(ch.cats) do
 			local c = cat
-			choices[#choices + 1] = { text = c.name, fn = function() Choose(c) end }
+			choices[#choices + 1] = { text = c.name, fn = demo and demo.next or function() Choose(c) end }
 		end
 		ns.ChoiceMenu(b, name, choices)
 	end)
 	Footer(row, {
 		Explain(T("Create a new group"), T("Create a separate group for your %s materials."):format(name)),
 		Explain(T("Use an existing group"), T("Choose a group you already have. You can even keep materials from multiple professions together.")),
-	}, function() Other(ch, id) end)
+	}, function() Other(ch, id) end, demo)
 end
 
-local function AskDestination(ch, role, count)
+local function AskDestination(ch, role, count, demo)
 	local green = role == "greenRole"
+	local hasJobs = known and next(known)
+	if demo then hasJobs = demo.step ~= 1 end
 	local title, body
 	local details = {}
 	if green then
@@ -333,7 +344,7 @@ local function AskDestination(ch, role, count)
 		body = count == 1 and T("You have 1 green Bind on Equip (BoE) item. Where would you like to keep it?")
 			or T("You have %d green Bind on Equip (BoE) items. Where would you like to keep them?"):format(count)
 		details[1] = Explain(T("What does BoE mean?"), T("Bind on Equip items can be traded or sold until you equip them."))
-	elseif next(known) then
+	elseif hasJobs then
 		title = T("Where should your extra materials go?")
 		body = count == 1 and T("You have 1 tradeable material that isn't used by your professions. Where would you like to keep it?")
 			or T("You have %d tradeable materials that aren't used by your professions. Where would you like to keep them?"):format(count)
@@ -341,10 +352,10 @@ local function AskDestination(ch, role, count)
 		title = T("Where should your materials go?")
 		body = T("You haven't learned any professions yet. Where would you like to keep your tradeable crafting materials?")
 	end
-	ns.Log(role .. " choice: " .. count)
-	local row = Begin(title, body, role)
-	local suffix = not green and not next(known) and (" (" .. count .. ")") or ""
-	row("button", Icon("INV_Misc_Coin_01") .. T("Sell on the AH") .. suffix, function()
+	if not demo then ns.Log(role .. " choice: " .. count) end
+	local row = Begin(title, body, role, demo)
+	local suffix = not green and not hasJobs and (" (" .. count .. ")") or ""
+	row("button", Icon("INV_Misc_Coin_01") .. T("Sell on the AH") .. suffix, demo and demo.next or function()
 		local c
 		for _, cat in ipairs(ch.cats) do
 			if (cat.materialRole == "ah" or cat.greenRole == "ah") and (cat.mailTo or "") == "" then c = cat; break end
@@ -352,20 +363,39 @@ local function AskDestination(ch, role, count)
 		c = c or NewGroup(T("Sell on the AH"))
 		if c then c[role] = "ah"; Done() end
 	end)
-	row("button", Icon("INV_Letter_15") .. T("Mail to Alt") .. suffix, function() ns.EditAlt(nil, role) end)
+	row("button", Icon("INV_Letter_15") .. T("Mail to Alt") .. suffix, function() ns.EditAlt(nil, role, demo) end)
 	details[#details + 1] = Explain(T("Sell on the AH"), T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."))
 	details[#details + 1] = Explain(T("Mail to Alt"), T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"))
-	if not green and not next(known) then
+	if not green and not hasJobs then
 		details[#details + 1] = T("When you learn a profession, CarefreeBag will help you organize the materials you need.")
 	end
-	Footer(row, details, function() Other(ch, role) end)
+	Footer(row, details, function() Other(ch, role) end, demo)
+end
+
+-- /cfb test gebruikt dezelfde vensters met losse voorbeeldgegevens. Geen
+-- wisseling van profiel, opgeslagen keuzes, uitstel of posttoestemming.
+function ns.TestMaterials()
+	local demo = { step = 1 }
+	local sample = { cats = { { name = T("Professions") }, { name = T("Gear") } } }
+	function demo.show()
+		if demo.step == 1 then AskDestination(sample, "materialRole", 12, demo)
+		elseif demo.step == 2 then AskProfession(sample, 164, "Blacksmithing", demo)
+		elseif demo.step == 3 then AskDestination(sample, "materialRole", 8, demo)
+		elseif demo.step == 4 then AskDestination(sample, "greenRole", 5, demo)
+		else ns.CloseMaterials() end
+	end
+	function demo.next()
+		demo.step = demo.step + 1
+		demo.show()
+	end
+	demo.show()
 end
 
 local function Check()
 	if not ns.main or not ns.main:IsShown() or ns.viewKey or InCombatLockdown() or
 		(dialog and dialog:IsShown()) or ns.mail.busy or (MailFrame and MailFrame:IsShown()) then return end
 	local ch = ns.CharEntry()
-	if not ch or ns.charKeyUnsure then return end
+	if not ch or not ns.UniqueCharacter() then return end
 	for id, name in pairs(known or {}) do
 		local answered = later[id] or (ch.skipProfession and ch.skipProfession[id])
 			or (ch.uncategorized and ch.uncategorized[id])
@@ -418,6 +448,7 @@ ns.OnEvent("SKILL_LINES_CHANGED", "professions", function()
 	local old = lastStatus
 	Update()
 	if old ~= lastStatus then
+		if dialog and dialog:IsShown() and dialog.demo then return end
 		if dialog then dialog.question = nil end
 		ns.CloseMaterials()
 		ns.Refresh()

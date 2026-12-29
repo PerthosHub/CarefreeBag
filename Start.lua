@@ -163,6 +163,8 @@ SlashCmdList["CAREFREEBAG"] = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "show" or msg == "tassen" then
 		ShowMain()
+	elseif msg == "test" then
+		ns.TestMaterials()
 	elseif msg == "minimap" then
 		ns.DB.hideMinimap = not ns.DB.hideMinimap
 		if CarefreeBagMinimapButton then CarefreeBagMinimapButton:SetShown(not ns.DB.hideMinimap) end
