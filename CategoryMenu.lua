@@ -102,8 +102,8 @@ function ns.CategoryMenu(anchor, sec)
 			checked = ns.BankAuto, fn = function() ns.SetBankAuto(not ns.BankAuto()); Refresh() end }
 	elseif key == "boe" or ns.CatByKey(key) then
 		local cat = ns.CatByKey(key)
-		if cat and cat.materialRole == "bank" then
-			list[#list + 1] = { text = T("Choose your bank alt"), fn = function() ns.EditBankAlt(cat) end }
+		if cat and (cat.materialRole == "bank" or cat.greenRole == "bank") then
+			list[#list + 1] = { text = T("Choose your alt"), fn = function() ns.EditAlt(cat) end }
 		end
 		local to = ns.MailRecipient(key)
 		list[#list + 1] = { divider = true, text = T("Mail to") .. "  " .. (to ~= "" and to or T("no mail")) .. "  >",

@@ -66,70 +66,38 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 ### 1c · Professions en Sell on AH
 
-**Goedgekeurde Engelse teksten · 28 december 2026**
+**Goedgekeurde keuzes · 29 december 2026**
 
-Johan heeft de vier teksten hieronder goedgekeurd. Leg nieuwe of gewijzigde teksten vóór de bouw opnieuw voor. Gebruik in het tweede venster de naam van het geleerde beroep.
+| Vraag | Keuzes naast Leave uncategorized en Decide later |
+|---|---|
+| Where should your extra materials go? | Sell on the AH · Mail to Alt |
+| What about your green gear? | Sell on the AH · Mail to Alt |
+| Where should your materials go? | Sell on the AH · Mail to Alt |
+| You learned Blacksmithing! | Create a new group · Use an existing group |
 
-**1. Geen beroepen**
-
-> **Where should your materials go?**
->
-> You haven't learned any professions yet. Where would you like to keep your tradeable crafting materials?
->
-> 🪙 **Sell on the AH**<br>
-> 📬 **Mail to Bank Alt**
->
-> *This is just a suggestion. Drag an item to another group at any time and CarefreeBag will remember your choice.*
-
-**2. Nieuw beroep**
-
-> **You learned Blacksmithing!**
->
-> Where would you like to keep your Blacksmithing materials?
->
-> 🆕 **Create a new group**<br>
-> 📂 **Use an existing group**<br>
-> **Do nothing**
->
-> *This is just a suggestion. Drag an item to another group at any time and CarefreeBag will remember your choice.*
-
-**3. Bankalt en postinstellingen**
-
-> **Choose your bank alt**
->
-> Which character should receive these materials?
->
-> **[ Select character ▼ ]**
->
-> When you open your mailbox:
->
-> ☐ **Automatically attach items**<br>
-> ☐ **Automatically send mail**
->
-> *Auto send also enables auto attach.*
->
-> **[ Save ] [ Cancel ]**
-
-**4. Eenmalige chatmelding bij de eerste handmatige groepskeuze per karakter**
-
-> **CarefreeBag:** Got it! I'll remember where you want this item.
+- Gebruik de beroepsnaam van het karakter. Toon het aantal bij materialen en groene BoE's.
+- Alle vier tonen *Hold Shift for more information.* Houd Shift ingedrukt voor uitleg naast het venster. De uitleg over slepen blijft zichtbaar.
+- *Leave uncategorized* onthoudt Other. *Decide later*, het kruisje en Escape stellen alleen die vraag uit tot de tas na de volgende login opengaat. Een zonewissel of UI-reload telt niet.
+- *Choose your alt* gebruikt Select character, Automatically attach items, Automatically send mail, Save en Cancel. Nieuwe ontvangers beginnen handmatig.
+- Eenmalige chatmelding per karakter bij de eerste handmatige groepskeuze: *Got it! I'll remember where you want this item.*
+- De volledige Engelse teksten staan in `Materials.lua` en `BagWindow.lua`. Leg nieuwe of gewijzigde teksten vóór de bouw voor.
 
 **Voorrang goedgekeurd op 29 december** · Eerst de eigen indeling, dan bescherming van questitems en mogelijke upgrades, dan bestaande BoE- en postregels, dan gekozen beroepsgroepen en ten slotte overige geschikte materialen. Bij twijfel blijft de bestaande indeling gelden.
 
 **Bouw en controle**
 
-Scenario 51 controleert de keuzes met nagebootste beroepsgegevens. De eerste selectie gebruikt bekende witte materialen uit Classic. Zonder beroepen kies je AH of bankalt. Na het leren van een beroep blijft die bestemming gelden voor de overige materialen. Voor wie al beroepen heeft zonder eerdere bestemming en voor groene BoE's staan de aanvullende teksten nog open. Gear en BoE blijven voorlopig ongewijzigd.
+Scenario’s 51 en 52 controleren de vier vragen met nagebootste gegevens. De selectie gebruikt bekende witte materialen uit Classic. Alleen groen pantser en toverstaven die de klasse ook later niet kan gebruiken komen in aanmerking. Bestaande postregels blijven voorgaan. Controleer de vensters, Shift en uitstel ook in Forever.
 
 - [x] Hergebruik de bestaande chatmelding en de opgeslagen status per karakter. Toon de melding na een update niet opnieuw aan spelers die haar al hebben gezien.
-- [ ] Test een andere ontvanger kiezen en annuleren. De oude ontvanger en poststand blijven behouden. Na opslaan met een nieuwe ontvanger mag automatisch verzenden alleen aanstaan als de speler dat voor die ontvanger heeft aangevinkt.
-- [ ] Vraag een speler zonder beroepen waar geschikte materialen thuishoren. Bied alleen Sell on the AH en Mail to Bank Alt aan. Onderscheid een karakter zonder beroepen van ontbrekende beroepsgegevens.
-- [ ] Laat de speler bij Mail to Bank Alt een ontvanger kiezen en toon twee vinkjes voor automatisch bijvoegen en automatisch verzenden. Verzenden aanvinken zet ook bijvoegen aan. Bijvoegen uitzetten zet ook verzenden uit. Alleen verzenden uitzetten laat bijvoegen aan. Gebruik de bestaande drie poststanden per groep. Begin bij een nieuwe ontvanger met beide vinkjes uit.
-- [ ] Maak bij elk voorstel duidelijk dat het een voorzet is. Als de speler een item naar een andere groep sleept, onthoudt CarefreeBag die voorkeur voor dat item op dit karakter. Latere voorstellen respecteren die keuze.
-- [ ] Gebruik alleen de bekende beroepen van het huidige karakter. Bij ontbrekende informatie blijft de algemene indeling bruikbaar. Beroepen van alts tellen niet mee bij het indelen of bij Sell on AH. Geef hierover ook geen tips.
-- [ ] Vraag bij het leren van een nieuw beroep één keer of de speler een nieuwe categorie wil maken, een bestaande categorie wil kiezen of niets wil doen (Do nothing). Vraag dit niet bij een hoger niveau in hetzelfde beroep.
-- [ ] Test de keuzes van de speler met Mining en Skinning samen in Gathering, Mining en Blacksmithing in aparte groepen en Enchanting in een eigen groep. Laat de speler zelf bepalen welke BoE's naar een enchanter gaan.
-- [ ] Selecteer voor Sell on AH alleen herkenbare verhandelbare witte materialen die niet bij de eigen professions horen. Bescherm o.a. questitems, gebonden spullen, eten, gereedschap en Hearthstone. Bij twijfel geen AH-advies.
-- [ ] Bied een keuze voor groene BoE's. Toon bij de eerste voorselectie het aantal voorgestelde items en hoe verslepen de indeling leert. Sell on AH is een indeling. Er volgt geen verkoop of verzending zonder eigen keuze.
+- [x] Test een andere ontvanger kiezen en annuleren. De oude ontvanger en poststand blijven behouden. Na opslaan met een nieuwe ontvanger mag automatisch verzenden alleen aanstaan als de speler dat voor die ontvanger heeft aangevinkt.
+- [x] Vraag een speler zonder beroepen waar geschikte materialen thuishoren. Bied Sell on the AH, Mail to Alt, Leave uncategorized en Decide later aan. Onderscheid een karakter zonder beroepen van ontbrekende beroepsgegevens.
+- [x] Laat de speler bij Mail to Alt een ontvanger kiezen en toon twee vinkjes voor automatisch bijvoegen en automatisch verzenden. Verzenden aanvinken zet ook bijvoegen aan. Bijvoegen uitzetten zet ook verzenden uit. Alleen verzenden uitzetten laat bijvoegen aan. Gebruik de bestaande drie poststanden per groep. Begin bij een nieuwe ontvanger met beide vinkjes uit.
+- [x] Maak bij elk voorstel duidelijk dat het een voorzet is. Als de speler een item naar een andere groep sleept, onthoudt CarefreeBag die voorkeur voor dat item op dit karakter. Latere voorstellen respecteren die keuze.
+- [x] Gebruik alleen de bekende beroepen van het huidige karakter. Bij ontbrekende informatie blijft de algemene indeling bruikbaar. Beroepen van alts tellen niet mee bij het indelen of bij Sell on AH. Geef hierover ook geen tips.
+- [x] Vraag bij het leren van een nieuw beroep één keer of de speler een nieuwe categorie wil maken, een bestaande categorie wil kiezen voor Other kiest of de keuze uitstelt. Vraag dit niet bij een hoger niveau in hetzelfde beroep.
+- [x] Test de keuzes van de speler met Mining en Skinning samen in Gathering, Mining en Blacksmithing in aparte groepen en Enchanting in een eigen groep. Laat de speler zelf bepalen welke BoE's naar een enchanter gaan.
+- [x] Selecteer voor Sell on AH alleen herkenbare verhandelbare witte materialen die niet bij de eigen professions horen. Bescherm o.a. questitems, gebonden spullen, eten, gereedschap en Hearthstone. Bij twijfel geen AH-advies.
+- [x] Bied een keuze voor groene BoE's. Toon bij de eerste voorselectie het aantal voorgestelde items en hoe verslepen de indeling leert. Sell on AH is een indeling. Er volgt geen verkoop of verzending zonder eigen keuze.
 - [x] Bepaal de voorrang bij overlap met Gear en BoE, mogelijke upgrades, onbekende professions en bestaande mailregels. Test dat suggesties nooit onbedoeld een automatische actie starten.
 
 ### 1d · Nieuwe alts
