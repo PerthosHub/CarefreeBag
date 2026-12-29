@@ -48,6 +48,16 @@ CarefreeBagBankButton:Fire("OnClick"); RunTimers()
 check(CarefreeBagViewer:IsShown() and CarefreeBagViewer.part == "bank" and CarefreeBagViewer.key == "Thrall Stormrage-", "standaard: bank van jezelf")
 local viewer = CarefreeBagViewer
 check(viewer.character.text:find("Thrall Stormrage") and viewer.tabs.bank:IsShown(), "eigen naam en bank")
+local chars = CarefreeBagDB.chars
+chars["Jaina-East"] = { snap = {name = "Jaina"} }
+chars["Jaina-West"] = { snap = {name = "Jaina"} }
+viewer.character:Fire("OnClick")
+check(MENU[2].text:find("Jaina-East",1,true) and MENU[3].text:find("Jaina-West",1,true), "realm onderscheidt gelijknamige alts")
+MENU[2].fn()
+check(viewer.character.text:find("Jaina-East",1,true), "realm ook in de geselecteerde naam")
+chars["Jaina-East"], chars["Jaina-West"] = nil, nil
+CFB_NS.ViewRefresh()
+check(viewer.key == CFB_NS.charKey and viewer.part == "bank", "vervallen karaktersleutel herstelt eigen bank")
 check(not CarefreeBagViewer.tabs.bags:IsShown(), "bij jezelf geen knop Tassen (die staan al open)")
 viewer.character:Fire("OnClick")
 check(#MENU == 2 and MENU[1].text:find("Thrall Stormrage") and MENU[2].text:find("Thrall Frostwolf"), "karakterkeuze, zelf eerst")

@@ -41,11 +41,16 @@ end
 
 -- Karakters om uit te kiezen: jijzelf eerst, daarna de rest op naam.
 local function ViewChars()
-	local list = {}
+	local list, counts = {}, {}
 	for key, ch in pairs(ns.DB.chars or {}) do
 		if not ch.legacy and (key == ns.charKey or ch.snap) and not ns.StaleKey(key) then
-			list[#list + 1] = { key = key, name = (ch.snap and ch.snap.name) or MyFullName() or key }
+			local name = (ch.snap and ch.snap.name) or (key == ns.charKey and MyFullName()) or key
+			counts[name] = (counts[name] or 0) + 1
+			list[#list + 1] = { key = key, name = name }
 		end
+	end
+	for _, c in ipairs(list) do
+		if counts[c.name] > 1 and c.key:sub(-1) ~= "-" then c.name = c.key end
 	end
 	table.sort(list, function(a, b)
 		if (a.key == ns.charKey) ~= (b.key == ns.charKey) then return a.key == ns.charKey end
@@ -186,7 +191,8 @@ end
 
 ---------------------------------------------------------------------------
 local function ClassInfo(key)
-	local snap = ns.DB.chars[key].snap
+	local ch = ns.DB.chars[key]
+	local snap = ch and ch.snap
 	local class = snap and snap.class or (key == ns.charKey and UnitClass and select(2, UnitClass("player")))
 	return class, class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
 end
@@ -280,7 +286,8 @@ function ViewLayout()
 	for _, t in ipairs(viewTiles) do t:Hide() end
 	for _, h in ipairs(viewHeads) do h:Hide(); h.toggle:Hide() end
 	-- Standaard: de bank van het karakter waarmee je speelt.
-	viewer.key = viewer.key or ns.charKey
+	-- De tijdelijke sleutel zonder realm kan zijn vervangen terwijl het paneel open stond.
+	if not ns.DB.chars[viewer.key] then viewer.key, viewer.part = ns.charKey, "bank" end
 	viewer.part = viewer.part or "bank"
 	-- Je eigen tassen staan al rechts open: bij jezelf alleen de bank.
 	if viewer.key == ns.charKey then viewer.part = "bank" end
@@ -289,7 +296,9 @@ function ViewLayout()
 	local choice = { key = viewer.key, part = viewer.part }
 	local ch = ns.DB.chars[choice.key]
 	local me = choice.key == ns.charKey
-	local who = (ch and ch.snap and ch.snap.name) or (me and MyFullName()) or choice.key
+	local chars = ViewChars()
+	local who = choice.key
+	for _, c in ipairs(chars) do if c.key == choice.key then who = c.name; break end end
 	viewer.character:SetDefaultText(CharacterLabel(choice.key, who))
 	if viewer.character.GenerateMenu then viewer.character:GenerateMenu() end
 	local stateKey = choice.key .. ":" .. choice.part
@@ -453,7 +462,7 @@ function ViewLayout()
 		end
 	end
 	local total = 0
-	for _, c in ipairs(ViewChars()) do total = total + (CharMoney(c.key) or 0) end
+	for _, c in ipairs(chars) do total = total + (CharMoney(c.key) or 0) end
 	viewer.goldText = Money(total)
 	viewer.gold.label:SetText(viewer.goldText)
 	viewer.gold:SetWidth((viewer.gold.label:GetStringWidth() or 120) + 8)

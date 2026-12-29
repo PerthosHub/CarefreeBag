@@ -10,7 +10,7 @@ Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verd
 
 | Stap | Wat de speler merkt | Tegelijk op de addonpagina |
 |---|---|---|
-| 1a | Alleen gevulde groepen, ook onderaan | P1 · Eerste indruk en voor/na-opname |
+| 1a | Lege groepen subtiel tonen en uitklappen verduidelijken (vervolg gepland) | P1 · Eerste indruk en voor/na-opname |
 | 1b–1d | Passende indeling vanaf de eerste B, ook op een alt | P2 · Eén keer slepen en opnieuw looten |
 | 2 | Rust bij een volle tas en controle bij de vendor | P3 · Loot vergelijken en rommel verkopen |
 | 3 | Zelf ontdekken, hulp op het juiste moment | P4 · Verbergen, inklappen en voorraad beheren |
@@ -22,7 +22,18 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 ## 1 · De eerste vijf minuten
 
-### 1a · Geen lege categorieën in beeld
+### 1a · Vervolg na 1.27.0 · Categorieën zichtbaar en herkenbaar houden
+
+De nieuwe wens vervangt het automatisch verbergen van lege categorieën uit de oorspronkelijke stap 1a.
+
+- [ ] Klik op een ingeklapt categorie-icoon om de groep uit te klappen. Houd de onderrand van het tasvenster op zijn plek en laat het venster naar boven groeien.
+- [ ] Laat de zojuist uitgeklapte categorie kort oplichten of laat een gouden rand om die groep knipperen.
+- [ ] Toon ook lege categorieën op hun eigen plek, gedimd maar herkenbaar. Houd de gekozen in- of uitgeklapte stand vast als het laatste item verdwijnt, bijvoorbeeld bij het wisselen van uitrustingsset.
+- [ ] Laat de speler een categorie expliciet verbergen. Toon die alleen tijdens het slepen als bestemming. Verberg haar weer na neerzetten of annuleren.
+- [ ] Zet het categorie-icoon vóór de titel. Toon het minnetje en het sorteericoon alleen zolang de muis boven de categorieregel staat. Houd beide knoppen bereikbaar zonder dat de titel verspringt.
+- [ ] Controleer in Forever met een uitrustingswissel, een volle tas en een smal venster. Test ook slepen naar een verborgen groep en annuleren.
+
+#### Oorspronkelijke stap 1a · Geen lege categorieën in beeld
 
 - [x] Leg eerst vast wat een nieuw en een bestaand character nu zien in de nagebootste WoW-API.
 - [ ] Maak met dezelfde inventaris een opname van de standaardtassen en CarefreeBag in WoW Forever voor P1.

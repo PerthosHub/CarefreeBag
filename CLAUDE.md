@@ -77,7 +77,9 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.26.0 · Stap 1c (2026-12-29)** · Johan keurde de uitlijning goed. Forever toonde Mining en Skinning en registreerde uitstel voor Skinning. Controleer tijdens het spelen de vraag na opnieuw inloggen, vriendensuggesties en de indeling van materialen en groene BoE’s. `/cfb test` toont alle vier vragen zonder antwoorden te bewaren. Tests 24 en 51–53. Details in `GESCHIEDENIS.md`.
+- **1.27.0 · Bank en alts** · Controleer in Forever na `/reload` de karakterkeuze, de goudtooltip, bankgroepen, gedimde plusvakjes en slepen aan de categorietitel. Open de bank met een onbeantwoorde beroepsvraag. Er hoort geen vraag te verschijnen. Lokaal 61 testruns geslaagd.
+- **Todo na 1.27.0** · Zie [stap 1a](.github/PLAN.md) voor de nieuwe wensen rond uitklappen, lege en verborgen groepen, categorie-iconen en knoppen bij aanwijzen.
+- **Speltest 1c** · Controleer na opnieuw inloggen de beroepsvraag, vriendensuggesties en indeling van materialen en groene BoE’s. `/cfb test` toont de vier vragen zonder antwoorden te bewaren.
 - **Volgende stap 1d** · Bespreek eerst welke instellingen nieuwe alts mogen overnemen, vooral post en automatische acties. Zie [het plan](.github/PLAN.md).
 - **1a en 1b** · Lege groepen verdwijnen. Bij slepen komen ze als tijdelijke iconen na de gevulde iconen. Aanwijzen toont goud en de naam. Rechtsklik is vindbaar bij titel en icoon. De eerste groepskeuze geeft één chatregel per karakter. De laatste keuze is in Forever opgeslagen.
 - **Geparkeerd** · Plusknop, resterende speltests 1a en 1b en P1-opnames. Controleer later in Forever de inhoud onder het icoon, snel wisselen, de uitleg bij rechtsklik in een smal venster en de eerste chatmelding. Controleer de regels `category popup open/close` in het lokale log.
