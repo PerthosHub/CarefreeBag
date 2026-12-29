@@ -826,6 +826,7 @@ ns.ToggleConfig = function()
 	if config:IsShown() then config:Hide(); return end
 	if ns.DB.enabled and ns.main and not ns.main:IsShown() then ShowMain() end
 	-- Bankpaneel en opties zitten op dezelfde plek: één tegelijk.
+	ns.CloseMaterials()
 	if ns.HideViewer then ns.HideViewer() end
 	ns.PlaceConfig()
 	config:Show()

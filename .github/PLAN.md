@@ -62,7 +62,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
-**Volgende actie** · Controleer in Forever met `/cfb test` de compacte knoppen en de uitleg bij aanwijzen. Kies in TEST 2/4 *Use an existing group*. De test toont je eigen groepsiconen en tasinhoud en slaat geen keuzes op.
+**Volgende actie** · Controleer in Forever met `/cfb test` de plaats naast de tas, de uitlijning en *Mail to Alt*. Typ een deel van een naam en test het voorbeeld van de drie poststanden. De test gebruikt de gewone tas en bewaart geen voorbeeldkeuzes.
 
 ### 1c · Professions en Sell on AH
 
@@ -75,11 +75,12 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 | Where should your materials go? | Sell on the AH · Mail to Alt |
 | You learned Blacksmithing! | Create a new group · Use an existing group |
 
-- Gebruik de beroepsnaam van het karakter. Toon het aantal bij materialen en groene BoE's.
-- Alle vier tonen alleen uitleg bij de knop onder de muis. Shift doet hier niets. Onderaan staat *Changed your mind? Just drag the item. I'll remember.*
+- Gebruik de beroepsnaam van het karakter. De eerste vraag is voor een karakter zonder hoofdberoepen met herkenbare materialen zonder bestemming. Hier geen voorbeeldgetal. Het aantal blijft bij overige materialen en groene BoE's.
+- De vier vragen zitten tijdelijk naast de tas. Het pijltje wisselt van kant zonder de voorkeur voor bank en opties te wijzigen. Iconen en tekst staan links op de knoppen. Alleen de aangewezen knop toont uitleg. Onderaan staat *Not sure? Don’t worry. Drag an item where you want it, and I’ll remember.*
 - De knoppen zijn even breed en volgen de langste tekst. Bij bestaande groepen staat het icoon uit de tas. Aanwijzen toont maximaal drie verschillende voorwerpen uit die groep of *Empty*. Met *Back* keer je terug zonder een groep te kiezen.
 - *Leave uncategorized* onthoudt Other. *Decide later*, het kruisje en Escape stellen alleen die vraag uit tot de tas na de volgende login opengaat. Een zonewissel of UI-reload telt niet.
-- *Choose your alt* gebruikt Select character, Automatically attach items, Automatically send mail, Save en Cancel. Nieuwe ontvangers beginnen handmatig.
+- *Choose your alt* laat de speler typen of een ontvanger kiezen uit eigen karakters en WoW-vrienden. Nieuwe ontvangers beginnen handmatig. Het voorbeeld gebruikt de aanduiding uit de tas (envelop voor bijvoegen, Auto en envelop voor versturen). De uitleg over beide vinkjes staat bij automatisch versturen.
+- Ook vanaf level 50 blijven draagbare groene items op hun plek. Een levelgrens is geen bewijs dat een item geen verbetering is. De nieuwe vraag betreft alleen herkende onbruikbare uitrusting.
 - Eenmalige chatmelding per karakter bij de eerste handmatige groepskeuze: *Got it! I'll remember where you want this item.*
 - De volledige Engelse teksten staan in `Materials.lua` en `BagWindow.lua`. Leg nieuwe of gewijzigde teksten vóór de bouw voor.
 

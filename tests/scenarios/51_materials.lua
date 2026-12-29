@@ -39,10 +39,10 @@ choose()
 check(visible(), "bevestigd geen beroepen")
 ns.DB.chars["Thrall Stormrage-"] = { snap = { name = "Thrall Stormrage" } }
 ns.DB.chars["Jaina Frostwolf-"] = { snap = { name = "Jaina Frostwolf" } }
-button("Mail to Alt (8)")
-button("Select character"); pick("Thrall Stormrage")
+button("Mail to Alt")
+CarefreeBagMaterials.pick:Fire("OnClick"); pick("Thrall Stormrage")
 local rows = CarefreeBagMaterials.rows
-local a, s = rows.check5, rows.check6
+local a, s = rows.check4, rows.check5
 local function toggle(b) b:SetChecked(not b:GetChecked()); b:Fire("OnClick") end
 check(not a:GetChecked() and not s:GetChecked(), "nieuw adres handmatig")
 toggle(s); toggle(s)
@@ -52,9 +52,9 @@ check(not s:GetChecked(), "bijvoegen uit stopt verzenden")
 toggle(s); button("Save")
 local bank = ns.CatByKey(sec(1))
 check(bank.materialRole == "bank" and ns.MailMode(bank.key) == "send" and ns.MailTarget(item(1)), "expliciete toestemming voor bankalt")
-ns.EditAlt(bank); button("Thrall"); pick("Jaina Frostwolf"); button("Cancel")
+ns.EditAlt(bank); CarefreeBagMaterials.pick:Fire("OnClick"); pick("Jaina Frostwolf"); button("Cancel")
 check(ns.MailRecipient(bank.key) == "Thrall Stormrage" and ns.MailMode(bank.key) == "send", "annuleren behoudt adres en toestemming")
-ns.EditAlt(bank); button("Thrall"); pick("Jaina Frostwolf"); button("Save")
+ns.EditAlt(bank); CarefreeBagMaterials.pick:Fire("OnClick"); pick("Jaina Frostwolf"); button("Save")
 check(ns.MailMode(bank.key) == "manual", "geen toestemming overgenomen")
 check(sec(5) == "prof" and sec(6) == "prof", "Hearthstone en onbekend blijven staan")
 function GetNumQuestLogEntries() return 1 end

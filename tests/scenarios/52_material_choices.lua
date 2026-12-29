@@ -77,7 +77,7 @@ click("Decide later")
 ns.main:Hide(); open(); check(not visible(), "BoE ook uitstelbaar")
 login(false); open()
 ns.DB.chars["Thrall Stormrage-"] = { snap = { name="Thrall Stormrage" } }
-click("Mail to Alt"); click("Select character")
+click("Mail to Alt"); CarefreeBagMaterials.pick:Fire("OnClick")
 for _, entry in ipairs(MENU) do if entry.text == "Thrall Stormrage" then entry.fn() end end
 click("Save")
 check(ns.CatByKey(sec(3)).greenRole == "bank" and ns.MailMode(sec(3)) == "manual", "eigen postkeuze voor BoE")

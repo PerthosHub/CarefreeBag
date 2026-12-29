@@ -141,13 +141,17 @@ end
 local function Begin(title, body, question, demo, mail)
 	if not dialog then
 		dialog = ns.NewWindow("CarefreeBagMaterials", nil, 440, 300, 0.96)
-		dialog:SetPoint("CENTER")
+		dialog:SetMovable(false)
+		dialog:SetScript("OnDragStart", nil)
+		ns.AddSideArrow(dialog, true)
 		dialog:SetFrameStrata("DIALOG")
 		dialog.rows = {}
 		dialog.measure = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		dialog.measure:Hide()
 		dialog:SetScript("OnHide", function(f)
 			Defer()
+			f.temporarySide = nil
+			if f.input then f.input:ClearFocus(); f.suggestions:Hide() end
 			for _, b in ipairs(f.buttons) do HideTip(b) end
 		end)
 	end
@@ -156,6 +160,12 @@ local function Begin(title, body, question, demo, mail)
 		row:Hide()
 		if key:match("^check") then row.label:Hide() end
 	end
+	if dialog.input then
+		dialog.input:ClearFocus()
+		dialog.input:Hide()
+		dialog.pick:Hide()
+		dialog.suggestions:Hide()
+	end
 	if demo then
 		title = "|cff66ccffTEST " .. demo.step .. "/4|r  " .. title
 		dialog.question, dialog.character = nil, nil
@@ -163,11 +173,12 @@ local function Begin(title, body, question, demo, mail)
 		dialog.question, dialog.character = question, ns.CharEntry()
 	end
 	dialog.demo = demo
-	local width = mail and 380 or 280
+	local width = mail and 302 or 280
 	dialog:SetWidth(width + 56)
 	dialog.buttons = {}
-	local buttonWidth = mail and width or 150
-	dialog.y, dialog.n = 28, 0
+	local buttonWidth = mail and 92 or 150
+	dialog.y, dialog.n = 34, 0
+	ns.DockPanel(dialog)
 	dialog:Show()
 	local function Row(kind, text, click, tip)
 		local f = dialog
@@ -182,7 +193,8 @@ local function Begin(title, body, question, demo, mail)
 				r.label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 				r.label:SetPoint("LEFT", r, "RIGHT", 3, 0)
 			else
-				r = f:CreateFontString(nil, "OVERLAY", kind == "title" and "GameFontNormalLarge" or "GameFontHighlight")
+				local font = kind == "title" and "GameFontNormalLarge" or kind == "hint" and "GameFontHighlightSmall" or "GameFontHighlight"
+				r = f:CreateFontString(nil, "OVERLAY", font)
 			end
 			f.rows[key] = r
 		end
@@ -207,10 +219,33 @@ local function Begin(title, body, question, demo, mail)
 				r:SetScript("OnLeave", HideTip)
 			else
 				r:SetWidth(width)
+				if kind == "hint" then r:SetTextColor(0.76, 0.85, 0.94) end
 			end
 		end
 		r:Show()
-		if kind == "check" then r.label:SetText(text); r.label:Show() else r:SetText(text) end
+		if kind == "check" then
+			r.label:SetText(text)
+			r.label:Show()
+			r:SetHitRectInsets(0, -math.min(width - 24, (r.label:GetStringWidth() or 240) + 6), 0, 0)
+			r:SetScript("OnEnter", tip and function(b)
+				GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+				GameTooltip:AddLine(tip, 1, 1, 1, true)
+				GameTooltip:Show()
+			end or nil)
+			r:SetScript("OnLeave", HideTip)
+			r:SetScript("OnHide", HideTip)
+		else
+			r:SetText(text)
+			if kind == "button" then
+				local label = r:GetFontString()
+				if label then
+					label:ClearAllPoints()
+					label:SetPoint("LEFT", r, "LEFT", 12, 0)
+					label:SetPoint("RIGHT", r, "RIGHT", -12, 0)
+					label:SetJustifyH(text:sub(1,2) == "|T" and "LEFT" or "CENTER")
+				end
+			end
+		end
 		if click then r:SetScript("OnClick", function(b) HideTip(b); click(b) end) end
 		f.y = f.y + (click and 24 or math.max(16, r:GetStringHeight())) + (kind == "button" and 5 or 10)
 		f:SetHeight(f.y + 12)
@@ -225,43 +260,122 @@ function ns.CloseMaterials()
 	if dialog then dialog:Hide() end
 end
 
+-- Eigen karakters eerst, dan WoW-vrienden. Een suggestie is nooit een keuze
+-- totdat de speler erop klikt. Geen Battle.net-accountnamen als postadres.
+local function RecipientOptions()
+	local names, seen = {}, {}
+	local function Add(name)
+		if type(name) ~= "string" or name == "" or ns.SameName(name, ns.MyFullName()) then return end
+		local key = name:lower()
+		if not seen[key] then names[#names + 1], seen[key] = name, true end
+	end
+	for _, name in ipairs(ns.RecipientNames()) do Add(name) end
+	local friends = C_FriendList
+	if friends and friends.GetNumFriends and friends.GetFriendInfoByIndex then
+		local ok, count = pcall(friends.GetNumFriends)
+		if ok and type(count) == "number" then
+			for i = 1, count do
+				local found, info = pcall(friends.GetFriendInfoByIndex, i)
+				if found and type(info) == "table" then Add(info.name) end
+			end
+		end
+	end
+	return names
+end
+
+local function AddressField(f, y, value, change)
+	if not f.input then
+		f.input = ns.NewEdit(f, 248)
+		f.pick = ns.MakeButton(f, "|TInterface\\Buttons\\Arrow-Down-Up:14|t", 30)
+		f.pick:SetPoint("LEFT", f.input, "RIGHT", 8, 0)
+		f.suggestions = CreateFrame("Frame", nil, f)
+		f.suggestions:SetFrameLevel(f:GetFrameLevel() + 20)
+		f.suggestions:SetPoint("TOPLEFT", f.input, "BOTTOMLEFT", -3, -2)
+		f.suggestions:SetSize(258, 104)
+		f.suggestions.rows = {}
+		for i = 1, 4 do
+			local b = ns.MakeButton(f.suggestions, "", 258)
+			b:SetPoint("TOPLEFT", 0, -(i - 1) * 23)
+			f.suggestions.rows[i] = b
+		end
+	end
+	local box, popup = f.input, f.suggestions
+	local names = RecipientOptions()
+	box:ClearAllPoints()
+	box:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -y)
+	box:SetScript("OnTextChanged", nil)
+	box:SetText(value)
+	box:Show()
+	f.pick:Show()
+	local function Select(name)
+		box:SetText(name)
+		change(name)
+		box:ClearFocus()
+		popup:Hide()
+	end
+	local function Update(self, user)
+		local text = self:GetText():match("^%s*(.-)%s*$")
+		change(text)
+		local shown = 0
+		if user and text ~= "" then
+			for _, candidate in ipairs(names) do
+				local name = candidate
+				if name:lower():find(text:lower(), 1, true) then
+					shown = shown + 1
+					local b = popup.rows[shown]
+					b:SetText(name)
+					b:SetScript("OnClick", function() Select(name) end)
+					b:Show()
+					if shown == #popup.rows then break end
+				end
+			end
+		end
+		for i = shown + 1, #popup.rows do popup.rows[i]:Hide() end
+		popup:SetShown(shown > 0)
+	end
+	box:SetScript("OnTextChanged", Update)
+	box:SetScript("OnEnterPressed", function(self) self:ClearFocus(); popup:Hide() end)
+	box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); popup:Hide() end)
+	box:SetScript("OnEditFocusLost", function() popup:Hide() end)
+	f.pick:SetScript("OnClick", function(b)
+		popup:Hide()
+		local list = {}
+		for _, candidate in ipairs(names) do
+			local name = candidate
+			list[#list + 1] = { text = name, fn = function() Select(name) end }
+		end
+		if #list == 0 then box:SetFocus() else ns.ChoiceMenu(b, T("Select character"), list) end
+	end)
+end
+
 function ns.EditAlt(cat, role, demo)
 	role = role or (cat and cat.greenRole and "greenRole" or "materialRole")
 	local row = Begin(T("Choose your alt"), T("Which character should receive these items?"), not cat and role or nil, demo, true)
 	local to = cat and ns.MailRecipient(cat.key) or ""
 	local mode = cat and ns.MailMode(cat.key) or "manual"
-	local attach, send, selectAlt
-	local function Select(name)
-		if name ~= to then
-			to = name
-			attach:SetChecked(false)
-			send:SetChecked(false)
-		end
-		selectAlt:SetText((to ~= "" and to or T("Select character")) .. "  |TInterface\\Buttons\\Arrow-Down-Up:14|t")
+	local attach, send, preview, save
+	local function Refresh()
+		mode = send:GetChecked() and "send" or attach:GetChecked() and "attach" or "manual"
+		local valid = to ~= "" and not ns.SameName(to, ns.MyFullName())
+		save:SetEnabled(valid)
+		preview:SetText(valid and (ns.MailModeLabel(nil, mode) .. "  " .. ns.MailIndicator(mode)) or T("no mail"))
 	end
-	selectAlt = row("button", "", function(b)
-		local list = {}
-		for _, value in ipairs(demo and { "Thrall Frostwolf", "Jaina Proudmoore" } or ns.RecipientNames()) do
-			local name = value
-			list[#list + 1] = { text = name, fn = function() Select(name) end }
-		end
-		if not demo then
-			list[#list + 1] = { text = T("Enter name") .. "...", fn = function() ns.EnterRecipient(b, to, Select) end }
-		end
-		ns.ChoiceMenu(b, T("Select character"), list)
-	end)
-	Select(to)
+	local y = dialog.y
+	dialog.y = y + 34
 	row("body", T("When you open your mailbox:"))
 	attach = row("check", T("Automatically attach items"), function(b)
 		if not b:GetChecked() then send:SetChecked(false) end
+		Refresh()
 	end)
 	send = row("check", T("Automatically send mail"), function(b)
 		if b:GetChecked() then attach:SetChecked(true) end
-	end)
+		Refresh()
+	end, T("Auto send also enables auto attach."))
 	attach:SetChecked(mode ~= "manual")
 	send:SetChecked(mode == "send")
-	row("body", T("Auto send also enables auto attach."))
-	row("button", T("Save"), function()
+	preview = row("hint", T("no mail"))
+	local actionY = dialog.y
+	save = row("button", T("Save"), function()
 		if demo then return demo.next() end
 		if to == "" or ns.SameName(to, ns.MyFullName()) then return end
 		if cat and ns.CatByKey(cat.key) ~= cat then return end
@@ -271,10 +385,24 @@ function ns.EditAlt(cat, role, demo)
 		if not c then return end
 		c[role] = "bank"
 		ns.SetMailRecipient(c.key, to)
-		ns.SetMailMode(c.key, send:GetChecked() and "send" or attach:GetChecked() and "attach" or "manual")
+		ns.SetMailMode(c.key, mode)
 		Done()
 	end)
-	row("button", T("Cancel"), demo and demo.show or ns.CloseMaterials)
+	dialog.y = actionY
+	local cancel = row("button", T("Cancel"), demo and demo.show or ns.CloseMaterials)
+	save:ClearAllPoints()
+	save:SetPoint("TOPRIGHT", dialog, "TOP", -4, -actionY)
+	cancel:ClearAllPoints()
+	cancel:SetPoint("TOPLEFT", dialog, "TOP", 4, -actionY)
+	AddressField(dialog, y, to, function(name)
+		if name ~= to then
+			to = name
+			attach:SetChecked(false)
+			send:SetChecked(false)
+		end
+		Refresh()
+	end)
+	Refresh()
 end
 
 local function Texture(path)
@@ -290,7 +418,8 @@ local function Footer(row, other, demo)
 		T("Keep these items in Other until you decide where they belong."))
 	row("button", Icon("INV_Misc_PocketWatch_01") .. T("Decide later"), demo and demo.next or ns.CloseMaterials,
 		T("CarefreeBag will ask you again the next time you log in and open your bags."))
-	row("body", T("Changed your mind? Just drag the item. I'll remember."))
+	dialog.y = dialog.y + 6
+	row("hint", T("Not sure? Don’t worry. Drag an item where you want it, and I’ll remember."))
 end
 
 -- Lees bij aanwijzen de actuele tas. Meerdere stapels tellen als één voorbeeld.
@@ -360,29 +489,32 @@ local function AskDestination(ch, role, count, demo)
 			or T("You have %d tradeable materials that aren't used by your professions. Where would you like to keep them?"):format(count)
 	else
 		title = T("Where should your materials go?")
-		body = T("You haven't learned any professions yet. Where would you like to keep your tradeable crafting materials?")
+		body = T("You haven’t learned a profession yet. Where should I put the crafting materials you collect?")
 	end
 	if not demo then ns.Log(role .. " choice: " .. count) end
 	if green then title = Texture(ns.CategoryIcon("boe")) .. title end
 	local row = Begin(title, body, role, demo)
-	local suffix = not green and not hasJobs and (" (" .. count .. ")") or ""
+	if green then row("hint", T("These green items can’t be equipped by your class. Gear you can wear stays where it is.")) end
 	local ah = AuctionGroup(ch)
 	local ahIcon = ah and Texture(ns.CategoryIcon(ah.key)) or Icon("INV_Misc_Coin_01")
-	row("button", ahIcon .. T("Sell on the AH") .. suffix, demo and demo.next or function()
+	row("button", ahIcon .. T("Sell on the AH"), demo and demo.next or function()
 		local c = AuctionGroup(ch) or NewGroup(T("Sell on the AH"))
 		if c then c[role] = "ah"; Done() end
 	end, T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."))
-	row("button", Icon("INV_Letter_15") .. T("Mail to Alt") .. suffix, function() ns.EditAlt(nil, role, demo) end,
+	row("button", Icon("INV_Letter_15") .. T("Mail to Alt"), function() ns.EditAlt(nil, role, demo) end,
 		T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"))
 	Footer(row, function() Other(ch, role) end, demo)
 end
 
 -- De test toont de echte groepen en tasinhoud. Alle keuzes gaan naar demo.next.
 function ns.TestMaterials()
+	ns.HideConfig()
+	ns.HideViewer()
+	if not ns.main:IsShown() then ns.ShowMain() end
 	local demo = { step = 1 }
 	local sample = { cats = ns.CS().cats }
 	function demo.show()
-		if demo.step == 1 then AskDestination(sample, "materialRole", 12, demo)
+		if demo.step == 1 then AskDestination(sample, "materialRole", nil, demo)
 		elseif demo.step == 2 then AskProfession(sample, 164, "Blacksmithing", demo)
 		elseif demo.step == 3 then AskDestination(sample, "materialRole", 8, demo)
 		elseif demo.step == 4 then AskDestination(sample, "greenRole", 5, demo)
@@ -397,7 +529,7 @@ end
 
 local function Check()
 	if not ns.main or not ns.main:IsShown() or ns.viewKey or InCombatLockdown() or
-		(dialog and dialog:IsShown()) or ns.mail.busy or (MailFrame and MailFrame:IsShown()) then return end
+		(dialog and dialog:IsShown()) or ns.SidePanelOpen(dialog) or ns.mail.busy or (MailFrame and MailFrame:IsShown()) then return end
 	local ch = ns.CharEntry()
 	if not ch or not ns.UniqueCharacter() then return end
 	for id, name in pairs(known or {}) do

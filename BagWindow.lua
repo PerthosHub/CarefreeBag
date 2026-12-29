@@ -109,10 +109,14 @@ function ns.PanelSide()
 	return (ch and ch.panelSide == "right") and "right" or "left"
 end
 
+local function OnRight(f)
+	return (f.temporarySide or ns.PanelSide()) == "right"
+end
+
 local function PlaceSideArrow(f)
 	local a = f.sideArrow
 	if not a then return end
-	local right = ns.PanelSide() == "right"
+	local right = OnRight(f)
 	a:ClearAllPoints()
 	-- Aan de kant van de tassen, wijzend naar de tassen (en eroverheen). Valt het venster
 	-- half buiten beeld, dan zit het pijltje nog aan de kant die wel te zien is.
@@ -127,18 +131,29 @@ end
 -- Venster naast de tassen zetten, aan de gekozen kant.
 function ns.DockPanel(f)
 	f:ClearAllPoints()
-	if ns.PanelSide() == "right" then f:SetPoint("TOPLEFT", ns.main, "TOPRIGHT", 4, 0)
+	if OnRight(f) then f:SetPoint("TOPLEFT", ns.main, "TOPRIGHT", 4, 0)
 	else f:SetPoint("TOPRIGHT", ns.main, "TOPLEFT", -4, 0) end
 	PlaceSideArrow(f)
 end
 
-function ns.AddSideArrow(f)
+function ns.SidePanelOpen(except)
+	for _, p in ipairs(sidePanels) do
+		if p ~= except and p.docked ~= false and p:IsShown() then return true end
+	end
+end
+
+function ns.AddSideArrow(f, temporary)
 	sidePanels[#sidePanels + 1] = f
 	local a = CreateFrame("Button", nil, f)
 	a:SetSize(24, 24)
 	a:SetFrameLevel(f:GetFrameLevel() + 10)
 	a:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	a:SetScript("OnClick", function()
+		if temporary then
+			f.temporarySide = OnRight(f) and "left" or "right"
+			ns.DockPanel(f)
+			return
+		end
 		local ch = CharEntry()
 		if not ch then return end
 		ch.panelSide = (ns.PanelSide() == "right") and "left" or "right"
@@ -477,6 +492,11 @@ local function RedButton(parent, name, size, kit, fallback, iconAtlases)
 end
 
 local MAIL_ICON = "|TInterface\\Minimap\\Tracking\\Mailbox:14:14|t"
+function ns.MailIndicator(mode)
+	if mode == "send" then return "|cff888888" .. T("Auto") .. "|r " .. MAIL_ICON end
+	if mode == "attach" then return MAIL_ICON end
+	return ""
+end
 local CHECK_ICON = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
 
 -- Keuzelijst: zelfde stijl overal; klik je ernaast, dan gaat hij dicht.
@@ -1254,7 +1274,7 @@ local function SetupHeader(h, f)
 	h.sort.mode = SortMode(f.sec)
 	local mode = f.sec.mailTo and ns.MailMode(f.sec.key)
 	h.mail:SetShown(mode and mode ~= "manual" or false)
-	if mode then h.mail.fs:SetText((mode == "send" and "|cff888888" .. T("Auto") .. "|r " or "") .. MAIL_ICON) end
+	if mode then h.mail.fs:SetText(ns.MailIndicator(mode)) end
 	h.rules, h.ruleTitle = f.sec.rules, StripColors(f.sec.title)
 end
 

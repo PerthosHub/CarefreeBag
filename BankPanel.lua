@@ -515,6 +515,7 @@ ns.ViewRefresh = function() if viewer and viewer:IsShown() then ViewLayout() end
 local function OpenViewer(key, part)
 	if not viewer then BuildViewer() end
 	-- Opties en bankpaneel zitten op dezelfde plek: één tegelijk.
+	ns.CloseMaterials()
 	if ns.HideConfig then ns.HideConfig() end
 	viewer.key, viewer.part = key, part
 	ns.DockPanel(viewer) -- kant kan per karakter verschillen
