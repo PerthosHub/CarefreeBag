@@ -159,6 +159,46 @@ local function TitleIcon(f, label, icon, green)
 	f.titleBorder:SetShown(green)
 end
 
+local iconLeft, iconSize, iconGap = 12, 16, 8
+local textLeft = iconLeft + iconSize + iconGap
+
+-- Losse textuur: de tekstbasislijn en de lengte van de vertaling
+-- hebben geen invloed op de plaats of de grootte van het icoon.
+local function ButtonContent(b, text, icon)
+	b:SetText(text)
+	b:SetHeight(icon and 26 or 22)
+	if icon then
+		if not b.choiceIcon then
+			local art = b:CreateTexture(nil, "ARTWORK", nil, 2)
+			art:SetSize(iconSize, iconSize)
+			art:SetPoint("LEFT", b, "LEFT", iconLeft, 0)
+			art:SetTexCoord(5/64, 59/64, 5/64, 59/64)
+			b.choiceIcon = art
+			local edge = b:CreateTexture(nil, "ARTWORK", nil, 1)
+			edge:SetPoint("CENTER", art, "CENTER", 0, 0)
+			edge:SetSize(iconSize + 2, iconSize + 2)
+			edge:SetColorTexture(0.06, 0.04, 0.03, 1)
+			b.choiceEdge = edge
+		end
+		b.choiceIcon:SetTexture(icon)
+	end
+	if b.choiceIcon then
+		b.choiceIcon:SetShown(icon ~= nil)
+		b.choiceEdge:SetShown(icon ~= nil)
+	end
+	local label = b:GetFontString()
+	if label then
+		label:ClearAllPoints()
+		label:SetPoint("LEFT", b, "LEFT", icon and textLeft or 12, 0)
+		label:SetPoint("RIGHT", b, "RIGHT", -12, 0)
+		label:SetJustifyH(icon and "LEFT" or "CENTER")
+	end
+end
+
+local function Texture(path)
+	return "|T" .. path .. ":16:16:0:0:64:64:5:59:5:59|t "
+end
+
 -- Eén herbruikbaar venster. Teksthoogte volgt de vertaling.
 local function Begin(title, body, question, demo, mail, titleIcon)
 	if not dialog then
@@ -203,7 +243,7 @@ local function Begin(title, body, question, demo, mail, titleIcon)
 	dialog.y, dialog.n = 34, 0
 	ns.DockPanel(dialog)
 	dialog:Show()
-	local function Row(kind, text, click, tip)
+	local function Row(kind, text, click, tip, icon)
 		local f = dialog
 		f.n = f.n + 1
 		local key = kind .. f.n
@@ -228,13 +268,13 @@ local function Begin(title, body, question, demo, mail, titleIcon)
 			r:SetPoint("TOP", 0, -f.y)
 			if kind == "button" then
 				f.measure:SetText(text)
-				buttonWidth = math.max(buttonWidth, math.ceil(f.measure:GetStringWidth() or 160) + 32)
+				buttonWidth = math.max(buttonWidth, math.ceil(f.measure:GetStringWidth() or 160) + (icon and textLeft + 16 or 32))
 				f.buttons[#f.buttons + 1] = r
 				for _, b in ipairs(f.buttons) do b:SetWidth(buttonWidth) end
 				f:SetWidth(math.max(width, buttonWidth) + 56)
 				r:SetScript("OnEnter", tip and function(b)
 					GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-					GameTooltip:AddLine(text)
+					GameTooltip:AddLine((icon and Texture(icon) or "") .. text)
 					if type(tip) == "function" then tip()
 					else GameTooltip:AddLine(tip, 1, 1, 1, true) end
 					GameTooltip:Show()
@@ -257,17 +297,10 @@ local function Begin(title, body, question, demo, mail, titleIcon)
 			end or nil)
 			r:SetScript("OnLeave", HideTip)
 			r:SetScript("OnHide", HideTip)
+		elseif kind == "button" then
+			ButtonContent(r, text, icon)
 		else
 			r:SetText(text)
-			if kind == "button" then
-				local label = r:GetFontString()
-				if label then
-					label:ClearAllPoints()
-					label:SetPoint("LEFT", r, "LEFT", 12, 0)
-					label:SetPoint("RIGHT", r, "RIGHT", -12, 0)
-					label:SetJustifyH(text:sub(1,2) == "|T" and "LEFT" or "CENTER")
-				end
-			end
 		end
 		if click then r:SetScript("OnClick", function(b) HideTip(b); click(b) end) end
 		if kind == "title" and titleIcon then
@@ -280,7 +313,7 @@ local function Begin(title, body, question, demo, mail, titleIcon)
 			TitleIcon(f, r, titleIcon, question == "greenRole")
 			f.y = f.y + h + 12
 		else
-			f.y = f.y + (click and 24 or math.max(16, r:GetStringHeight())) + (kind == "button" and 5 or 10)
+			f.y = f.y + (click and r:GetHeight() or math.max(16, r:GetStringHeight())) + (kind == "button" and 5 or 10)
 		end
 		f:SetHeight(f.y + 12)
 		return r
@@ -439,19 +472,15 @@ function ns.EditAlt(cat, role, demo)
 	Refresh()
 end
 
-local function Texture(path)
-	return "|T" .. path .. ":16:16:0:0:64:64:5:59:5:59|t "
-end
-
 local function Icon(name)
-	return Texture("Interface\\Icons\\" .. name)
+	return "Interface\\Icons\\" .. name
 end
 
 local function Footer(row, other, demo)
-	row("button", Texture(ns.CategoryIcon("other")) .. T("Leave uncategorized"), demo and demo.next or other,
-		T("Keep these items in Other until you decide where they belong."))
-	row("button", Icon("INV_Misc_PocketWatch_01") .. T("Decide later"), demo and demo.next or ns.CloseMaterials,
-		T("CarefreeBag will ask you again the next time you log in and open your bags."))
+	row("button", T("Leave uncategorized"), demo and demo.next or other,
+		T("Keep these items in Other until you decide where they belong."), ns.CategoryIcon("other"))
+	row("button", T("Decide later"), demo and demo.next or ns.CloseMaterials,
+		T("CarefreeBag will ask you again the next time you log in and open your bags."), Icon("INV_Misc_PocketWatch_01"))
 	dialog.y = dialog.y + 6
 	row("hint", T("Not sure? Don’t worry. Drag an item where you want it, and I’ll remember."))
 end
@@ -489,18 +518,18 @@ local function AskProfession(ch, id, job, demo)
 		ns.Log("profession " .. id .. ": " .. c.key)
 		Done()
 	end
-	row("button", Icon("INV_Misc_Note_01") .. T("Create a new group"), demo and demo.next or function() Choose(NewGroup(name)) end,
-		T("Create a separate group for your %s materials."):format(name))
-	row("button", Icon("INV_Misc_Bag_10_Blue") .. T("Use an existing group"), function()
+	row("button", T("Create a new group"), demo and demo.next or function() Choose(NewGroup(name)) end,
+		T("Create a separate group for your %s materials."):format(name), Icon("INV_Misc_Note_01"))
+	row("button", T("Use an existing group"), function()
 		local groupRow = Begin(T("Choose a group"), nil, id, demo)
 		for _, cat in ipairs(ch.cats) do
 			local c = cat
-			groupRow("button", Texture(ns.CategoryIcon(c.key)) .. c.name,
-				demo and demo.next or function() Choose(c) end, function() Examples(c.key) end)
+			groupRow("button", c.name,
+				demo and demo.next or function() Choose(c) end, function() Examples(c.key) end, ns.CategoryIcon(c.key))
 		end
 		if #ch.cats == 0 then groupRow("body", T("Empty")) end
 		groupRow("button", T("Back"), function() AskProfession(ch, id, job, demo) end)
-	end, T("Keep your %s materials in a group you already have."):format(name))
+	end, T("Keep your %s materials in a group you already have."):format(name), Icon("INV_Misc_Bag_10_Blue"))
 	Footer(row, function() Other(ch, id) end, demo)
 end
 
@@ -532,13 +561,13 @@ local function AskDestination(ch, role, count, demo, itemIcon)
 	local row = Begin(title, body, role, demo, nil, icon)
 	if green then row("hint", T("These green items can’t be equipped by your class. Gear you can wear stays where it is.")) end
 	local ah = AuctionGroup(ch)
-	local ahIcon = ah and Texture(ns.CategoryIcon(ah.key)) or Icon("INV_Misc_Coin_01")
-	row("button", ahIcon .. T("Sell on the AH"), demo and demo.next or function()
+	local ahIcon = ah and ns.CategoryIcon(ah.key) or Icon("INV_Misc_Coin_01")
+	row("button", T("Sell on the AH"), demo and demo.next or function()
 		local c = AuctionGroup(ch) or NewGroup(T("Sell on the AH"))
 		if c then c[role] = "ah"; Done() end
-	end, T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."))
-	row("button", Icon("INV_Letter_15") .. T("Mail to Alt"), function() ns.EditAlt(nil, role, demo) end,
-		T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"))
+	end, T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."), ahIcon)
+	row("button", T("Mail to Alt"), function() ns.EditAlt(nil, role, demo) end,
+		T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"), Icon("INV_Letter_15"))
 	Footer(row, function() Other(ch, role) end, demo)
 end
 

@@ -9,6 +9,13 @@ CarefreeBagDB = {lang="en", lastRealm="A", chars={["Thrall Frostwolf-A"]=own, ["
 local ns = LoadAddon({})
 local function event(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
 event("ADDON_LOADED","CarefreeBag"); event("PLAYER_LOGIN"); event("PLAYER_ENTERING_WORLD",false,true)
+local makeButton = ns.MakeButton
+function ns.MakeButton(parent, text, width)
+  local b = makeButton(parent, text, width)
+  local label = b:CreateFontString()
+  function b:GetFontString() return label end
+  return b
+end
 local function start() SlashCmdList.CAREFREEBAG("test"); RunTimers() end
 local function click(text)
   for key, b in pairs(CarefreeBagMaterials.rows) do
@@ -37,6 +44,19 @@ end
 local groupsBefore = snapshot(own.cats)
 start()
 local f = CarefreeBagMaterials
+local function aligned()
+  for _, b in ipairs(f.buttons) do
+    local icon = b.choiceIcon
+    local anchor = icon.points[1]
+    local label = b:GetFontString().points[1]
+    if not icon:IsShown() or not b.choiceEdge:IsShown() or b:GetText():find("|T",1,true)
+        or icon:GetHeight() ~= 16 or icon:GetWidth() ~= 16 or b:GetHeight() ~= 26
+        or anchor[1] ~= "LEFT" or anchor[2] ~= b or anchor[4] ~= 12 or anchor[5] ~= 0
+        or label[4] ~= 36 or label[5] ~= 0 then return false end
+  end
+  return true
+end
+check(aligned(), "vier vaste iconen en dezelfde tekstkolom in de eerste vraag")
 local before = snapshot(ns.DB)
 check(f:IsShown() and f.rows.title1:GetText():find("TEST 1/4") and ns.main:IsShown(), "test opent de tas")
 check(f.points[1][2]==ns.main and f.points[1][1]=="TOPRIGHT", "vast naast de tas aan de linkerkant")
@@ -68,7 +88,8 @@ check(not f.titleIcon:IsShown(), "geen beroepsicoon in de groepskeuze")
 click("Back")
 check(f.titleIcon:IsShown() and not f.titleBorder:IsShown(), "terug herstelt het smidsicoon")
 click("Use an existing group")
-check(f.buttons[1]:GetText():find("|T987654:",1,true) and f.buttons[2]:GetText():find("INV_Misc_Bag_10"), "eigen groepsiconen bij nummer en naam")
+check(f.buttons[1].choiceIcon.file == 987654 and f.buttons[2].choiceIcon.file:find("INV_Misc_Bag_10"), "eigen groepsiconen bij nummer en naam")
+check(not f.buttons[3].choiceIcon:IsShown() and not f.buttons[3].choiceEdge:IsShown(), "terugknop zonder achtergebleven icoon of rand")
 f.buttons[1]:Fire("OnEnter")
 check(#lines == 4 and lines[2]:find("Ore 2770") and lines[3]:find("Ore 2771") and lines[4]:find("Ore 2772"), "drie verschillende voorwerpen ondanks dubbele stapels")
 f.buttons[1]:Fire("OnLeave"); lines = {}
@@ -77,6 +98,7 @@ check(#lines == 2 and lines[2] == "Empty", "lege groep toont geen oude inhoud")
 f.buttons[2]:Fire("OnLeave")
 click("My group")
 check(f.rows.title1:GetText():find("TEST 3/4"), "voorbeeldgroep")
+check(aligned(), "uitlijning blijft gelijk na hergebruik van de knoppen")
 check(f.rows.hint7:GetText():find("Not sure? Don’t worry.",1,true), "vriendelijke voettekst")
 click("Sell on the AH")
 check(f.rows.title1:GetText():find("TEST 4/4"), "groene BoE zonder testitems")
