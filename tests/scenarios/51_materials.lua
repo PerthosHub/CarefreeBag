@@ -79,8 +79,19 @@ prof.mailTo = nil
 local gathering = { key="gathering", name="Gathering", mailTo="Thrall Stormrage", mailMode="send" }
 table.insert(ch.cats, gathering)
 choose(186,393)
+local savedProfessions = GetProfessions
+GetProfessions = nil
+event("SKILL_LINES_CHANGED")
+check(not visible() and sec(1) == "prof", "weggevallen API sluit de vraag en herstelt algemene indeling")
+GetProfessions = savedProfessions
+event("SKILL_LINES_CHANGED")
+check(visible(), "dezelfde beroepen opnieuw beschikbaar")
 for i = 1,2 do button("Use an existing group"); button("Gathering") end
 check(sec(1) == "gathering" and sec(3) == "gathering" and not ns.MailTarget(item(1)), "gedeelde groep start geen post")
+ns.SetMailMode("gathering", "attach")
+check(ns.MailTarget(item(1)) and ns.MailTarget(item(3)), "later bewust post voor de hele groep aangezet")
+ns.SetMailRecipient("gathering", "Jaina Frostwolf")
+check(not ns.MailTarget(item(1)) and ns.MailMode("gathering") == "manual", "geen toestemming naar nieuw adres")
 rank = 2; event("SKILL_LINES_CHANGED")
 check(not visible(), "geen vraag bij hoger niveau")
 choose(186,164); button("Create a new group")
@@ -97,6 +108,10 @@ event("ADDON_LOADED", "CarefreeBag"); event("PLAYER_LOGIN")
 PressKey("B"); RunTimers()
 button("Sell on the AH")
 check(ns.CatByKey(sec(1)).materialRole == "ah" and not ns.MailTarget(item(1)), "alt met dezelfde voornaam kiest AH zonder post")
+local ah = sec(1)
+ns.SetMailRecipient(ah, "Thrall Frostwolf")
+ns.SetMailMode(ah, "attach")
+check(ns.MailTarget(item(1)) and ns.MailMode(ah) == "attach", "post na uitdrukkelijke keuze bij de AH-groep")
 choose(333); button("Leave uncategorized")
 check(sec(4) == "other" and not visible(), "bewust naar Other voor eigen materialen")
 check(not ns.DB.lastError, "geen addonfout")

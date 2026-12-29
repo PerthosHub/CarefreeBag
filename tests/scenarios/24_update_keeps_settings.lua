@@ -31,7 +31,9 @@ local function SAVED()
       [ME] = {
         assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank" }, groupHintSeen = true, hidden = { [1234] = true }, seen = {}, manual = {},
         -- eigen groep "To Bank" van vóór de vaste groep (#32): blijft, behalve bij de maker
-        cats = { { key = "drinks", name = "Drinks" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage", mailMode = "attach", icon = 98765 }, { key = "tobank", name = "To Bank" } },
+        cats = { { key = "drinks", name = "Drinks", greenRole = "ah" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage", mailMode = "attach", icon = 98765,
+          materialRole = "bank", professions = { [186] = "mail", [393] = true } }, { key = "tobank", name = "To Bank" } },
+        materialLater = { [333] = true }, uncategorized = { [164] = true }, skipProfession = { [197] = true },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
         bankAutoOff = true, bagBarMode = "backpack", bagsOnOpen = { backpack = false, recent = true },
         categoryIcons = { grey = 12345 }, keysExpanded = true,
@@ -63,6 +65,9 @@ local function KeptAll(NS, label)
   local ch = db.chars[ME]
   check(ch.assign[2589] == "drinks" and ch.assign[4599] == "drinks", label .. ": geleerde items blijven in hun groep")
   check(ch.groupHintSeen, label .. ": de uitleg bij het slepen blijft gezien")
+  check(ch.cats[1].greenRole == "ah" and ch.cats[2].materialRole == "bank", label .. ": AH en postbestemming blijven")
+  check(ch.cats[2].professions[186] == "mail" and ch.cats[2].professions[393] == true, label .. ": beroepsgroepen en posttoestemming blijven apart")
+  check(ch.materialLater[333] and ch.uncategorized[164] and ch.skipProfession[197] and not db.chars[ALT].uncategorized, label .. ": uitstel en eerdere keuzes per karakter")
   check(#ch.cats == 3 and ch.cats[1].key == "drinks" and ch.cats[2].mailTo == "Thrall Stormrage", label .. ": eigen groepen + mail blijven")
   check(ch.cats[3].key == "tobank" and ch.assign[118] == "tobank" and ch.order[3] == "tobank" and ch.keepGroups.tobank,
     label .. ": eigen groep 'To Bank' van een speler blijft een eigen groep (#32)")

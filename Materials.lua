@@ -32,7 +32,7 @@ end
 local function Update()
 	if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then
 		known = nil
-		if not lastStatus then ns.Log("professions: API unavailable"); lastStatus = "unknown" end
+		if lastStatus ~= "unknown" then ns.Log("professions: API unavailable"); lastStatus = "unknown" end
 		return
 	end
 	local ok, result = pcall(function() return ReadProfessions(GetProfessions()) end)
@@ -99,7 +99,8 @@ end
 
 local function Destination(ch, role)
 	for _, c in ipairs(ch.cats) do
-		if c[role] then return c.key, c[role] == "bank" end
+		-- Een AH-groep begint altijd zonder adres. Later ingestelde post is bewust gekozen.
+		if c[role] then return c.key, c[role] == "bank" or (c.mailTo or "") ~= "" end
 	end
 	if ch.uncategorized and ch.uncategorized[role] then return "other" end
 end
@@ -111,7 +112,7 @@ function ns.MaterialSection(e, original)
 	local owner, ch = Owner(e), ns.CS()
 	if not owner then return Destination(ch, "materialRole") end
 	for _, c in ipairs(ch.cats) do
-		if c.professions and c.professions[owner] then return c.key end
+		if c.professions and c.professions[owner] then return c.key, c.professions[owner] == "mail" end
 	end
 	if ch.uncategorized and ch.uncategorized[owner] then return "other" end
 end
@@ -332,7 +333,7 @@ end
 local function RecipientOptions()
 	local names, seen = {}, {}
 	local function Add(name)
-		if type(name) ~= "string" or name == "" or ns.SameName(name, ns.MyFullName()) then return end
+		if (issecretvalue and issecretvalue(name)) or type(name) ~= "string" or name == "" or ns.SameName(name, ns.MyFullName()) then return end
 		local key = name:lower()
 		if not seen[key] then names[#names + 1], seen[key] = name, true end
 	end
@@ -340,10 +341,10 @@ local function RecipientOptions()
 	local friends = C_FriendList
 	if friends and friends.GetNumFriends and friends.GetFriendInfoByIndex then
 		local ok, count = pcall(friends.GetNumFriends)
-		if ok and type(count) == "number" then
+		if ok and not (issecretvalue and issecretvalue(count)) and type(count) == "number" then
 			for i = 1, count do
 				local found, info = pcall(friends.GetFriendInfoByIndex, i)
-				if found and type(info) == "table" then Add(info.name) end
+				if found and not (issecretvalue and issecretvalue(info)) and type(info) == "table" then Add(info.name) end
 			end
 		end
 	end
@@ -452,7 +453,7 @@ function ns.EditAlt(cat, role, demo)
 		if not c then return end
 		c[role] = "bank"
 		ns.SetMailRecipient(c.key, to)
-		ns.SetMailMode(c.key, mode)
+		ns.SetMailMode(c.key, mode, true)
 		Done()
 	end)
 	dialog.y = actionY
@@ -637,7 +638,7 @@ local entered
 ns.OnEvent("PLAYER_ENTERING_WORLD", "professions", function(_, initial, reload)
 	if not entered then
 		local ch = ns.CharEntry()
-		if ch then
+		if ch and ns.UniqueCharacter() then
 			for _, c in ipairs(ch.cats) do
 				if c.materialRole == "bank" and oldAltTitle[c.name] then c.name = T("Mail to Alt") end
 			end

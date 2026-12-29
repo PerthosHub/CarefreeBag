@@ -35,7 +35,7 @@ function ns.MailModeLabel(key, mode)
 	return T("Manual")
 end
 
-function ns.SetMailMode(key, mode)
+function ns.SetMailMode(key, mode, onlyMaterials)
 	if mode ~= "send" and mode ~= "attach" then mode = "manual" end
 	if ns.MailRecipient(key) == "" then mode = "manual" end
 	Log("mail: " .. tostring(key) .. " mode " .. mode)
@@ -43,6 +43,11 @@ function ns.SetMailMode(key, mode)
 	else
 		local c = CatByKey(key)
 		if c then c.mailMode, c.mailAuto = mode, nil end
+		-- Een beroep toevoegen aan een bestaande groep neemt geen toestemming
+		-- over. De speler kan daarna wel bewust post voor de hele groep aanzetten.
+		if c and c.professions and not onlyMaterials then
+			for id in pairs(c.professions) do c.professions[id] = mode ~= "manual" and "mail" or true end
+		end
 	end
 end
 

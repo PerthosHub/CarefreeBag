@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.26.0
+### ✨ New
+- ⛏️ **A home for your materials.** Choose a new or existing group for each profession. Hover over a group to see up to three items already in it.
+- 🪙 **Set aside items for the auction house.** Group spare crafting materials and green gear your class can't equip. Nothing is sold automatically.
+- ✉️ **Mail to an alt.** Type a name or pick a character. Preview what happens at the mailbox before you save. A new recipient always starts with manual mail.
+- 🎒 **Decide later.** Ask again when you open your bags after your next login, or leave items in Other. Drag an item to another group whenever you like and CarefreeBag will remember.
+- 👀 **Try the new choices.** Type `/cfb test` to preview all four questions without saving your answers or sending mail.
+
 ## 1.25.0
 ### ✨ New
 - 💡 **Learn about stashes.** No stashes yet? The Running low list at the auction house now explains how to make one with Shift and the mouse wheel.

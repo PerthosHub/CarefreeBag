@@ -77,8 +77,8 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.25.0 · AH-lijstje klaar (2026-12-28)** · Johan heeft het in Forever goedgekeurd. Details in `GESCHIEDENIS.md`.
-- **Stap 1c · 2026-12-29** · Forever toonde Mining en Skinning en registreerde uitstel voor Skinning. De vragen openen naast de tas. De postkeuze heeft een invoerveld met suggesties en een voorbeeld van de poststand. Lokale tests groen, installatie hashes ok. Test met `/cfb test` de uitlijning, het tijdelijke pijltje en suggesties uit de vriendenlijst in Forever. Scenario 53 controleert dat de testkeuzes niets opslaan. Zie [het plan](.github/PLAN.md).
+- **1.26.0 · Stap 1c (2026-12-29)** · Johan keurde de uitlijning goed. Forever toonde Mining en Skinning en registreerde uitstel voor Skinning. Controleer tijdens het spelen de vraag na opnieuw inloggen, vriendensuggesties en de indeling van materialen en groene BoE’s. `/cfb test` toont alle vier vragen zonder antwoorden te bewaren. Tests 24 en 51–53. Details in `GESCHIEDENIS.md`.
+- **Volgende stap 1d** · Bespreek eerst welke instellingen nieuwe alts mogen overnemen, vooral post en automatische acties. Zie [het plan](.github/PLAN.md).
 - **1a en 1b** · Lege groepen verdwijnen. Bij slepen komen ze als tijdelijke iconen na de gevulde iconen. Aanwijzen toont goud en de naam. Rechtsklik is vindbaar bij titel en icoon. De eerste groepskeuze geeft één chatregel per karakter. De laatste keuze is in Forever opgeslagen.
 - **Geparkeerd** · Plusknop, resterende speltests 1a en 1b en P1-opnames. Controleer later in Forever de inhoud onder het icoon, snel wisselen, de uitleg bij rechtsklik in een smal venster en de eerste chatmelding. Controleer de regels `category popup open/close` in het lokale log.
 - Test in Forever na `/reload` de Flask of Mystery Goo bij terugkeer naar Donova. Verwacht actief of onbekend, geen oranje rand, geen opruimadvies. Sluit #35 na bevestiging door Johan.

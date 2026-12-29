@@ -4,7 +4,7 @@
 
 Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verder spelen. Wie later werk wil besparen, leert CarefreeBag één keer waar een item hoort of wat ermee moet gebeuren. Ook een leveler met kleine tassen en een speler met meerdere alts hebben daar direct iets aan.
 
-**Stand op 29 december 2026** · De vier goedgekeurde teksten en de eerste keuzes van 1c zijn gebouwd. De resterende speltests van 1a en 1b en de P1-opnames zijn geparkeerd.
+**Stand op 29 december 2026** · Stap 1c is gebouwd en de uitlijning is goedgekeurd. Controleer tijdens het spelen de resterende punten in Forever. De resterende speltests van 1a en 1b en de P1-opnames zijn geparkeerd.
 
 ## Route en voortgang
 
@@ -62,7 +62,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
-**Volgende actie** · Controleer in Forever met `/cfb test` de plaats naast de tas, de uitlijning en *Mail to Alt*. Typ een deel van een naam en test het voorbeeld van de drie poststanden. De test gebruikt de gewone tas en bewaart geen voorbeeldkeuzes.
+**Volgende actie** · Bespreek bij stap 1d welke instellingen een nieuwe alt mag overnemen. Controleer tijdens het spelen bij 1c de vriendensuggesties, de uitgestelde vraag na een nieuwe login en de automatische indeling van materialen en groene BoE’s.
 
 ### 1c · Professions en Sell on AH
 
@@ -96,7 +96,7 @@ Scenario’s 51–53 controleren de vier vragen met nagebootste gegevens. De sel
 - [x] Laat de speler bij Mail to Alt een ontvanger kiezen en toon twee vinkjes voor automatisch bijvoegen en automatisch verzenden. Verzenden aanvinken zet ook bijvoegen aan. Bijvoegen uitzetten zet ook verzenden uit. Alleen verzenden uitzetten laat bijvoegen aan. Gebruik de bestaande drie poststanden per groep. Begin bij een nieuwe ontvanger met beide vinkjes uit.
 - [x] Maak bij elk voorstel duidelijk dat het een voorzet is. Als de speler een item naar een andere groep sleept, onthoudt CarefreeBag die voorkeur voor dat item op dit karakter. Latere voorstellen respecteren die keuze.
 - [x] Gebruik alleen de bekende beroepen van het huidige karakter. Bij ontbrekende informatie blijft de algemene indeling bruikbaar. Beroepen van alts tellen niet mee bij het indelen of bij Sell on AH. Geef hierover ook geen tips.
-- [x] Vraag bij het leren van een nieuw beroep één keer of de speler een nieuwe categorie wil maken, een bestaande categorie wil kiezen voor Other kiest of de keuze uitstelt. Vraag dit niet bij een hoger niveau in hetzelfde beroep.
+- [x] Bied bij een nieuw beroep één keer de keuze tussen een nieuwe groep, een bestaande groep, Other of later beslissen. Vraag dit niet bij een hoger niveau in hetzelfde beroep.
 - [x] Test de keuzes van de speler met Mining en Skinning samen in Gathering, Mining en Blacksmithing in aparte groepen en Enchanting in een eigen groep. Laat de speler zelf bepalen welke BoE's naar een enchanter gaan.
 - [x] Selecteer voor Sell on AH alleen herkenbare verhandelbare witte materialen die niet bij de eigen professions horen. Bescherm o.a. questitems, gebonden spullen, eten, gereedschap en Hearthstone. Bij twijfel geen AH-advies.
 - [x] Bied een keuze voor groene BoE's. Toon bij de eerste voorselectie het aantal voorgestelde items en hoe verslepen de indeling leert. Sell on AH is een indeling. Er volgt geen verkoop of verzending zonder eigen keuze.

@@ -562,9 +562,8 @@ end
 function ns.MailTarget(e)
 	if Hidden()[e.itemID] or e.bound or e.key then return nil end
 	local original = ns.OriginalSection(e)
-	local proposed, bank = ns.MaterialSection(e, original)
-	-- Alleen de expliciet ingestelde bankalt krijgt post uit een voorstel.
-	if proposed and not bank then return nil end
+	local proposed, mailAllowed = ns.MaterialSection(e, original)
+	if proposed and not mailAllowed then return nil end
 	local sec = proposed or original
 	local name
 	if sec == "boe" then

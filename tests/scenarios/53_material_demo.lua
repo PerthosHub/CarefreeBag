@@ -119,3 +119,9 @@ ns.ShowMain(); RunTimers()
 check(not f:IsShown() and not ns.UniqueCharacter(), "geen echte vraag bij twee mogelijke profielen")
 start(); f:Hide()
 check(not ns.DB.lastError, "test werkt ook bij onzekere naam")
+local old = { key="old", name="Mail to Bank Alt", materialRole="bank" }
+table.insert(own.cats, old)
+local deferred = own.materialLater
+ns = LoadAddon({})
+event("ADDON_LOADED","CarefreeBag"); event("PLAYER_LOGIN"); event("PLAYER_ENTERING_WORLD",true,false)
+check(not ns.UniqueCharacter() and own.materialLater == deferred and old.name == "Mail to Bank Alt", "login zonder eenduidige realm laat profiel intact")
