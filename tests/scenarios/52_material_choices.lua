@@ -2,11 +2,11 @@ local function check(ok, msg) assert(ok, "MISLUKT: " .. msg); print("ok  " .. ms
 UIParent:SetSize(1280,800)
 local job
 function GetProfessions() return job, nil, nil, nil end
-function GetProfessionInfo(i) return "Mining",nil,3,300,nil,nil,186 end
+function GetProfessionInfo(i) return "Mining",123456,3,300,nil,nil,186 end
 function UnitClass() return "Mage","MAGE" end
 ITEMS[2770] = { name="Copper Ore", class=7, quality=1, bind=0, stack=20 }
 ITEMS[10940] = { name="Strange Dust", class=7, quality=1, bind=0, stack=20 }
-ITEMS[9001] = { name="Plate", class=4, sub=4, equip="INVTYPE_HEAD", quality=2, bind=2, stack=1 }
+ITEMS[9001] = { name="Plate", icon=98765, class=4, sub=4, equip="INVTYPE_HEAD", quality=2, bind=2, stack=1 }
 ITEMS[9002] = { name="Cloth", class=4, sub=1, equip="INVTYPE_HEAD", quality=2, bind=2, stack=1 }
 BAGS[0] = { n=8, {itemID=2770,count=2}, {itemID=10940,count=3} }
 local ns
@@ -48,6 +48,7 @@ job=1
 login(false); open()
 local f = CarefreeBagMaterials
 check(f.question == 186, "vraag voor het beroep")
+check(f.titleIcon.file == 123456 and not f.titleBorder:IsShown(), "beroepsicoon van WoW zonder kwaliteitsrand")
 local lines = {}
 function GameTooltip:AddLine(text) lines[#lines+1] = text end
 local first = f.buttons[1]
@@ -73,6 +74,7 @@ check(not visible() and sec(3) == "boe", "bestaande BoE-postregel gaat voor")
 ns.DB.boeMail = ""
 ns.main:Hide(); open()
 check(visible() and CarefreeBagMaterials.rows.body2:GetText():find("1 green"), "alleen onbruikbare uitrusting")
+check(CarefreeBagMaterials.titleIcon.file == 98765 and CarefreeBagMaterials.titleBorder:IsShown(), "groene rand om een echt voorgesteld voorwerp")
 click("Decide later")
 ns.main:Hide(); open(); check(not visible(), "BoE ook uitstelbaar")
 login(false); open()

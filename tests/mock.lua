@@ -28,7 +28,12 @@ function Methods:SetHeight(h) self.h = h end
 function Methods:GetWidth() return self.w end
 function Methods:GetHeight() return self.h end
 function Methods:GetFrameLevel() return 1 end
-function Methods:CreateTexture() return newObj("Texture") end
+function Methods:CreateTexture()
+  local t = newObj("Texture")
+  function t:SetTexture(file) self.file = file end
+  function t:SetVertexColor(r,g,b,a) self.tint = {r,g,b,a} end
+  return t
+end
 function Methods:CreateFontString() local o = newObj("FontString"); ALLFRAMES[#ALLFRAMES+1] = o; return o end
 function Methods:SetText(t) self.text = t end
 function Methods:GetText() return self.text end

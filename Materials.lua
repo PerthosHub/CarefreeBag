@@ -21,9 +21,9 @@ local function ReadProfessions(...)
 	for i = 1, 2 do
 		local index = select(i, ...)
 		if index ~= nil then
-			local name, _, rank, _, _, _, id = GetProfessionInfo(index)
+			local name, icon, rank, _, _, _, id = GetProfessionInfo(index)
 			if not primary[id] or not name or name == "" or not rank or rank < 1 then return end
-			result[id] = name
+			result[id] = { name = name, icon = icon }
 		end
 	end
 	return result
@@ -40,7 +40,7 @@ local function Update()
 	local status = "unknown"
 	if known then
 		local names = {}
-		for _, name in pairs(known) do names[#names + 1] = name end
+		for _, job in pairs(known) do names[#names + 1] = job.name end
 		table.sort(names)
 		status = next(known) and table.concat(names, ", ") or "none"
 	end
@@ -137,8 +137,30 @@ local function HideTip(button)
 	if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
 end
 
+-- Zelfde kwaliteitsrand als bij de alleen-lezen tasvakjes in het bankpaneel.
+local function TitleIcon(f, label, icon, green)
+	if not f.titleIcon then
+		local art = f:CreateTexture(nil, "ARTWORK")
+		art:SetSize(32, 32)
+		art:SetPoint("RIGHT", label, "LEFT", -10, 0)
+		f.titleIcon = art
+		local border = f:CreateTexture(nil, "OVERLAY")
+		border:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+		border:SetBlendMode("ADD")
+		border:SetPoint("CENTER", art, "CENTER")
+		border:SetSize(58, 58)
+		local color = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[2]
+		if color then border:SetVertexColor(color.r, color.g, color.b, 0.9)
+		else border:SetVertexColor(0.12, 1, 0, 0.9) end
+		f.titleBorder = border
+	end
+	f.titleIcon:SetTexture(icon)
+	f.titleIcon:Show()
+	f.titleBorder:SetShown(green)
+end
+
 -- Eén herbruikbaar venster. Teksthoogte volgt de vertaling.
-local function Begin(title, body, question, demo, mail)
+local function Begin(title, body, question, demo, mail, titleIcon)
 	if not dialog then
 		dialog = ns.NewWindow("CarefreeBagMaterials", nil, 440, 300, 0.96)
 		dialog:SetMovable(false)
@@ -156,6 +178,7 @@ local function Begin(title, body, question, demo, mail)
 		end)
 	end
 	for _, b in ipairs(dialog.buttons or {}) do HideTip(b) end
+	if dialog.titleIcon then dialog.titleIcon:Hide(); dialog.titleBorder:Hide() end
 	for key, row in pairs(dialog.rows) do
 		row:Hide()
 		if key:match("^check") then row.label:Hide() end
@@ -247,7 +270,18 @@ local function Begin(title, body, question, demo, mail)
 			end
 		end
 		if click then r:SetScript("OnClick", function(b) HideTip(b); click(b) end) end
-		f.y = f.y + (click and 24 or math.max(16, r:GetStringHeight())) + (kind == "button" and 5 or 10)
+		if kind == "title" and titleIcon then
+			-- Centreer icoon en tekst samen. Lange vertalingen mogen omlopen.
+			r:SetWidth(0)
+			r:SetWidth(math.min(width - 42, math.ceil(r:GetStringWidth() or width) + 2))
+			local h = math.max(32, r:GetStringHeight())
+			r:ClearAllPoints()
+			r:SetPoint("CENTER", f, "TOP", 21, -f.y - h / 2)
+			TitleIcon(f, r, titleIcon, question == "greenRole")
+			f.y = f.y + h + 12
+		else
+			f.y = f.y + (click and 24 or math.max(16, r:GetStringHeight())) + (kind == "button" and 5 or 10)
+		end
 		f:SetHeight(f.y + 12)
 		return r
 	end
@@ -443,9 +477,11 @@ local function Other(ch, key)
 	Done()
 end
 
-local function AskProfession(ch, id, name, demo)
+local function AskProfession(ch, id, job, demo)
+	local name = job.name
 	if not demo then ns.Log("profession choice: " .. name) end
-	local row = Begin(T("You learned %s!"):format(name), T("Where should your %s materials go?"):format(name), id, demo)
+	local row = Begin(T("You learned %s!"):format(name), T("Where should your %s materials go?"):format(name),
+		id, demo, nil, job.icon or ns.SuggestIcon(name))
 	local function Choose(c)
 		if not known or not known[id] or ns.CharEntry() ~= ch or not c or ns.CatByKey(c.key) ~= c then return end
 		c.professions = c.professions or {}
@@ -463,7 +499,7 @@ local function AskProfession(ch, id, name, demo)
 				demo and demo.next or function() Choose(c) end, function() Examples(c.key) end)
 		end
 		if #ch.cats == 0 then groupRow("body", T("Empty")) end
-		groupRow("button", T("Back"), function() AskProfession(ch, id, name, demo) end)
+		groupRow("button", T("Back"), function() AskProfession(ch, id, job, demo) end)
 	end, T("Keep your %s materials in a group you already have."):format(name))
 	Footer(row, function() Other(ch, id) end, demo)
 end
@@ -474,7 +510,7 @@ local function AuctionGroup(ch)
 	end
 end
 
-local function AskDestination(ch, role, count, demo)
+local function AskDestination(ch, role, count, demo, itemIcon)
 	local green = role == "greenRole"
 	local hasJobs = known and next(known)
 	if demo then hasJobs = demo.step ~= 1 end
@@ -492,8 +528,8 @@ local function AskDestination(ch, role, count, demo)
 		body = T("You haven’t learned a profession yet. Where should I put the crafting materials you collect?")
 	end
 	if not demo then ns.Log(role .. " choice: " .. count) end
-	if green then title = Texture(ns.CategoryIcon("boe")) .. title end
-	local row = Begin(title, body, role, demo)
+	local icon = green and (itemIcon or "Interface\\Icons\\INV_Helmet_03")
+	local row = Begin(title, body, role, demo, nil, icon)
 	if green then row("hint", T("These green items can’t be equipped by your class. Gear you can wear stays where it is.")) end
 	local ah = AuctionGroup(ch)
 	local ahIcon = ah and Texture(ns.CategoryIcon(ah.key)) or Icon("INV_Misc_Coin_01")
@@ -515,7 +551,7 @@ function ns.TestMaterials()
 	local sample = { cats = ns.CS().cats }
 	function demo.show()
 		if demo.step == 1 then AskDestination(sample, "materialRole", nil, demo)
-		elseif demo.step == 2 then AskProfession(sample, 164, "Blacksmithing", demo)
+		elseif demo.step == 2 then AskProfession(sample, 164, { name = "Blacksmithing" }, demo)
 		elseif demo.step == 3 then AskDestination(sample, "materialRole", 8, demo)
 		elseif demo.step == 4 then AskDestination(sample, "greenRole", 5, demo)
 		else ns.CloseMaterials() end
@@ -532,25 +568,28 @@ local function Check()
 		(dialog and dialog:IsShown()) or ns.SidePanelOpen(dialog) or ns.mail.busy or (MailFrame and MailFrame:IsShown()) then return end
 	local ch = ns.CharEntry()
 	if not ch or not ns.UniqueCharacter() then return end
-	for id, name in pairs(known or {}) do
+	for id, job in pairs(known or {}) do
 		local answered = later[id] or (ch.skipProfession and ch.skipProfession[id])
 			or (ch.uncategorized and ch.uncategorized[id])
 		for _, c in ipairs(ch.cats) do
 			if c.professions and c.professions[id] then answered = true end
 		end
-		if not answered then return AskProfession(ch, id, name) end
+		if not answered then return AskProfession(ch, id, job) end
 	end
 	local mats = known and not later.materialRole and not Destination(ch, "materialRole")
 	local gear = not later.greenRole and not Destination(ch, "greenRole") and ns.On("boe")
 	if not mats and not gear then return end
-	local count, greens = 0, 0
+	local count, greens, itemIcon = 0, 0, nil
 	for _, e in ipairs(ns.Scan()) do
 		local original = ns.OriginalSection(e)
 		if mats and Eligible(e, original) and not Owner(e) then count = count + e.count end
-		if gear and Green(e, original) then greens = greens + e.count end
+		if gear and Green(e, original) then
+			greens = greens + e.count
+			itemIcon = itemIcon or e.info.iconFileID
+		end
 	end
 	if count > 0 then AskDestination(ch, "materialRole", count)
-	elseif greens > 0 then AskDestination(ch, "greenRole", greens) end
+	elseif greens > 0 then AskDestination(ch, "greenRole", greens, nil, itemIcon) end
 end
 
 function ns.CheckMaterials()
