@@ -48,10 +48,17 @@ job=1
 login(false); open()
 local f = CarefreeBagMaterials
 check(f.question == 186, "vraag voor het beroep")
+local lines = {}
+function GameTooltip:AddLine(text) lines[#lines+1] = text end
+local first = f.buttons[1]
+check(first:GetWidth() < 300 and first:GetWidth() == f.buttons[4]:GetWidth(), "even brede compacte knoppen")
+first:Fire("OnEnter")
+check(#lines == 2 and lines[2]:find("Mining") and not lines[2]:find("existing"), "alleen uitleg van de aangewezen knop")
 SHIFT=true; event("MODIFIER_STATE_CHANGED","LSHIFT",1)
-check(f.help:IsShown() and f.help.text:GetText():find("Mining"), "Shift toont uitleg met beroepsnaam")
+check(not f.help and #lines == 2, "Shift verandert niets")
 SHIFT=false; event("MODIFIER_STATE_CHANGED","LSHIFT",0)
-check(not f.help:IsShown(), "loslaten verbergt uitleg")
+first:Fire("OnLeave")
+check(not GameTooltip:IsShown(), "uitleg verdwijnt bij verlaten")
 click("Decide later")
 ns.main:Hide(); open()
 check(f.question == "materialRole" and f.rows.body2:GetText():find("3 tradeable"), "alleen overige materialen tellen mee")

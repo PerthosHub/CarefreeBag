@@ -62,7 +62,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Speltests geparkeerd** · Controleer later de inhoud onder het icoon, snel wisselen tussen iconen en de rechtermuisknoptekst in een smal venster. Controleer de eenmalige chatbevestiging op een karakter zonder eerdere toewijzingen.
 
-**Volgende actie** · Bekijk met `/cfb test` alle vier de vragen en de postkeuze met fictieve gegevens. Controleer daarna bij B de echte beroepsvraag. Forever herkende Mining en Skinning maar gaf geen realm door. Eén ondubbelzinnig profiel met volledige naam is nu voldoende.
+**Volgende actie** · Controleer in Forever met `/cfb test` de compacte knoppen en de uitleg bij aanwijzen. Kies in TEST 2/4 *Use an existing group*. De test toont je eigen groepsiconen en tasinhoud en slaat geen keuzes op.
 
 ### 1c · Professions en Sell on AH
 
@@ -76,7 +76,8 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 | You learned Blacksmithing! | Create a new group · Use an existing group |
 
 - Gebruik de beroepsnaam van het karakter. Toon het aantal bij materialen en groene BoE's.
-- Alle vier tonen *Hold Shift for more information.* Houd Shift ingedrukt voor uitleg naast het venster. De uitleg over slepen blijft zichtbaar.
+- Alle vier tonen alleen uitleg bij de knop onder de muis. Shift doet hier niets. Onderaan staat *Changed your mind? Just drag the item. I'll remember.*
+- De knoppen zijn even breed en volgen de langste tekst. Bij bestaande groepen staat het icoon uit de tas. Aanwijzen toont maximaal drie verschillende voorwerpen uit die groep of *Empty*. Met *Back* keer je terug zonder een groep te kiezen.
 - *Leave uncategorized* onthoudt Other. *Decide later*, het kruisje en Escape stellen alleen die vraag uit tot de tas na de volgende login opengaat. Een zonewissel of UI-reload telt niet.
 - *Choose your alt* gebruikt Select character, Automatically attach items, Automatically send mail, Save en Cancel. Nieuwe ontvangers beginnen handmatig.
 - Eenmalige chatmelding per karakter bij de eerste handmatige groepskeuze: *Got it! I'll remember where you want this item.*
@@ -86,7 +87,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 **Bouw en controle**
 
-Scenario’s 51 en 52 controleren de vier vragen met nagebootste gegevens. De selectie gebruikt bekende witte materialen uit Classic. Alleen groen pantser en toverstaven die de klasse ook later niet kan gebruiken komen in aanmerking. Bestaande postregels blijven voorgaan. Controleer de vensters, Shift en uitstel ook in Forever.
+Scenario’s 51–53 controleren de vier vragen met nagebootste gegevens. De selectie gebruikt bekende witte materialen uit Classic. Alleen groen pantser en toverstaven die de klasse ook later niet kan gebruiken komen in aanmerking. Bestaande postregels blijven voorgaan. Het Forever-log bevestigt de vragen voor Mining en Skinning en uitstel voor Skinning.
 
 - [x] Hergebruik de bestaande chatmelding en de opgeslagen status per karakter. Toon de melding na een update niet opnieuw aan spelers die haar al hebben gezien.
 - [x] Test een andere ontvanger kiezen en annuleren. De oude ontvanger en poststand blijven behouden. Na opslaan met een nieuwe ontvanger mag automatisch verzenden alleen aanstaan als de speler dat voor die ontvanger heeft aangevinkt.

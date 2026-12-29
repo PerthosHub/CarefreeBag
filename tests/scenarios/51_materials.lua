@@ -79,7 +79,7 @@ prof.mailTo = nil
 local gathering = { key="gathering", name="Gathering", mailTo="Thrall Stormrage", mailMode="send" }
 table.insert(ch.cats, gathering)
 choose(186,393)
-for i = 1,2 do button("Use an existing group"); pick("Gathering") end
+for i = 1,2 do button("Use an existing group"); button("Gathering") end
 check(sec(1) == "gathering" and sec(3) == "gathering" and not ns.MailTarget(item(1)), "gedeelde groep start geen post")
 rank = 2; event("SKILL_LINES_CHANGED")
 check(not visible(), "geen vraag bij hoger niveau")

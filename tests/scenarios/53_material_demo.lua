@@ -23,6 +23,16 @@ local function snapshot(t)
   table.sort(s)
   return "{" .. table.concat(s,",") .. "}"
 end
+own.cats[1].icon = 987654
+table.insert(own.cats, { key="spare", name="Spare", icon="INV_Misc_Bag_10" })
+local lines = {}
+function GameTooltip:AddLine(text) lines[#lines+1] = text end
+BAGS[0] = { n=5 }
+for i, id in ipairs({2770,2770,2771,2772,2775}) do
+  ITEMS[id] = { name="Ore "..id, icon=id+5, class=7, quality=1, bind=0, stack=20 }
+  BAGS[0][i] = { itemID=id, count=2 }
+  own.assign[id] = "craft"
+end
 local before = snapshot(ns.DB)
 start()
 local f = CarefreeBagMaterials
@@ -31,8 +41,18 @@ click("Mail to Alt"); click("Select character"); MENU[2].fn()
 f.rows.check6:SetChecked(true); f.rows.check6:Fire("OnClick")
 click("Save")
 check(f.rows.title1:GetText():find("TEST 2/4") and f.rows.title1:GetText():find("Blacksmithing"), "opslaan gaat alleen door")
-click("Use an existing group"); MENU[2].fn()
+click("Use an existing group"); click("Back")
+click("Use an existing group")
+check(f.buttons[1]:GetText():find("|T987654:",1,true) and f.buttons[2]:GetText():find("INV_Misc_Bag_10"), "eigen groepsiconen bij nummer en naam")
+f.buttons[1]:Fire("OnEnter")
+check(#lines == 4 and lines[2]:find("Ore 2770") and lines[3]:find("Ore 2771") and lines[4]:find("Ore 2772"), "drie verschillende voorwerpen ondanks dubbele stapels")
+f.buttons[1]:Fire("OnLeave"); lines = {}
+f.buttons[2]:Fire("OnEnter")
+check(#lines == 2 and lines[2] == "Empty", "lege groep toont geen oude inhoud")
+f.buttons[2]:Fire("OnLeave")
+click("My group")
 check(f.rows.title1:GetText():find("TEST 3/4"), "voorbeeldgroep")
+check(f.rows.body7:GetText() == "Changed your mind? Just drag the item. I'll remember.", "korte voettekst")
 click("Sell on the AH")
 check(f.rows.title1:GetText():find("TEST 4/4"), "groene BoE zonder testitems")
 click("Leave uncategorized")

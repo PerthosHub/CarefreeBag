@@ -133,18 +133,25 @@ local function Done()
 	ns.CheckMaterials()
 end
 
+local function HideTip(button)
+	if GameTooltip:IsOwned(button) then GameTooltip:Hide() end
+end
+
 -- Eén herbruikbaar venster. Teksthoogte volgt de vertaling.
-local function Begin(title, body, question, demo)
+local function Begin(title, body, question, demo, mail)
 	if not dialog then
 		dialog = ns.NewWindow("CarefreeBagMaterials", nil, 440, 300, 0.96)
 		dialog:SetPoint("CENTER")
 		dialog:SetFrameStrata("DIALOG")
 		dialog.rows = {}
+		dialog.measure = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		dialog.measure:Hide()
 		dialog:SetScript("OnHide", function(f)
 			Defer()
-			if f.help then f.help:Hide() end
+			for _, b in ipairs(f.buttons) do HideTip(b) end
 		end)
 	end
+	for _, b in ipairs(dialog.buttons or {}) do HideTip(b) end
 	for key, row in pairs(dialog.rows) do
 		row:Hide()
 		if key:match("^check") then row.label:Hide() end
@@ -156,17 +163,19 @@ local function Begin(title, body, question, demo)
 		dialog.question, dialog.character = question, ns.CharEntry()
 	end
 	dialog.demo = demo
-	if dialog.help then dialog.help:Hide() end
-	dialog.details = nil
-	dialog.y, dialog.n = 24, 0
+	local width = mail and 380 or 280
+	dialog:SetWidth(width + 56)
+	dialog.buttons = {}
+	local buttonWidth = mail and width or 150
+	dialog.y, dialog.n = 28, 0
 	dialog:Show()
-	local function Row(kind, text, click)
+	local function Row(kind, text, click, tip)
 		local f = dialog
 		f.n = f.n + 1
 		local key = kind .. f.n
 		local r = f.rows[key]
 		if not r then
-			if kind == "button" then r = ns.MakeButton(f, "", 380)
+			if kind == "button" then r = ns.MakeButton(f, "", buttonWidth)
 			elseif kind == "check" then
 				r = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
 				r:SetSize(24, 24)
@@ -174,21 +183,41 @@ local function Begin(title, body, question, demo)
 				r.label:SetPoint("LEFT", r, "RIGHT", 3, 0)
 			else
 				r = f:CreateFontString(nil, "OVERLAY", kind == "title" and "GameFontNormalLarge" or "GameFontHighlight")
-				r:SetWidth(380)
 			end
 			f.rows[key] = r
 		end
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", 30, -f.y)
+		if kind == "check" then
+			r:SetPoint("TOPLEFT", 28, -f.y)
+		else
+			r:SetPoint("TOP", 0, -f.y)
+			if kind == "button" then
+				f.measure:SetText(text)
+				buttonWidth = math.max(buttonWidth, math.ceil(f.measure:GetStringWidth() or 160) + 32)
+				f.buttons[#f.buttons + 1] = r
+				for _, b in ipairs(f.buttons) do b:SetWidth(buttonWidth) end
+				f:SetWidth(math.max(width, buttonWidth) + 56)
+				r:SetScript("OnEnter", tip and function(b)
+					GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+					GameTooltip:AddLine(text)
+					if type(tip) == "function" then tip()
+					else GameTooltip:AddLine(tip, 1, 1, 1, true) end
+					GameTooltip:Show()
+				end or nil)
+				r:SetScript("OnLeave", HideTip)
+			else
+				r:SetWidth(width)
+			end
+		end
 		r:Show()
 		if kind == "check" then r.label:SetText(text); r.label:Show() else r:SetText(text) end
-		if click then r:SetScript("OnClick", click) end
-		f.y = f.y + (click and 24 or math.max(16, r:GetStringHeight())) + 10
-		f:SetHeight(f.y + 14)
+		if click then r:SetScript("OnClick", function(b) HideTip(b); click(b) end) end
+		f.y = f.y + (click and 24 or math.max(16, r:GetStringHeight())) + (kind == "button" and 5 or 10)
+		f:SetHeight(f.y + 12)
 		return r
 	end
 	Row("title", title)
-	Row("body", body)
+	if body then Row("body", body) end
 	return Row
 end
 
@@ -198,7 +227,7 @@ end
 
 function ns.EditAlt(cat, role, demo)
 	role = role or (cat and cat.greenRole and "greenRole" or "materialRole")
-	local row = Begin(T("Choose your alt"), T("Which character should receive these items?"), not cat and role or nil, demo)
+	local row = Begin(T("Choose your alt"), T("Which character should receive these items?"), not cat and role or nil, demo, true)
 	local to = cat and ns.MailRecipient(cat.key) or ""
 	local mode = cat and ns.MailMode(cat.key) or "manual"
 	local attach, send, selectAlt
@@ -248,57 +277,34 @@ function ns.EditAlt(cat, role, demo)
 	row("button", T("Cancel"), demo and demo.show or ns.CloseMaterials)
 end
 
--- De uitleg staat naast de vraag. De knoppen blijven bij Shift op hun plaats.
-local function ShowHelp()
-	local f = dialog
-	if not f or not f:IsShown() or not f.details then return end
-	if not IsShiftKeyDown() then
-		if f.help then f.help:Hide() end
-		return
-	end
-	if not f.help then
-		local h = CreateFrame("Frame", nil, f, "BackdropTemplate")
-		f.help = h
-		h:SetClampedToScreen(true)
-		h:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8",
-			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 })
-		h:SetBackdropColor(0.04, 0.04, 0.06, 0.98)
-		h.text = h:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-		h.text:SetJustifyH("LEFT")
-		h.text:SetPoint("TOPLEFT", 16, -16)
-	end
-	local h = f.help
-	h:ClearAllPoints()
-	local width = UIParent:GetWidth()
-	local left = f:GetLeft() or (width - 440) / 2
-	local right = width - left - 440
-	if left > right then h:SetPoint("RIGHT", f, "LEFT", -3, 0)
-	else h:SetPoint("LEFT", f, "RIGHT", 3, 0) end
-	local w = math.max(240, math.min(362, math.max(left, right) - 6))
-	h.text:SetWidth(w - 32)
-	h.text:SetText(f.details)
-	h:SetSize(w, h.text:GetStringHeight() + 32)
-	h:Show()
-end
-ns.OnEvent("MODIFIER_STATE_CHANGED", "material help", ShowHelp)
-
-local function Explain(label, body)
-	return "|cffffd100" .. label .. "|r\n" .. body
+local function Texture(path)
+	return "|T" .. path .. ":16:16:0:0:64:64:5:59:5:59|t "
 end
 
 local function Icon(name)
-	return "|TInterface\\Icons\\" .. name .. ":16:16:0:0:64:64:5:59:5:59|t "
+	return Texture("Interface\\Icons\\" .. name)
 end
 
-local function Footer(row, details, other, demo)
-	row("button", Icon("INV_Misc_Bag_08") .. T("Leave uncategorized"), demo and demo.next or other)
-	row("button", Icon("INV_Misc_PocketWatch_01") .. T("Decide later"), demo and demo.next or ns.CloseMaterials)
-	row("body", "|cffffd100" .. T("Hold Shift for more information.") .. "|r")
-	row("body", T("Drag an item to another group at any time. CarefreeBag will remember your choice."))
-	details[#details + 1] = Explain(T("Leave uncategorized"), T("Keep these items in Other until you decide where they belong."))
-	details[#details + 1] = Explain(T("Decide later"), T("CarefreeBag will ask you again the next time you log in and open your bags."))
-	dialog.details = table.concat(details, "\n\n")
-	ShowHelp()
+local function Footer(row, other, demo)
+	row("button", Texture(ns.CategoryIcon("other")) .. T("Leave uncategorized"), demo and demo.next or other,
+		T("Keep these items in Other until you decide where they belong."))
+	row("button", Icon("INV_Misc_PocketWatch_01") .. T("Decide later"), demo and demo.next or ns.CloseMaterials,
+		T("CarefreeBag will ask you again the next time you log in and open your bags."))
+	row("body", T("Changed your mind? Just drag the item. I'll remember."))
+end
+
+-- Lees bij aanwijzen de actuele tas. Meerdere stapels tellen als één voorbeeld.
+local function Examples(key)
+	local seen, count = {}, 0
+	for _, e in ipairs(ns.Scan()) do
+		if not seen[e.itemID] and ns.SectionOf(e) == key then
+			local icon = e.info.iconFileID
+			GameTooltip:AddLine((icon and Texture(icon) or "") .. e.name, 1, 1, 1, true)
+			seen[e.itemID], count = true, count + 1
+			if count == 3 then break end
+		end
+	end
+	if count == 0 then GameTooltip:AddLine(T("Empty"), 0.75, 0.75, 0.75) end
 end
 
 local function Other(ch, key)
@@ -310,7 +316,7 @@ end
 
 local function AskProfession(ch, id, name, demo)
 	if not demo then ns.Log("profession choice: " .. name) end
-	local row = Begin(T("You learned %s!"):format(name), T("Where would you like to keep your %s materials?"):format(name), id, demo)
+	local row = Begin(T("You learned %s!"):format(name), T("Where should your %s materials go?"):format(name), id, demo)
 	local function Choose(c)
 		if not known or not known[id] or ns.CharEntry() ~= ch or not c or ns.CatByKey(c.key) ~= c then return end
 		c.professions = c.professions or {}
@@ -318,19 +324,25 @@ local function AskProfession(ch, id, name, demo)
 		ns.Log("profession " .. id .. ": " .. c.key)
 		Done()
 	end
-	row("button", Icon("INV_Misc_Note_01") .. T("Create a new group"), demo and demo.next or function() Choose(NewGroup(name)) end)
-	row("button", Icon("INV_Misc_Bag_10_Blue") .. T("Use an existing group"), function(b)
-		local choices = {}
+	row("button", Icon("INV_Misc_Note_01") .. T("Create a new group"), demo and demo.next or function() Choose(NewGroup(name)) end,
+		T("Create a separate group for your %s materials."):format(name))
+	row("button", Icon("INV_Misc_Bag_10_Blue") .. T("Use an existing group"), function()
+		local groupRow = Begin(T("Choose a group"), nil, id, demo)
 		for _, cat in ipairs(ch.cats) do
 			local c = cat
-			choices[#choices + 1] = { text = c.name, fn = demo and demo.next or function() Choose(c) end }
+			groupRow("button", Texture(ns.CategoryIcon(c.key)) .. c.name,
+				demo and demo.next or function() Choose(c) end, function() Examples(c.key) end)
 		end
-		ns.ChoiceMenu(b, name, choices)
-	end)
-	Footer(row, {
-		Explain(T("Create a new group"), T("Create a separate group for your %s materials."):format(name)),
-		Explain(T("Use an existing group"), T("Choose a group you already have. You can even keep materials from multiple professions together.")),
-	}, function() Other(ch, id) end, demo)
+		if #ch.cats == 0 then groupRow("body", T("Empty")) end
+		groupRow("button", T("Back"), function() AskProfession(ch, id, name, demo) end)
+	end, T("Keep your %s materials in a group you already have."):format(name))
+	Footer(row, function() Other(ch, id) end, demo)
+end
+
+local function AuctionGroup(ch)
+	for _, c in ipairs(ch.cats) do
+		if (c.materialRole == "ah" or c.greenRole == "ah") and (c.mailTo or "") == "" then return c end
+	end
 end
 
 local function AskDestination(ch, role, count, demo)
@@ -338,12 +350,10 @@ local function AskDestination(ch, role, count, demo)
 	local hasJobs = known and next(known)
 	if demo then hasJobs = demo.step ~= 1 end
 	local title, body
-	local details = {}
 	if green then
 		title = T("What about your green gear?")
 		body = count == 1 and T("You have 1 green Bind on Equip (BoE) item. Where would you like to keep it?")
 			or T("You have %d green Bind on Equip (BoE) items. Where would you like to keep them?"):format(count)
-		details[1] = Explain(T("What does BoE mean?"), T("Bind on Equip items can be traded or sold until you equip them."))
 	elseif hasJobs then
 		title = T("Where should your extra materials go?")
 		body = count == 1 and T("You have 1 tradeable material that isn't used by your professions. Where would you like to keep it?")
@@ -353,30 +363,24 @@ local function AskDestination(ch, role, count, demo)
 		body = T("You haven't learned any professions yet. Where would you like to keep your tradeable crafting materials?")
 	end
 	if not demo then ns.Log(role .. " choice: " .. count) end
+	if green then title = Texture(ns.CategoryIcon("boe")) .. title end
 	local row = Begin(title, body, role, demo)
 	local suffix = not green and not hasJobs and (" (" .. count .. ")") or ""
-	row("button", Icon("INV_Misc_Coin_01") .. T("Sell on the AH") .. suffix, demo and demo.next or function()
-		local c
-		for _, cat in ipairs(ch.cats) do
-			if (cat.materialRole == "ah" or cat.greenRole == "ah") and (cat.mailTo or "") == "" then c = cat; break end
-		end
-		c = c or NewGroup(T("Sell on the AH"))
+	local ah = AuctionGroup(ch)
+	local ahIcon = ah and Texture(ns.CategoryIcon(ah.key)) or Icon("INV_Misc_Coin_01")
+	row("button", ahIcon .. T("Sell on the AH") .. suffix, demo and demo.next or function()
+		local c = AuctionGroup(ch) or NewGroup(T("Sell on the AH"))
 		if c then c[role] = "ah"; Done() end
-	end)
-	row("button", Icon("INV_Letter_15") .. T("Mail to Alt") .. suffix, function() ns.EditAlt(nil, role, demo) end)
-	details[#details + 1] = Explain(T("Sell on the AH"), T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."))
-	details[#details + 1] = Explain(T("Mail to Alt"), T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"))
-	if not green and not hasJobs then
-		details[#details + 1] = T("When you learn a profession, CarefreeBag will help you organize the materials you need.")
-	end
-	Footer(row, details, function() Other(ch, role) end, demo)
+	end, T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."))
+	row("button", Icon("INV_Letter_15") .. T("Mail to Alt") .. suffix, function() ns.EditAlt(nil, role, demo) end,
+		T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"))
+	Footer(row, function() Other(ch, role) end, demo)
 end
 
--- /cfb test gebruikt dezelfde vensters met losse voorbeeldgegevens. Geen
--- wisseling van profiel, opgeslagen keuzes, uitstel of posttoestemming.
+-- De test toont de echte groepen en tasinhoud. Alle keuzes gaan naar demo.next.
 function ns.TestMaterials()
 	local demo = { step = 1 }
-	local sample = { cats = { { name = T("Professions") }, { name = T("Gear") } } }
+	local sample = { cats = ns.CS().cats }
 	function demo.show()
 		if demo.step == 1 then AskDestination(sample, "materialRole", 12, demo)
 		elseif demo.step == 2 then AskProfession(sample, 164, "Blacksmithing", demo)
