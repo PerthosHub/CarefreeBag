@@ -201,7 +201,7 @@ local function Texture(path)
 end
 
 -- Eén herbruikbaar venster. Teksthoogte volgt de vertaling.
-local function Begin(title, body, question, demo, mail, titleIcon)
+local function Begin(title, body, question, mail, titleIcon)
 	if not dialog then
 		dialog = ns.NewWindow("CarefreeBagMaterials", nil, 440, 300, 0.96)
 		dialog:SetMovable(false)
@@ -230,13 +230,7 @@ local function Begin(title, body, question, demo, mail, titleIcon)
 		dialog.pick:Hide()
 		dialog.suggestions:Hide()
 	end
-	if demo then
-		title = "|cff66ccffTEST " .. demo.step .. "/4|r  " .. title
-		dialog.question, dialog.character = nil, nil
-	else
-		dialog.question, dialog.character = question, ns.CharEntry()
-	end
-	dialog.demo = demo
+	dialog.question, dialog.character = question, ns.CharEntry()
 	local width = mail and 302 or 280
 	dialog:SetWidth(width + 56)
 	dialog.buttons = {}
@@ -416,16 +410,23 @@ local function AddressField(f, y, value, change)
 	end)
 end
 
-function ns.EditAlt(cat, role, demo)
+-- De mailbox in een bestaande groep wijzigt alleen de postinstellingen.
+-- De beroepsvragen mogen daarnaast een nieuwe bestemming aanmaken.
+local function EditAddress(cat, role, groupKey)
 	role = role or (cat and cat.greenRole and "greenRole" or "materialRole")
-	local row = Begin(T("Choose your alt"), T("Which character should receive these items?"), not cat and role or nil, demo, true)
-	local to = cat and ns.MailRecipient(cat.key) or ""
-	local mode = cat and ns.MailMode(cat.key) or "manual"
+	local key = groupKey or (cat and cat.key)
+	local title = groupKey and (cat and cat.name or "BoE") or T("Choose your alt")
+	local row = Begin(title, T("Which character should receive these items?"), not key and role or nil, true)
+	local to = key and ns.MailRecipient(key) or ""
+	local mode = key and ns.MailMode(key) or "manual"
+	local function CanClear()
+		return groupKey and to == "" and ns.MailRecipient(groupKey) ~= ""
+	end
 	local attach, send, preview, save
 	local function Refresh()
 		mode = send:GetChecked() and "send" or attach:GetChecked() and "attach" or "manual"
 		local valid = to ~= "" and not ns.SameName(to, ns.MyFullName())
-		save:SetEnabled(valid)
+		save:SetEnabled(valid or CanClear() or false)
 		preview:SetText(valid and (ns.MailModeLabel(nil, mode) .. "  " .. ns.MailIndicator(mode)) or T("no mail"))
 	end
 	local y = dialog.y
@@ -444,9 +445,14 @@ function ns.EditAlt(cat, role, demo)
 	preview = row("hint", T("no mail"))
 	local actionY = dialog.y
 	save = row("button", T("Save"), function()
-		if demo then return demo.next() end
-		if to == "" or ns.SameName(to, ns.MyFullName()) then return end
+		if not CanClear() and (to == "" or ns.SameName(to, ns.MyFullName())) then return end
 		if cat and ns.CatByKey(cat.key) ~= cat then return end
+		if groupKey then
+			ns.SetMailRecipient(groupKey, to)
+			if ns.MailMode(groupKey) ~= mode then ns.SetMailMode(groupKey, mode) end
+			Done()
+			return
+		end
 		local title = T("Mail to Alt")
 		if role == "greenRole" then title = title .. " (BoE)" end
 		local c = cat or NewGroup(title)
@@ -457,7 +463,7 @@ function ns.EditAlt(cat, role, demo)
 		Done()
 	end)
 	dialog.y = actionY
-	local cancel = row("button", T("Cancel"), demo and demo.show or ns.CloseMaterials)
+	local cancel = row("button", T("Cancel"), ns.CloseMaterials)
 	save:ClearAllPoints()
 	save:SetPoint("TOPRIGHT", dialog, "TOP", -4, -actionY)
 	cancel:ClearAllPoints()
@@ -473,14 +479,23 @@ function ns.EditAlt(cat, role, demo)
 	Refresh()
 end
 
+function ns.EditAlt(cat, role)
+	EditAddress(cat, role)
+end
+
+function ns.EditGroupMail(key)
+	local cat = ns.CatByKey(key)
+	if cat or key == "boe" then EditAddress(cat, nil, key) end
+end
+
 local function Icon(name)
 	return "Interface\\Icons\\" .. name
 end
 
-local function Footer(row, other, demo)
-	row("button", T("Leave uncategorized"), demo and demo.next or other,
+local function Footer(row, other)
+	row("button", T("Leave uncategorized"), other,
 		T("Keep these items in Other until you decide where they belong."), ns.CategoryIcon("other"))
-	row("button", T("Decide later"), demo and demo.next or ns.CloseMaterials,
+	row("button", T("Decide later"), ns.CloseMaterials,
 		T("CarefreeBag will ask you again the next time you log in and open your bags."), Icon("INV_Misc_PocketWatch_01"))
 	dialog.y = dialog.y + 6
 	row("hint", T("Not sure? Don’t worry. Drag an item where you want it, and I’ll remember."))
@@ -507,11 +522,11 @@ local function Other(ch, key)
 	Done()
 end
 
-local function AskProfession(ch, id, job, demo)
+local function AskProfession(ch, id, job)
 	local name = job.name
-	if not demo then ns.Log("profession choice: " .. name) end
+	ns.Log("profession choice: " .. name)
 	local row = Begin(name, T("Where should your %s materials go?"):format(name),
-		id, demo, nil, job.icon or ns.SuggestIcon(name))
+		id, nil, job.icon or ns.SuggestIcon(name))
 	local function Choose(c)
 		if not known or not known[id] or ns.CharEntry() ~= ch or not c or ns.CatByKey(c.key) ~= c then return end
 		c.professions = c.professions or {}
@@ -519,19 +534,19 @@ local function AskProfession(ch, id, job, demo)
 		ns.Log("profession " .. id .. ": " .. c.key)
 		Done()
 	end
-	row("button", T("Create a new group"), demo and demo.next or function() Choose(NewGroup(name)) end,
+	row("button", T("Create a new group"), function() Choose(NewGroup(name)) end,
 		T("Create a separate group for your %s materials."):format(name), Icon("INV_Misc_Note_01"))
 	row("button", T("Use an existing group"), function()
-		local groupRow = Begin(T("Choose a group"), nil, id, demo)
+		local groupRow = Begin(T("Choose a group"), nil, id)
 		for _, cat in ipairs(ch.cats) do
 			local c = cat
 			groupRow("button", c.name,
-				demo and demo.next or function() Choose(c) end, function() Examples(c.key) end, ns.CategoryIcon(c.key))
+				function() Choose(c) end, function() Examples(c.key) end, ns.CategoryIcon(c.key))
 		end
 		if #ch.cats == 0 then groupRow("body", T("Empty")) end
-		groupRow("button", T("Back"), function() AskProfession(ch, id, job, demo) end)
+		groupRow("button", T("Back"), function() AskProfession(ch, id, job) end)
 	end, T("Keep your %s materials in a group you already have."):format(name), Icon("INV_Misc_Bag_10_Blue"))
-	Footer(row, function() Other(ch, id) end, demo)
+	Footer(row, function() Other(ch, id) end)
 end
 
 local function AuctionGroup(ch)
@@ -540,10 +555,9 @@ local function AuctionGroup(ch)
 	end
 end
 
-local function AskDestination(ch, role, count, demo, itemIcon)
+local function AskDestination(ch, role, count, itemIcon)
 	local green = role == "greenRole"
 	local hasJobs = known and next(known)
-	if demo then hasJobs = demo.step ~= 1 end
 	local title, body
 	if green then
 		title = T("What about your green gear?")
@@ -557,40 +571,19 @@ local function AskDestination(ch, role, count, demo, itemIcon)
 		title = T("Where should your materials go?")
 		body = T("You haven’t learned a profession yet. Where should I put the crafting materials you collect?")
 	end
-	if not demo then ns.Log(role .. " choice: " .. count) end
+	ns.Log(role .. " choice: " .. count)
 	local icon = green and (itemIcon or "Interface\\Icons\\INV_Helmet_03")
-	local row = Begin(title, body, role, demo, nil, icon)
+	local row = Begin(title, body, role, nil, icon)
 	if green then row("hint", T("These green items can’t be equipped by your class. Gear you can wear stays where it is.")) end
 	local ah = AuctionGroup(ch)
 	local ahIcon = ah and ns.CategoryIcon(ah.key) or Icon("INV_Misc_Coin_01")
-	row("button", T("Sell on the AH"), demo and demo.next or function()
+	row("button", T("Sell on the AH"), function()
 		local c = AuctionGroup(ch) or NewGroup(T("Sell on the AH"))
 		if c then c[role] = "ah"; Done() end
 	end, T("Keep these items together to sell them later at the Auction House. Nothing is sold automatically."), ahIcon)
-	row("button", T("Mail to Alt"), function() ns.EditAlt(nil, role, demo) end,
+	row("button", T("Mail to Alt"), function() ns.EditAlt(nil, role) end,
 		T("Send these items to another character. You can even set up automatic mailing, so every time you open your mailbox, CarefreeBag takes care of it for you!"), Icon("INV_Letter_15"))
-	Footer(row, function() Other(ch, role) end, demo)
-end
-
--- De test toont de echte groepen en tasinhoud. Alle keuzes gaan naar demo.next.
-function ns.TestMaterials()
-	ns.HideConfig()
-	ns.HideViewer()
-	if not ns.main:IsShown() then ns.ShowMain() end
-	local demo = { step = 1 }
-	local sample = { cats = ns.CS().cats }
-	function demo.show()
-		if demo.step == 1 then AskDestination(sample, "materialRole", nil, demo)
-		elseif demo.step == 2 then AskProfession(sample, 164, { name = "Blacksmithing" }, demo)
-		elseif demo.step == 3 then AskDestination(sample, "materialRole", 8, demo)
-		elseif demo.step == 4 then AskDestination(sample, "greenRole", 5, demo)
-		else ns.CloseMaterials() end
-	end
-	function demo.next()
-		demo.step = demo.step + 1
-		demo.show()
-	end
-	demo.show()
+	Footer(row, function() Other(ch, role) end)
 end
 
 local function Check()
@@ -619,7 +612,7 @@ local function Check()
 		end
 	end
 	if count > 0 then AskDestination(ch, "materialRole", count)
-	elseif greens > 0 then AskDestination(ch, "greenRole", greens, nil, itemIcon) end
+	elseif greens > 0 then AskDestination(ch, "greenRole", greens, itemIcon) end
 end
 
 function ns.CheckMaterials()
@@ -662,7 +655,6 @@ ns.OnEvent("SKILL_LINES_CHANGED", "professions", function()
 	local old = lastStatus
 	Update()
 	if old ~= lastStatus then
-		if dialog and dialog:IsShown() and dialog.demo then return end
 		if dialog then dialog.question = nil end
 		ns.CloseMaterials()
 		ns.Refresh()

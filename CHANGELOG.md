@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.28.0
+### ✨ New
+- 🎒 **Keep groups in place.** Empty groups stay visible. Click a dimmed icon at the bottom to expand it and follow the gold outline.
+- 👁️ **Hide a group.** Right-click its heading to hide it. Drag an item to see drop targets, or right-click the eye to bring a group back.
+- 🎨 **Change icons and sorting.** Click the icon beside a group name to replace it. Hover over the heading to collapse the group or change its sorting.
+- ✉️ **Set up mail from your bags.** Click the mailbox beside a group to choose a recipient. A solid mailbox means items will be attached. A gold A means mail will also be sent automatically.
+
+### 🔧 Fixes
+- 📜 **Find the right quest.** Shift + right-click a quest item and choose a quest to open its details.
+- 🧹 **Less clutter.** Plus slots appear only while you drag an item. The four preview prompts and the `/cfb test` command have been removed.
+
 ## 1.27.0
 ### ✨ New
 - 🏦 **Browse your bank by item type.** Collapse groups and find materials together. Sale, mail, bank transfer and BoE rules stay in your bags.

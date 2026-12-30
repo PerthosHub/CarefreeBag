@@ -43,6 +43,9 @@ check(not visible(), "bank sluit een al geopende beroepsvraag")
 event("BANKFRAME_CLOSED")
 ns.main:Hide(); open()
 check(visible() and CarefreeBagMaterials.question == 186, "bankbezoek stelt de vraag niet uit tot de volgende login")
+check(not ns.CatByKey("mining"), "Mining wordt niet vanzelf aangemaakt bij openen en bankbezoek")
+click("Decide later")
+check(not ns.CatByKey("mining"), "uitstellen maakt geen beroepsgroep aan")
 job = nil
 for _,action in ipairs({"Decide later","X","Escape"}) do
   login(false); open()

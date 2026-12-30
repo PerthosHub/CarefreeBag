@@ -122,6 +122,12 @@ function CarefreeBagFrame:StopMovingOrSizing() stopped = true end
 header:Fire("OnDragStart")
 header:Fire("OnDragStop")
 check(moving and stopped, "de kop verplaatst het hele tasvenster en laat weer los")
+check(not plus, "geen plus in rust")
+CURSOR = { itemID = 2589 }; E("CURSOR_CHANGED")
+for _, f in ipairs(ALLFRAMES) do
+  if f.shown and f.parent == CarefreeBagFrame.content and f.section then plus = f; break end
+end
+check(plus, "plus tijdens slepen")
 function plus:SetAlpha(value) self.alpha = value end
 search("l")
 check(not CarefreeBagViewer:IsShown() and (CarefreeBagBankButton.hits == nil or CarefreeBagBankButton.hits.text == ""), "1 teken: nog niet zoeken")
@@ -134,6 +140,8 @@ check(MENU[2].text:find("2|r"), "Frostwolf toont 2 hits")
 check(CarefreeBagViewer.tabs.bank.text:find("1"), "knop Bank toont ook een hit: " .. CarefreeBagViewer.tabs.bank.text)
 search("")
 check(plus.alpha == 1, "plus hersteld na zoeken")
+ClearCursor(); E("CURSOR_CHANGED")
+check(not plus:IsShown(), "plus weg na annuleren")
 check(not CarefreeBagViewer:IsShown() and not CarefreeBagBankButton.glow.shown, "zoekbalk leeg: paneel (zelf geopend door zoeken) weer dicht")
 search("linen"); CarefreeBagViewer:Hide(); search("linen c")
 check(not CarefreeBagViewer:IsShown(), "zelf dichtgedaan tijdens zoeken: blijft dicht")

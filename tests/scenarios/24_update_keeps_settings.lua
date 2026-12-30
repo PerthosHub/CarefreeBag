@@ -36,7 +36,7 @@ local function SAVED()
         materialLater = { [333] = true }, uncategorized = { [164] = true }, skipProfession = { [197] = true },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
         bankAutoOff = true, bagBarMode = "backpack", bagsOnOpen = { backpack = false, recent = true },
-        categoryIcons = { grey = 12345 }, keysExpanded = true,
+        categoryIcons = { grey = 12345 }, keysExpanded = true, hiddenGroups = { drinks = true, tobank = true },
         questLinks = { [5085] = { [12813] = true } },
         hideBagSlots = true, keep = { [4599] = true }, panelSide = "left", questMuted = { [2589] = true, [4599] = 1900000000 }, questOffered = { [5003] = true },
         stock = { [4599] = 20, [2589] = 0 }, ahMail = { [4599] = 6 }, ahListOff = true,
@@ -79,6 +79,7 @@ local function KeptAll(NS, label)
   check(ch.bankAutoOff == true and NS.BankAuto() == false, label .. ": To Bank 'Move automatically' uit blijft uit")
   check(db.fixedOn.toBank == false, label .. ": vaste groep To Bank staat uit (nieuw, standaard uit)")
   check(ch.order[1] == "drinks" and ch.collapsed.craft, label .. ": volgorde en ingeklapt blijven")
+  check(ch.hiddenGroups.drinks and not db.chars[ALT].hiddenGroups, label .. ": verborgen groepen per karakter bewaard")
   check(ch.hidden[1234] and ch.keep[4599] and ch.panelSide == "left", label .. ": verborgen/bewaard/paneelkant blijven")
   check(ch.hideBagSlots == true and not asked("CAREFREEBAG_BAGBAR"), label .. ": tassenbalk-vraag niet opnieuw")
   check(ch.snap.bank and #ch.snap.bank >= 1, label .. ": onthouden bank blijft")
@@ -136,6 +137,7 @@ CarefreeBagDB = SAVED()
 CarefreeBagDB.chars[ME].groupHintSeen = nil
 CarefreeBagDB.chars["Thrall Frostwolf-"] = { cats = { { key = "consum", preset = "consum" } }, hideBagSlots = true, groupHintSeen = true,
   questMuted = { [4599] = true, [5555] = 1900000010 },
+  hiddenGroups = { craft = true, consum = true },
   questLinks = { [5085] = { [5555] = true } },
   assign = { [5555] = "drinks", [6666] = "consum", [2589] = "consum" }, keep = { [7777] = true },
   snap = { name = "Thrall Frostwolf", bags = {}, bagsTime = 1, bank = { { id = 2589, n = 3 }, { id = 4599, n = 1 } }, bankTime = 2000 } }
@@ -145,6 +147,7 @@ local NS = Load()
 local ch = CarefreeBagDB.chars[ME]
 check(ch.questMuted[5555] == 1900000010 and ch.questMuted[4599] == 1900000000, "herstel voegt uitstel samen zonder overschrijven")
 check(ch.questLinks[5085][12813] and ch.questLinks[5085][5555], "herstel bewaart beide items van dezelfde quest")
+check(ch.hiddenGroups.craft and not ch.hiddenGroups.consum, "herstel neemt alleen bestaande verborgen groepen over")
 check(ch.snap.bank and #ch.snap.bank == 2 and ch.snap.bankTime == 2000, "herstel: nieuwere bank-snapshot overgenomen")
 check(ch.assign[5555] == "drinks" and ch.keep[7777], "herstel: tijdens de fout gesleept/bewaard (naar een eigen groep) blijft")
 check(ch.assign[6666] == nil and ch.assign[2589] == "drinks", "herstel: niets naar sjabloongroepen, eigen indeling wint")
@@ -187,6 +190,7 @@ check(#ch.cats == 2 and ch.cats[1].key == "drinks" and ch.cats[2].key == "craft"
 check(ch.assign[118] == "toBank" and ch.assign[2589] == "drinks", "maker: items van To Bank staan in de vaste groep")
 check(ch.order[3] == "toBank" and ch.order[1] == "drinks", "maker: zelfde plek in de volgorde")
 check(ch.keepGroups.toBank and ch.keepGroups.tobank == nil, "maker: 'Always keep' gaat mee")
+check(ch.hiddenGroups.toBank and not ch.hiddenGroups.tobank, "maker: verborgen To Bank blijft verborgen")
 check(CarefreeBagDB.fixedOn.toBank == true and ch.bankAutoOff == true, "maker: vaste groep aan, eigen schakelaar blijft")
 check(NS.SectionOf({ itemID = 118, classID = 0, subclassID = 1, quality = 1 }) == "toBank", "maker: potion staat in To Bank")
 check(table.concat(CarefreeBagDB.events or {}, "\n"):find("is now the fixed group To Bank (1 items)", 1, true), "maker: omzetting staat in de events")

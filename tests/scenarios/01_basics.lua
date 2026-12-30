@@ -68,7 +68,7 @@ check(qp, "groep Quest bestaat")
 local gp; for _, f in ipairs(ALLFRAMES) do if type(f.text)=="string" and H(f.text):find("^Auto Sell") and f.shown then gp = f end end
 check(gp and H(gp.text) == "Auto Sell", "kop Auto Sell zonder totaalwaarde: " .. tostring(gp and gp.text))
 check(CarefreeBagDB.lastError == nil, "layout zonder fout")
-check(not plus("eten") and not plus("buffs") and plus("other"), "alleen gevulde groepen tonen een + vakje")
+check(plus("eten") and plus("buffs") and plus("other"), "ook lege groepen zijn sleepdoelen")
 
 -- ham naar Eten slepen
 CURSOR = { itemID = 4599 }
@@ -94,8 +94,8 @@ check(A()[2589] == "ah", "Linen naar AH-categorie")
 local ah; for _, c in ipairs(CFC().cats) do if c.key == "ah" then ah = c end end
 check(ah.mailTo == "Thrall Stormrage" and CarefreeBagDB.boeMail == "Jaina Proudmoore" and CarefreeBagDB.bankAlt == nil, "oude postinstellingen omgezet naar per categorie")
 -- koppen: vaste groep blauw met regels
-local og; for _, f in ipairs(ALLFRAMES) do if f.rules and f.shown and f.ruleTitle == "Overig" then og = f end end
-check(og and og.fs.text:find("^|cff66ccff"), "vaste groep Overig: blauwe kop met uitleg")
+local og; for _, f in ipairs(ALLFRAMES) do if f.sort and f.shown and f.key == "other" then og = f end end
+check(og and og.fs.text:find("^|cff66ccff"), "vaste groep Overig: blauwe kop")
 
 -- vrij-vakje: item erop laten vallen
 local before = 0; for s = 1, 16 do if BAGS[0][s] then before = before + 1 end end
@@ -148,7 +148,7 @@ check(CFC().cats[#CFC().cats].name == "Quest", "nieuwe categorie toegevoegd")
 local added = CFC().cats[#CFC().cats].key
 local addedRow
 for _, f in ipairs(ALLFRAMES) do if f.key == added and f.fixedName and f:IsShown() then addedRow = f end end
-check(addedRow and not plus(added), "nieuwe lege categorie alleen in de opties zichtbaar")
+check(addedRow and plus(added), "nieuwe lege categorie zichtbaar")
 -- hernoemen
 local row; for _, f in ipairs(ALLFRAMES) do if f.name and type(f.name)=="table" and f.index == 1 then row = f end end
 for _, f in ipairs(ALLFRAMES) do if f.index == 1 and f.name and f.mail then row = f end end
@@ -236,7 +236,7 @@ end
 -- ===== 0.5.0 =====
 local function visibleItems() local r = {}; for i = 1, 200 do local b = _G["CarefreeBagItem" .. i]; if b and b:IsShown() then r[#r+1] = b end end return r end
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
-check(not plus("craft"), "lege categorie blijft weg na heropenen")
+check(plus("craft"), "lege categorie blijft zichtbaar na heropenen")
 -- zoeken
 CarefreeBagSearch:SetText("linen"); CarefreeBagSearch:Fire("OnTextChanged"); RunTimers()
 local lin, other

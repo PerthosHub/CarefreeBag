@@ -17,6 +17,8 @@ event("ADDON_LOADED", "CarefreeBag"); event("PLAYER_LOGIN")
 SlashCmdList.CAREFREEBAG("show"); event("BAG_UPDATE_DELAYED")
 local function refresh() ns.Refresh(); RunTimers() end
 local m, ch = ns.main, CFC()
+ns.DB.fixedOn.keys = false -- sleutelring wordt apart getest
+refresh()
 local initial = m:GetHeight()
 ch.collapsed.prof = true
 refresh()
@@ -142,8 +144,23 @@ function CreateAndInitFromMixin()
   }
 end
 b:Fire("OnClick", "RightButton")
-check(MENU[2].text == "Change icon" and MENU[3].text:find("Sort"), "rechtsklik geeft sortering en iconen")
-MENU[2].fn()
+check(MENU[2].text == "Hide group", "rechtsklik zonder icoon en post")
+for _, option in ipairs(MENU) do check(not option.text:find("Sort:"), "geen sortering in het groepsmenu") end
+local function editIcon(key)
+  ch.collapsed[key] = nil; refresh()
+  for _, h in ipairs(ALLFRAMES) do
+    if h:IsShown() and h.sort and h.key == key then
+      h.iconButton:Fire("OnEnter")
+      check(h.edit:IsShown(), "veer bij aanwijzen")
+      h.iconButton:Fire("OnClick")
+      h.iconButton:Fire("OnLeave")
+      check(not h.edit:IsShown(), "veer weg na verlaten")
+      return
+    end
+  end
+  error("geen kop " .. key)
+end
+editIcon("prof")
 local menu = CarefreeBagIcons
 local old = ns.CategoryIcon("prof")
 menu.next:Fire("OnClick")
@@ -151,6 +168,7 @@ check(menu.page == 2 and menu.buttons[1].texture > 90000, "WoW-iconen na suggest
 menu.prev:Fire("OnClick")
 menu.buttons[2]:Fire("OnClick"); RunTimers()
 check(released, "icoonbron vrijgegeven")
+ch.collapsed.prof = true; refresh()
 CreateAndInitFromMixin = nil
 function GetMacroIcons(t) for i = 1, 50 do t[i] = "INV_Potion_" .. i end end
 check(ns.CategoryIcon("prof") ~= old and ch.cats[2].icon and not menu:IsShown(), "eigen icoon opgeslagen")
@@ -160,7 +178,7 @@ ch.collapsed.grey = true
 ns.searchText = "peace"
 refresh()
 local sell = CarefreeBagCategory2
-check(not sell:IsShown() and not sell.entry, "lege groep heeft geen icoon")
+check(sell:IsShown() and sell.normalAlpha == 0.3 and sell.count.text == "", "leeg icoon gedimd bij zoeken")
 BAGS[0][3] = { itemID = 101, count = 1 }
 refresh()
 check(b.match:IsShown() and not sell.match:IsShown(), "zoekresultaat alleen bij juiste icoon")
@@ -169,11 +187,12 @@ sell:Fire("OnEnter")
 check(p:IsShown() and p.key == "grey", "gevuld icoon toont de inhoud")
 check(b.border:IsShown() and sell.border:IsShown(), "gelijke randen")
 sell:Fire("OnClick", "RightButton")
-MENU[2].fn()
+editIcon("grey")
 menu.next:Fire("OnClick")
 check(menu.page == 2 and menu.buttons[1].texture:find("INV_Potion_"), "klassieke icoonlijst")
 menu.prev:Fire("OnClick")
 menu.buttons[1]:Fire("OnClick"); RunTimers()
+ch.collapsed.grey = true; refresh()
 check(ns.CategoryIcon("grey"):find("Auctioneer"), "vast icoon kan worden aangepast")
 sell:Fire("OnClick", "RightButton")
 local oldSell = not not ns.DB.autoSell
@@ -186,7 +205,7 @@ CURSOR = { itemID = 2447 }
 sell:Fire("OnEnter")
 check(not p:IsShown(), "geen popup bij slepen")
 sell:Fire("OnReceiveDrag"); RunTimers()
-check(not p:IsShown() and ch.assign[2447] == "grey" and b.entry.sec.key == "grey" and b.match:IsShown(), "slepen naar gesloten categorie")
+check(not p:IsShown() and ch.assign[2447] == "grey" and b.entry.sec.key == "prof" and sell.match:IsShown(), "slepen naar gesloten categorie")
 ns.searchText = ""
 ns.DB.maxCols = 5
 for i, sec in ipairs(ns.SectionList()) do
@@ -218,5 +237,5 @@ b:Fire("OnEnter")
 m:Hide()
 check(not p:IsShown(), "sluiten tas sluit popup")
 ns.ShowMain(); RunTimers()
-b:Fire("OnClick", "LeftButton"); RunTimers()
+CarefreeBagCategory2:Fire("OnClick", "LeftButton"); RunTimers()
 check(ch.collapsed.consum and not ch.collapsed.prof and m.scroll:GetHeight() > 1, "linksklik opent de eerste gevulde groep")

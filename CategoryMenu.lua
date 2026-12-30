@@ -23,34 +23,6 @@ function ns.ShowMailModes(anchor, key)
 	ns.ChoiceMenu(anchor, ns.MailRecipient(key), ModeChoices(key, {}))
 end
 
-local editor
-function ns.EnterRecipient(anchor, value, accept)
-	if not editor then
-		local p = ns.NewMenu("CarefreeBagRecipient", ns.main)
-		editor = p
-		p:SetSize(250, 64)
-		p.input = ns.NewEdit(p, 214)
-		p.input:SetPoint("TOPLEFT", 18, -8)
-		local ok = ns.MakeButton(p, OKAY or "OK", 80)
-		ok:SetPoint("BOTTOM", 0, 7)
-		local function Save()
-			local name = p.input:GetText():match("^%s*(.-)%s*$")
-			p.accept(name)
-			p:Hide()
-		end
-		p.input:SetScript("OnEnterPressed", Save)
-		p.input:SetScript("OnEscapePressed", function() p:Hide() end)
-		ok:SetScript("OnClick", Save)
-	end
-	editor.accept = accept
-	editor:ClearAllPoints()
-	editor:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT")
-	editor.input:SetText(value)
-	ns.ShowMenu(editor)
-	editor.input:SetFocus()
-	editor.input:HighlightText()
-end
-
 function ns.RecipientNames()
 	local names, seen = {}, {}
 	for id, ch in pairs(ns.DB.chars) do
@@ -69,30 +41,9 @@ function ns.RecipientNames()
 	return names
 end
 
-local function ChooseRecipient(anchor, key)
-	local names = ns.RecipientNames()
-	local list = {}
-	local function Add(name)
-		list[#list + 1] = {
-			text = name ~= "" and name or T("no mail"),
-			radio = function() return ns.SameName(ns.MailRecipient(key), name) end,
-			fn = function() ns.SetMailRecipient(key, name) end,
-		}
-	end
-	Add("")
-	for _, name in ipairs(names) do Add(name) end
-	list[#list + 1] = { text = T("Enter name") .. "...", fn = function()
-		ns.EnterRecipient(anchor, ns.MailRecipient(key), function(name) ns.SetMailRecipient(key, name) end)
-	end }
-	ns.ChoiceMenu(anchor, T("Mail to"), list)
-end
-
 function ns.CategoryMenu(anchor, sec)
 	local key = sec.key
-	local list = { { text = T("Change icon"), fn = function() ns.ShowIconPicker(anchor, key) end } }
-	if key ~= "keys" and key ~= "hidden" then
-		list[#list + 1] = { text = ns.SortLabel(sec), fn = function() ns.OpenSortMenu(anchor, sec) end }
-	end
+	local list = {}
 	if key == "grey" then
 		list[#list + 1] = { divider = true, text = T("Sell automatically"),
 			checked = function() return ns.DB.autoSell end,
@@ -100,15 +51,16 @@ function ns.CategoryMenu(anchor, sec)
 	elseif key == "toBank" then
 		list[#list + 1] = { divider = true, text = T("Move automatically"),
 			checked = ns.BankAuto, fn = function() ns.SetBankAuto(not ns.BankAuto()); Refresh() end }
-	elseif key == "boe" or ns.CatByKey(key) then
-		local cat = ns.CatByKey(key)
-		if cat and (cat.materialRole == "bank" or cat.greenRole == "bank") then
-			list[#list + 1] = { text = T("Choose your alt"), fn = function() ns.EditAlt(cat) end }
-		end
-		local to = ns.MailRecipient(key)
-		list[#list + 1] = { divider = true, text = T("Mail to") .. "  " .. (to ~= "" and to or T("no mail")) .. "  >",
-			fn = function() C_Timer.After(0, function() ChooseRecipient(anchor, key) end) end }
-		if to ~= "" then ModeChoices(key, list) end
+	end
+	if key ~= "hidden" then
+		list[#list + 1] = { text = T("Hide group"), fn = function()
+			local ch = ns.CS()
+			ch.hiddenGroups = ch.hiddenGroups or {}
+			ch.hiddenGroups[key] = true
+			ns.Log("category hidden: " .. key)
+			ns.CloseCategory()
+			ns.Refresh()
+		end }
 	end
 	list[#list + 1] = { divider = true, text = T("Options"), fn = ns.OpenConfig }
 	ns.ChoiceMenu(anchor, sec.title, list)

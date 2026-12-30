@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.27.0"
+ns.VERSION = "1.28.0"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -245,7 +245,6 @@ function ns.Defaults()
 	for _, k in ipairs({ "quest", "keys", "grey" }) do
 		if ns.DB.fixedOn[k] == nil then ns.DB.fixedOn[k] = true end
 	end
-	if ns.DB.showSort == nil then ns.DB.showSort = false end -- sorteerknopjes: standaard uit
 	-- De oude standaard verborg de hele sleutelring. Eenmalig naar het compacte icoon.
 	if ns.DB.keysOffDone then ns.DB.fixedOn.keys = true; ns.DB.keysOffDone = nil end
 	-- To Bank (issue #32): standaard uit (Johans keuze); aanzetten in de opties.
@@ -337,6 +336,12 @@ local function RepairEmptyRealm(full, key)
 		-- wat je tijdens de fout sleepte/bewaarde: erbij, als het nog niet bestond
 		local groups = { grey = true, other = true, quest = true, boe = true, keys = true, toBank = true }
 		for _, c in ipairs(good.cats or {}) do groups[c.key] = true end
+		for k, hidden in pairs(bad.hiddenGroups or {}) do
+			if groups[k] and hidden then
+				good.hiddenGroups = good.hiddenGroups or {}
+				if good.hiddenGroups[k] == nil then good.hiddenGroups[k] = true end
+			end
+		end
 		good.assign = good.assign or {}
 		if bad.groupHintSeen then good.groupHintSeen = true end
 		for id, k in pairs(bad.assign or {}) do
@@ -434,7 +439,9 @@ function ns.CharEntry()
 			old.lastName = owner
 			local ch = copy(old)
 			ch.snap, ch.legacy, ch.lastName = nil, nil, nil
-			if owner and owner ~= full then ch.cats, ch.order, ch.sort, ch.collapsed = nil, nil, nil, nil end
+			if owner and owner ~= full then
+				ch.cats, ch.order, ch.sort, ch.collapsed, ch.hiddenGroups = nil, nil, nil, nil, nil
+			end
 			ns.DB.chars[key] = ch
 			old.snap, old.legacy = nil, true -- oude sleutel: niet meer tonen als karakter
 		end
@@ -494,7 +501,7 @@ function ns.ToBankUpgrade(ch)
 		if k == "tobank" then ch.assign[id] = "toBank"; n = n + 1 end
 	end
 	for i, k in ipairs(ch.order or {}) do if k == "tobank" then ch.order[i] = "toBank" end end
-	for _, f in ipairs({ "keepGroups", "sort", "collapsed" }) do
+	for _, f in ipairs({ "keepGroups", "sort", "collapsed", "hiddenGroups" }) do
 		if ch[f] and ch[f].tobank ~= nil then ch[f].toBank, ch[f].tobank = ch[f].tobank, nil end
 	end
 	ns.DB.fixedOn.toBank = true

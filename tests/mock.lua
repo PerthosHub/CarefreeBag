@@ -75,9 +75,12 @@ GameTooltip = newObj("GameTooltip"); UIErrorsFrame = newObj("Frame")
 function GameTooltip:SetOwner(owner, anchor) self.owner, self.anchor = owner, anchor end
 function GameTooltip:IsOwned(owner) return self.owner == owner end
 function DropTarget(key)
+  local header
   for _, f in ipairs(ALLFRAMES) do
     if f:IsShown() and (f.section == key or (f.entry and f.entry.sec.key == key and f.entry.sec.plus)) then return f end
+    if f:IsShown() and f.key == key and f.sort and f.sec and f.sec.plus then header = f end
   end
+  return header
 end
 UIErrorsFrame.AddMessage = function(_, m) log("ERR " .. m) end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) log("CHAT " .. m) end }

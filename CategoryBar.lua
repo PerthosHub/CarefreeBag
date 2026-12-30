@@ -1,6 +1,7 @@
 -- Ingeklapte groepen in de bestaande voetregel, in dezelfde volgorde als in de tas.
 local _, ns = ...
 local buttons = {}
+local T = ns.T
 
 -- Een eigen laag boven de scrollinhoud. De ankers volgen de venstergrootte
 -- vanzelf, ook als het geld of de vulbalk een rij opschuift.
@@ -43,7 +44,16 @@ end
 
 local function EnterButton(b)
 	if not b.entry then return end
-	if not CursorHasItem() then ns.ShowCategory(b); return end
+	if not CursorHasItem() then
+		if b.entry.dropOnly then return end
+		if #b.entry.cells > 0 then ns.ShowCategory(b); return end
+		b.targetName = b.entry.title
+		GameTooltip:SetOwner(b, "ANCHOR_TOP")
+		GameTooltip:AddLine(b.targetName)
+		GameTooltip:AddLine(T("Empty"))
+		GameTooltip:Show()
+		return
+	end
 	if not b.entry.sec.plus then return end
 	ns.CloseCategory()
 	b:SetAlpha(1)
@@ -88,6 +98,8 @@ local function NewButton(i)
 		if button == "RightButton" then
 			ns.CategoryMenu(self, sec)
 		else
+			LeaveTarget(self)
+			ns.main.expanding = sec.key
 			ns.CS().collapsed[sec.key] = nil
 			if sec.key == "keys" then ns.CS().keysExpanded = true end
 			ns.Refresh()
@@ -180,6 +192,7 @@ local function PlaceButtons(entries, width, size)
 	end
 	for i, f in ipairs(entries) do
 		local b = buttons[i] or NewButton(i)
+		LeaveTarget(b)
 		buttons[i], b.entry = b, f
 		local w, h = size, size
 		if f.sec.key == "keys" then w, h = kw, kh end
@@ -189,16 +202,16 @@ local function PlaceButtons(entries, width, size)
 		b:SetPoint("BOTTOMLEFT", ns.main, "BOTTOMLEFT", ns.PAD + x, ns.PAD + y + (row-h)/2)
 		x = x + w + ns.GAP
 		SetIcon(b, f.sec.key, w, h)
-		b.count:SetText(#f.cells > 0 and #f.cells or "")
+		b.count:SetText(not f.dropOnly and #f.cells > 0 and #f.cells or "")
 		local match = false
-		if ns.searchText ~= "" then
+		if not f.dropOnly and ns.searchText ~= "" then
 			for _, g in ipairs(f.cells) do
 				if ns.MatchesBagSearch(g) then match = true; break end
 			end
 		end
 		b.match:SetSize(w * 1.8, w * 1.8)
 		b.searchMatch = match
-		b.normalAlpha = f.dropOnly and 0.75 or (ns.searchText ~= "" and not match) and 0.3 or 1
+		b.normalAlpha = f.dropOnly and 0.75 or (ns.searchText ~= "" and not match) and 0.3 or #f.cells == 0 and 0.5 or 1
 		b.match:SetShown(match)
 		b:SetAlpha(b.normalAlpha)
 		b:Show()

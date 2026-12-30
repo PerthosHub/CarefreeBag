@@ -7,7 +7,7 @@
 CarefreeBag is a simple bag addon for WoW Forever, made with retail and Classic in mind too. It does the boring bag chores for you, so you can keep playing.
 
 ## Why CarefreeBag?
-- **No rules to set up.** Drag an item onto a group's empty slot. Done. It stays there from now on.
+- **No rules to set up.** Drag an item onto a group's plus slot. CarefreeBag remembers where it belongs.
 - **It does your chores.** Grey items are sold at a vendor, half stacks are combined, and your AH items and BoEs are mailed to your alts with one click.
 - **Calm and simple.** One window, the classic Blizzard look, and only a few options.
 
@@ -16,8 +16,8 @@ CarefreeBag is a simple bag addon for WoW Forever, made with retail and Classic 
 - Fixed groups: **Quest**, **BoE**, **Auto Sell**, **Other** and **Keys** (off by default). Each can be turned off.
 - **Auto Sell**: grey items, plus anything you drop in, are sold when you open a vendor.
 - **Stacks**: the same item shows as one tile; half stacks are combined in your bags (never during combat).
-- **Mail to alts**: give a group an address. At a mailbox you're asked per group: Yes, send or Skip. Or tick "Send without asking" for a group.
-- **Per group**: collapse it, and (optional) pick the sorting: stack price, newest last or manual (drag to reorder).
+- **Mail to alts.** Hover over a group and click the mailbox to choose a recipient. You can have items attached at the mailbox or turn on automatic sending.
+- **Customize groups.** Click the icon beside a title to change it. Hover over the title to sort or collapse the group. Right-click to hide it and right-click the eye to restore it.
 - **Bank & alts**: a panel next to your bags shows your bank, and the bags and bank of your other characters (view only). Tooltips show where else you have an item.
 - **Bags full?** When loot does not fit, a small window shows the loot next to the cheapest item in your bags, with both prices. One click destroys that item and loots. Mark items or whole groups "Always keep" and they are never offered.
 - **AH value** of a stack after the AH cut in the tooltip, if you have Auctionator.

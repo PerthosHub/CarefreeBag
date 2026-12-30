@@ -90,7 +90,25 @@ local originalBuild, originalMap = GetBuildInfo, C_Map
 GetBuildInfo = function() return "Forever", "", "", 16001 end
 C_QuestLog.SetSelectedQuest = function(q) selected = q end
 C_QuestLog.GetQuestUiMapID = function(q) return q + 20 end
-C_Map = { OpenWorldMap = function(map) opened = map end }
+C_Map = { OpenWorldMap = function(map) opened, selected = map, 101 end }
+do
+  local details
+  QuestMapFrame_OpenToQuestDetails = function(id) details = id end
+  MENU[2].fn()
+  check(details == 100 and not opened, "Forever opent direct de gekozen quest, niet alleen de zonekaart")
+  Btn(5001).questClick:Fire("OnClick", "RightButton")
+  MENU[2].fn()
+  check(details == 101 and not opened, "ander item opent zijn eigen quest")
+  Btn(5000).questClick:Fire("OnClick", "RightButton")
+  QuestMapFrame_OpenToQuestDetails = nil
+  QuestMapFrame_ShowQuestDetails = function(id) details = id end
+  MENU[2].fn()
+  check(details == 100 and selected == 100 and opened == 120, "kaart mag de gekozen quest niet overschrijven")
+  QuestMapFrame_ShowQuestDetails = function() error("unsupported") end
+  MENU[2].fn()
+  check(selected == 100 and table.concat(NS.DB.log, "\n"):find("quest details unavailable: 100", 1, true), "afwijkende kaartfunctie geeft alleen een logregel")
+  QuestMapFrame_ShowQuestDetails = nil
+end
 MENU[2].fn()
 check(selected == 100 and opened == 120, "Forever selecteert quest en opent de kaart")
 C_QuestLog.SetSelectedQuest, C_QuestLog.GetQuestUiMapID = nil, nil
@@ -101,8 +119,8 @@ check(MENU[2].text:find("Wowhead") and MENU[#MENU].text == "Destroy", "restje he
 SHIFT = false
 E("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
 check(not Btn(5000).questClick:IsShown(), "na Shift weer normale bediening")
-check(Tip(5000, true):find("CFB:") and not Tip(5000, true):find("Progress"), "korte hint zonder Shift")
-check(Tip(5002, true):find("Hold Shift") and not Tip(5002, true):find("quest chain"), "extra uitleg pas na Shift")
+check(Tip(5000, true):find("Shift + right-click: quest options.", 1, true) and not Tip(5000, true):find("Progress"), "korte hint zonder Shift")
+check(Tip(5002, true):find("Shift + right-click", 1, true) and not Tip(5002, true):find("quest chain"), "extra uitleg pas na Shift")
 local t = Tip(5000)
 check(t:find("For the quest", 1, true) and t:find("[12] Candles for Bob", 1, true), "tooltip: questnaam met level")
 check(t:find("Progress: 3/8", 1, true), "tooltip: voortgang 3/8")

@@ -4,13 +4,13 @@
 
 Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verder spelen. Wie later werk wil besparen, leert CarefreeBag één keer waar een item hoort of wat ermee moet gebeuren. Ook een leveler met kleine tassen en een speler met meerdere alts hebben daar direct iets aan.
 
-**Stand op 29 december 2026** · Stap 1c is gebouwd en de uitlijning is goedgekeurd. Controleer tijdens het spelen de resterende punten in Forever. De resterende speltests van 1a en 1b en de P1-opnames zijn geparkeerd.
+**Stand op 30 december 2026** · Vervolg 1a gebouwd en op de laptop geïnstalleerd als 1.28.0-dev (hashes ok). Lokaal 61 testruns met 2.107 controles geslaagd. De vier voorbeeldvragen zijn verwijderd uit de addon. Volgende stap is de categorieën in Forever controleren. De uitlijning van 1c is goedgekeurd. Eerdere speltests van 1a en 1b en de P1-opnames blijven geparkeerd.
 
 ## Route en voortgang
 
 | Stap | Wat de speler merkt | Tegelijk op de addonpagina |
 |---|---|---|
-| 1a | Lege groepen subtiel tonen en uitklappen verduidelijken (vervolg gepland) | P1 · Eerste indruk en voor/na-opname |
+| 1a | Lege en verborgen groepen, categorieknoppen en uitklappen (speltest open) | P1 · Eerste indruk en voor/na-opname |
 | 1b–1d | Passende indeling vanaf de eerste B, ook op een alt | P2 · Eén keer slepen en opnieuw looten |
 | 2 | Rust bij een volle tas en controle bij de vendor | P3 · Loot vergelijken en rommel verkopen |
 | 3 | Zelf ontdekken, hulp op het juiste moment | P4 · Verbergen, inklappen en voorraad beheren |
@@ -24,14 +24,17 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 ### 1a · Vervolg na 1.27.0 · Categorieën zichtbaar en herkenbaar houden
 
-De nieuwe wens vervangt het automatisch verbergen van lege categorieën uit de oorspronkelijke stap 1a.
+Deze versie vervangt het automatisch verbergen uit de oorspronkelijke stap 1a. Open groepen blijven volledig zichtbaar. De plus verschijnt alleen tijdens het slepen van een item. Bij een lege groep of volle rij krijgt het plusvak een eigen rij. Verbergen gaat via rechtsklik op de titel of het icoon, terughalen via rechtsklik op het oog. Sorteren gaat via de knop rechts op de groepsregel, buiten het rechtsklikmenu.
 
-- [ ] Klik op een ingeklapt categorie-icoon om de groep uit te klappen. Houd de onderrand van het tasvenster op zijn plek en laat het venster naar boven groeien.
-- [ ] Laat de zojuist uitgeklapte categorie kort oplichten of laat een gouden rand om die groep knipperen.
-- [ ] Toon ook lege categorieën op hun eigen plek, gedimd maar herkenbaar. Houd de gekozen in- of uitgeklapte stand vast als het laatste item verdwijnt, bijvoorbeeld bij het wisselen van uitrustingsset.
-- [ ] Laat de speler een categorie expliciet verbergen. Toon die alleen tijdens het slepen als bestemming. Verberg haar weer na neerzetten of annuleren.
-- [ ] Zet het categorie-icoon vóór de titel. Toon het minnetje en het sorteericoon alleen zolang de muis boven de categorieregel staat. Houd beide knoppen bereikbaar zonder dat de titel verspringt.
-- [ ] Controleer in Forever met een uitrustingswissel, een volle tas en een smal venster. Test ook slepen naar een verborgen groep en annuleren.
+- [x] Klik op een ingeklapt categorie-icoon om de groep uit te klappen. Houd de onderrand van het tasvenster op zijn plek en laat het venster naar boven groeien.
+- [x] Laat een gouden WoW-rand rond de titel en alle items van de uitgeklapte categorie kort oplichten en vervagen.
+- [x] Dim alleen lege ingeklapte groepen op de onderste balk. Laat ze op hun eigen plek staan. Houd de gekozen in- of uitgeklapte stand vast als het laatste item verdwijnt, bijvoorbeeld bij het wisselen van uitrustingsset.
+- [x] Laat de speler een categorie expliciet verbergen. Toon die alleen tijdens het slepen als bestemming. Verberg haar weer na neerzetten of annuleren.
+- [x] Zet het categorie-icoon vóór de titel. Toon het minnetje en het sorteericoon alleen zolang de muis boven de categorieregel staat. Reserveer links ruimte voor het minnetje zodat icoon en titel op hun plek blijven.
+- [x] Klik op het icoon van een open groep om het te wijzigen. Bij aanwijzen verschijnt een veer. De groepsnaam heeft geen tooltip.
+- [x] Stel de ontvanger en verzendwijze in via de mailbox op de groepsregel. Handmatig toont bij aanwijzen een halfdoorzichtige mailbox. Klaarzetten toont een volle mailbox en automatisch verzenden voegt een gouden A toe.
+- [x] Gebruik linksboven het CFB-logo met de gouden C op de buidel.
+- [ ] Controleer in Forever het logo, de veer en de drie mailboxstanden. Controleer ook met een uitrustingswissel, een volle tas en een smal venster. Test ook slepen naar een verborgen groep en annuleren.
 
 #### Oorspronkelijke stap 1a · Geen lege categorieën in beeld
 
@@ -52,9 +55,9 @@ De nieuwe wens vervangt het automatisch verbergen van lege categorieën uit de o
 - [x] Controleer automatisch dat B direct de tas opent en na uitschakelen weer de Blizzard-tassen opent. Geen verplichte rondleiding, configuratie of extra omschakelmodus. De bestaande WoW-itemknoppen blijven in gebruik.
 - [x] Controleer de bestaande indeling in `Core.lua` en `Data.lua`. Quest, Auto Sell voor grijze items, Consumables, Gear, algemene Professions en Other werken al. BoE, Keys en de hulp bij oude questitems blijven behouden. De uitleg bij Auto Sell maakt duidelijk dat verkopen een keuze is.
 - [ ] Controleer Professions en Sell on AH in Forever volgens de voorrangsregels van 1c. Laat bij twijfel de algemene indeling staan.
-- [x] Controleer wat al kan vanuit de tas. Slepen naar een plusvak of ingeklapt icoon vult de groep. Rechtsklik geeft o.a. icoon, sortering en groepsgebonden acties. Aanmaken en eigen groepen hernoemen kan via Opties → Groepen.
+- [x] Controleer wat al kan vanuit de tas. Slepen naar een plusvak of ingeklapt icoon vult de groep. Rechtsklik geeft groepsgebonden acties. Icoon, sortering en post hebben eigen knoppen. Aanmaken en eigen groepen hernoemen kan via Opties → Groepen.
 - [ ] **Geparkeerd** · Plusknop voor een eigen groep vanuit de tas. Aanmaken blijft mogelijk via Opties → Groepen.
-- [x] Maak rechtsklik vindbaar in de tooltip van de titel en onder de inhoud van het ingeklapte icoon. Test dat beide hetzelfde menu openen. Geen extra tip op het minnetje of wijziging aan itemklikken.
+- [x] Houd de rechtskliktip onder de inhoud van het ingeklapte icoon. De titel heeft geen tooltip meer. Test dat beide hetzelfde menu openen. Geen extra tip op het minnetje of wijziging aan itemklikken.
 - [x] Bevestig de eerste handmatige groepskeuze met één chatregel per karakter. Sla de uitleg over bij bestaande toewijzingen. Test opnieuw looten, opnieuw inloggen en de keuze wijzigen. De eigen keuze wint van de automatische indeling.
 - [ ] Controleer later in WoW Forever de echte itemklikken, rechtsklik op titel en icoon, de ruimte voor de uitleg in een smal venster en de eerste bevestiging.
 
@@ -120,6 +123,8 @@ Scenario’s 51–53 controleren de vier vragen met nagebootste gegevens. De sel
 - [ ] **Open** · Leg per instelling vast wat meegaat, ook voorraad, verborgen items en automatisering. Controleer ontvangers, zelfmail en gevolgen voor andere professions vóór activering. Inventariseer gedeelde velden in `Core.lua`. Test dat een update geen bestaande instellingen wist of een ander character verandert.
 
 ## 2 · Minder gedoe met volle tassen
+
+- [ ] Toon bij het aansluiten bij een groep van minimaal drie spelers (jij en minstens twee anderen) met minder dan 10% vrije tasruimte één vriendelijke herinnering om je tassen te legen voordat je een dungeon in gaat. Maak de melding uitschakelbaar. Test ook een duo, precies 10% vrij en herhaalde groepsupdates.
 
 - [ ] Bij de eerste vendor de bestaande vraag uitbreiden naar automatisch verkopen, per bezoek akkoord geven of zelf doen. Toon aantal en totale vendorwaarde, leg uit dat de keuze later via rechtsklik op de categorie aanpasbaar is. Voorstel voor de standaard is eerst vragen. Test ook sluiten zonder keuze.
 - [ ] Bij weinig ruimte in een dungeon alleen een subtiel signaal met beschikbare plekken. Hover legt uit wat er gebeurt als loot niet past. Bewaar uitgebreide hulp voor buiten dungeons en combat. Houd de bestaande loothulp beschikbaar als het echt nodig is.

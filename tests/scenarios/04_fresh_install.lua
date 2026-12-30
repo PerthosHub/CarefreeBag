@@ -30,7 +30,7 @@ for i = 1, 50 do local b = _G["CarefreeBagItem" .. i]; if b and b:IsShown() then
 local s = table.concat(order, ",")
 check(s == "Cured Ham Steak,Linen Cloth,My Tank Sword,Green BoE Sword,Hearthstone", "automatisch ingedeeld: " .. s)
 -- per karakter leren
-CURSOR = { itemID = 4599 }
+CURSOR = { itemID = 4599 }; E("CURSOR_CHANGED")
 local p; for _, f in ipairs(ALLFRAMES) do if f.section == "gear" and f.shown then p = f end end
 p:Fire("OnReceiveDrag"); RunTimers()
 local n = 0; for k, ch in pairs(CarefreeBagDB.chars) do n = n + 1; check(ch.assign[4599] == "gear", "ham geleerd op dit karakter (" .. k .. ")") end
@@ -95,19 +95,19 @@ check(not CarefreeBagSortMenu:IsShown() and not CarefreeBagMenuCatcher:IsShown()
 hdr.toggle:Fire("OnClick"); RunTimers()
 check(CFC().collapsed.prof and not names():find("Peacebloom"), "Professions ingeklapt: " .. names())
 hdr = nil; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then hdr = f end end
-check(not hdr and CarefreeBagCategory1.count.text == 2, "kop vervangen door icoon met twee vakjes")
-CarefreeBagCategory1:Fire("OnClick", "LeftButton"); RunTimers()
+check(not hdr and CarefreeBagCategory2.count.text == 2, "kop vervangen door icoon met twee vakjes")
+CarefreeBagCategory2:Fire("OnClick", "LeftButton"); RunTimers()
 check(names():find("Peacebloom"), "weer uitgeklapt")
 -- auto mail in de kop
 CFC().cats[3].mailTo = "Bankie Alt"; CFC().cats[3].mailMode = "send"; E("BAG_UPDATE_DELAYED")
 local gh2; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "gear" and f.shown then gh2 = f end end
-check(gh2.mail:IsShown() and gh2.mail.fs.text:find("Auto") and not gh2.fs.text:find("Bankie"), "kop: aparte Auto-knop met envelop, naam alleen in tooltip")
+check(gh2.mail:IsShown() and gh2.mail.auto:IsShown() and not gh2.fs.text:find("Bankie"), "kop: aparte Auto-knop met envelop, naam alleen in tooltip")
 local nb; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then nb = f end end
 check(not nb.mail:IsShown(), "geen Auto bij groep zonder post")
--- De BoE-groep blijft ingeschakeld, ook als hij leeg uit beeld verdwijnt.
+-- De BoE-groep blijft ingeschakeld, ook als hij leeg is.
 BAGS[0][4] = nil; E("BAG_UPDATE_DELAYED"); CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); E("BAG_UPDATE_DELAYED"); RunTimers()
 local bh; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "boe" and f.shown then bh = f end end
-check(not bh and CarefreeBagDB.fixedOn.boe, "lege BoE-groep blijft aan zonder kop")
+check(bh and CarefreeBagDB.fixedOn.boe, "lege BoE-groep houdt een kop")
 local bp = false; for _, f in ipairs(ALLFRAMES) do if f.section == "boe" and f.shown then bp = true end end
 check(not bp, "lege BoE heeft geen los +vakje")
 check(CarefreeBagDB.fixedOn.keys == true, "Keys staat standaard aan")

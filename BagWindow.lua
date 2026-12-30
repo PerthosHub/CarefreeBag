@@ -4,7 +4,7 @@
 local ADDON, ns = ...
 -- uit eerdere bestanden:
 local AHPrice, Assign, CatByKey, CharEntry, CS, Hidden = ns.AHPrice, ns.Assign, ns.CatByKey, ns.CharEntry, ns.CS, ns.Hidden
-local HookAHTooltip, LearnedCount, Log, On, PRESET = ns.HookAHTooltip, ns.LearnedCount, ns.Log, ns.On, ns.PRESET
+local HookAHTooltip, Log, On = ns.HookAHTooltip, ns.Log, ns.On
 local Print, Scan, SectionOf, T = ns.Print, ns.Scan, ns.SectionOf, ns.T
 
 ---------------------------------------------------------------------------
@@ -624,7 +624,6 @@ end
 -- Keuzelijstje voor sorteren (één lijstje, gedeeld door alle groepen).
 local sortMenu
 function ns.MenuMark(on) return on and (CHECK_ICON .. " ") or "" end
-function ns.SortLabel(sec) return T("Sort: %s"):format(T(SORT_NAME[SortMode(sec)])) end
 
 function ns.OpenSortMenu(anchor, sec)
 	if not sec then return end
@@ -672,6 +671,20 @@ local function DragBags(frame)
 	frame:SetScript("OnDragStop", function() ns.main:StopMovingOrSizing(); ns.SavePos() end)
 end
 
+local function HeaderButtons(h, hover)
+	hover = hover and not h.dragging
+	h.toggle:SetShown(hover and not showHidden)
+	h.mail:SetShown(h.mailMode and (hover or h.mailMode ~= "manual") or false)
+	h.sort:SetShown(hover and h.key ~= "hidden" and h.key ~= "keys" or false)
+end
+
+local function CheckHeader(h)
+	if not h:IsMouseOver() then
+		HeaderButtons(h, false)
+		h:SetScript("OnUpdate", nil)
+	end
+end
+
 local function GetHeader()
 	usedHeaders = usedHeaders + 1
 	local h = headerPool[usedHeaders]
@@ -679,8 +692,33 @@ local function GetHeader()
 		h = CreateFrame("Frame", nil, ns.main.content)
 		h:SetSize(200, 16)
 		DragBags(h)
+		h.iconButton = CreateFrame("Button", nil, h)
+		h.iconButton:SetSize(15, 15)
+		h.iconButton:SetPoint("LEFT", h, "LEFT", 18, 0)
+		h.icon = h.iconButton:CreateTexture(nil, "ARTWORK")
+		h.icon:SetAllPoints()
+		h.edit = h.iconButton:CreateTexture(nil, "OVERLAY")
+		h.edit:SetAllPoints()
+		h.edit:SetTexture("Interface\\Icons\\INV_Feather_02")
+		h.edit:Hide()
+		h.iconButton:SetScript("OnEnter", function()
+			if not h.dragging then h.edit:Show() end
+		end)
+		h.iconButton:SetScript("OnLeave", function() h.edit:Hide() end)
+		h.iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		h.iconButton:SetScript("OnClick", function(self, button)
+			if CursorHasItem() then
+				if h.sec.plus then ns.DropOn(h.key) end
+			elseif button == "RightButton" then ns.CategoryMenu(self, h.sec)
+			else ns.ShowIconPicker(self, h.key) end
+		end)
+		h.iconButton:SetScript("OnReceiveDrag", function() if h.sec.plus then ns.DropOn(h.key) end end)
+		h:SetScript("OnReceiveDrag", function(self)
+			if self.sec and self.sec.plus then ns.DropOn(self.key) end
+		end)
 		h:SetScript("OnMouseUp", function(self, button)
 			if button == "RightButton" and self.sec then ns.CategoryMenu(self, self.sec) end
+			if button == "LeftButton" and CursorHasItem() and self.sec.plus then ns.DropOn(self.key) end
 		end)
 		-- Het minnetje verplaatst de groep naar de voetregel.
 		h.toggle = RedButton(h, nil, 15, "128-redbutton-minus", "Interface\\Buttons\\UI-MinusButton-Up")
@@ -689,23 +727,31 @@ local function GetHeader()
 			if not h.key then return end
 			CS().collapsed = CS().collapsed or {}
 			CS().collapsed[h.key] = true
+			ns.main.collapsing = true
 			ns.Refresh()
 		end)
 		h.fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		h.fs:SetPoint("LEFT", h, "LEFT", 18, 0)
+		h.fs:SetPoint("LEFT", h.iconButton, "RIGHT", 3, 0)
 		h.fs:SetJustifyH("LEFT")
+		h.fs:SetWordWrap(false)
 		h.SetText = function(self, t) self.fs:SetText(t) end
-		-- "Auto" + envelop: alleen hier staat de post-info in de tooltip
 		h.mail = CreateFrame("Button", nil, h)
-		h.mail:SetSize(50, 14)
+		h.mail:SetSize(16, 16)
 		h.mail:SetPoint("LEFT", h.fs, "RIGHT", 6, 0)
-		h.mail.fs = h.mail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		h.mail.fs:SetPoint("LEFT")
-		h.mail.fs:SetText("|cff888888" .. T("Auto") .. "|r " .. MAIL_ICON)
+		h.mail:SetNormalTexture("Interface\\Minimap\\Tracking\\Mailbox")
+		h.mail:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		h.mail.auto = h.mail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		h.mail.auto:SetPoint("BOTTOMRIGHT", 3, -2)
+		h.mail.auto:SetShadowOffset(1, -1)
+		h.mail.auto:SetShadowColor(0, 0, 0, 1)
+		h.mail.auto:SetText("|cffffd100A|r")
+		h.mail:SetScript("OnClick", function()
+			if not CursorHasItem() then ns.EditGroupMail(h.key) end
+		end)
 		h.mail:SetScript("OnEnter", function(self)
-			if not (h.sec and h.sec.mailTo) then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(ns.MailModeLabel(h.sec.key) .. " > |cffffd100" .. h.sec.mailTo .. "|r", 1, 1, 1, true)
+			local name = ns.MailRecipient(h.key)
+			GameTooltip:AddLine(name == "" and T("Mail to") or ns.MailModeLabel(h.key) .. " > " .. name)
 			GameTooltip:Show()
 		end)
 		h.mail:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -724,20 +770,15 @@ local function GetHeader()
 			GameTooltip:Show()
 		end)
 		h.sort:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		h:SetScript("OnEnter", function(self)
-			local own = self.key and CatByKey(self.key)
-			if not self.rules and not own then return end
-			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			GameTooltip:AddLine(self.ruleTitle or "")
-			if self.rules then GameTooltip:AddLine(self.rules, 1, 1, 1, true) end
-			if own then GameTooltip:AddLine(T("Learned: %d items"):format(LearnedCount(self.key)), 0.7, 0.7, 0.7) end
-			GameTooltip:AddLine(T("Right-click: options"), 0.7, 0.85, 1)
-			GameTooltip:Show()
-		end)
-		h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		local function Hover()
+			HeaderButtons(h, true)
+			h:SetScript("OnUpdate", CheckHeader)
+		end
+		h:SetScript("OnEnter", Hover)
+		h.iconButton:HookScript("OnEnter", Hover)
+		h.mail:HookScript("OnEnter", Hover)
 		headerPool[usedHeaders] = h
 	end
-	h.rules, h.ruleTitle = nil, nil
 	h:Show()
 	return h
 end
@@ -1071,27 +1112,21 @@ local function FixedSection(key)
 	if key ~= "other" and not On(key) then return nil end
 	if key == "quest" then
 		return { key = "quest", title = T("Quest"), plus = true, fixed = true,
-			tip = T("Drop an item: it goes here from now on."),
-			rules = T("Quest items. Never sold or mailed.") }
+			tip = T("Drop an item: it goes here from now on.") }
 	elseif key == "keys" then
-		return { key = "keys", title = T("Keys"), plus = false, fixed = true,
-			rules = T("Your keyring.") }
+		return { key = "keys", title = T("Keys"), plus = false, fixed = true }
 	elseif key == "toBank" then
 		return { key = "toBank", dropName = T("To Bank"), title = T("To Bank") .. (ns.BankAuto() and "" or ("  |cff888888(" .. T("moving is off") .. ")|r")), plus = true, fixed = true,
-			tip = T("Drop an item: it goes here from now on."),
-			rules = T("Goes to the bank when you open the bank.") }
+			tip = T("Drop an item: it goes here from now on.") }
 	elseif key == "boe" then
 		return { key = "boe", title = "BoE", mailTo = (ns.DB.boeMail ~= "" and ns.DB.boeMail or nil), plus = true, fixed = true,
-			tip = T("Drop an item: it goes here from now on."),
-			rules = T("Unbound BoE items, green and better.") }
+			tip = T("Drop an item: it goes here from now on.") }
 	elseif key == "grey" then
 		return { key = "grey", dropName = "Auto Sell", title = "Auto Sell" .. ((ns.DB.autoSell or not ns.DB.autoSellAsked) and "" or ("  |cff888888(" .. T("selling is off") .. ")|r")), plus = true, byValue = true, fixed = true,
-			tip = T("Drop an item: it goes here from now on."),
-			rules = T("Grey items. You choose whether to sell them automatically at a vendor.") }
+			tip = T("Drop an item: it goes here from now on.") }
 	elseif key == "other" then
 		return { key = "other", title = T("Other"), plus = true, fixed = true,
-			tip = T("Drop an item: it goes here from now on."),
-			rules = T("Everything without a group.") }
+			tip = T("Drop an item: it goes here from now on.") }
 	end
 end
 
@@ -1106,14 +1141,12 @@ function ns.SectionList()
 			local title = c.name
 			list[#list + 1] = { key = c.key, title = title, plus = true, byValue = (c.mailTo and c.mailTo ~= "") and "ah" or nil,
 				mailTo = (c.mailTo and c.mailTo ~= "") and c.mailTo or nil,
-				tip = T("Drop an item: it goes here from now on."),
-				rules = c.preset and T(PRESET[c.preset].tip) or nil }
+				tip = T("Drop an item: it goes here from now on.") }
 		end
 	end
 	if showHidden then
 		table.insert(list, 1, { key = "hidden", title = T("Hidden"), plus = true, fixed = true,
-			tip = T("Drop an item to hide it."),
-			rules = T("Your hidden items.") })
+			tip = T("Drop an item to hide it.") })
 	end
 	return list
 end
@@ -1256,11 +1289,13 @@ local function BuildSections(bySection, dragging)
 		local groups = s and s.groups or {}
 		SortGroups(sec, groups)
 		local cells = FrozenCells(sec, s, groups)
-		if #cells == 0 then
-			-- Lege doelen komen achter de bestaande iconen. De tasinhoud blijft staan.
+		if ch.hiddenGroups and ch.hiddenGroups[sec.key] then
+			-- Ook een gevulde verborgen groep is uitsluitend een sleepdoel.
 			if dragging and sec.plus then
 				targets[#targets + 1] = { sec = sec, cells = cells, title = sec.title, dropOnly = true }
 			end
+		elseif showHidden and #cells == 0 then
+			-- De oogmodus toont alleen items die je kunt verbergen of terughalen.
 		elseif not showHidden and (ch.collapsed[sec.key] or (sec.key == "keys" and not ch.keysExpanded)) then
 			local first = sec.key == "keys" and ch.order[#ch.order] == "keys"
 			table.insert(collapsed, first and 1 or #collapsed + 1, { sec = sec, cells = cells, title = sec.title })
@@ -1274,17 +1309,19 @@ local function BuildSections(bySection, dragging)
 end
 
 -- Kop van een sectie: naam, in-/uitklappen, sorteerknop, post en (Quest) de restjes.
-local function SetupHeader(h, f)
+local function SetupHeader(h, f, dragging)
 	h.key, h.sec = f.sec.key, f.sec
-	h.toggle:SetShown(not showHidden)
+	h.icon:SetTexture(ns.CategoryIcon(h.key))
+	h.dragging = dragging
+	h.edit:SetShown(not dragging and h.iconButton:IsMouseOver() or false)
+	h.mailMode = (h.key == "boe" or CatByKey(h.key)) and ns.MailMode(h.key) or nil
+	h.mail:SetAlpha(h.mailMode == "manual" and 0.5 or 1)
+	h.mail.auto:SetShown(h.mailMode == "send")
+	HeaderButtons(h, h:IsMouseOver())
+	if h:IsMouseOver() then h:SetScript("OnUpdate", CheckHeader) end
 	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
 	h:SetText(t)
-	h.sort:SetShown(ns.DB.showSort and f.sec.key ~= "hidden" and f.sec.key ~= "keys" or false)
 	h.sort.mode = SortMode(f.sec)
-	local mode = f.sec.mailTo and ns.MailMode(f.sec.key)
-	h.mail:SetShown(mode and mode ~= "manual" or false)
-	if mode then h.mail.fs:SetText(ns.MailIndicator(mode)) end
-	h.rules, h.ruleTitle = f.sec.rules, StripColors(f.sec.title)
 end
 
 local mainItems = 0
@@ -1332,13 +1369,43 @@ function ns.PlaceCategoryItems(content, f, cols, y, moveOnly)
 	return #f.cells % cols, y - math.floor(#f.cells / cols) * step
 end
 
+-- Eén WoW-rand voor de hele groep. Volgt de inhoud ook bij een nieuwe tasupdate.
+local function HighlightGroup(h, height)
+	local content = ns.main.content
+	local edge = content.groupHighlight
+	if not edge then
+		edge = CreateFrame("Frame", nil, content, "BackdropTemplate")
+		content.groupHighlight = edge
+		edge:EnableMouse(false)
+		edge:SetFrameLevel(content:GetFrameLevel() + 6)
+		edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 })
+		edge:SetBackdropBorderColor(1, 0.77, 0.24, 1)
+		edge:SetScript("OnUpdate", function(self, elapsed)
+			self.age = self.age + elapsed
+			if self.age >= 1.15 then self:Hide(); return end
+			self:SetAlpha(math.min(1, self.age / 0.12, (1.15 - self.age) / 0.75))
+		end)
+	end
+	edge:ClearAllPoints()
+	edge:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 6)
+	edge:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 6)
+	edge:SetHeight(height + 8)
+	if ns.main.expanding == h.key then
+		edge.key, edge.age = h.key, 0
+		edge:SetAlpha(0)
+		edge:Show()
+	end
+end
+
 -- Stap 4: koppen, vakjes en +vakjes neerzetten. Geeft de hoogte van de inhoud terug.
-local function PlaceSections(full, cols, width, moveOnly)
+local function PlaceSections(full, cols, width, moveOnly, dragging)
 	if not moveOnly then
 		lastPopup = nil
 		usedItems, usedHeaders, usedPlus = 0, 0, 0
 		wipe(lastOrder)
 	end
+	local edge = ns.main.content.groupHighlight
+	local highlighted = ns.main.expanding or (edge and edge:IsShown() and edge.key)
 	local y = #full == 0 and -1 or -8
 	local function place(frame, col)
 		frame:ClearAllPoints()
@@ -1347,16 +1414,18 @@ local function PlaceSections(full, cols, width, moveOnly)
 	for _, f in ipairs(full) do
 		if not moveOnly then
 			f.header = GetHeader()
-			SetupHeader(f.header, f)
+			SetupHeader(f.header, f, dragging)
 		end
-		local h = f.header
+		local h, groupTop = f.header, y
 		h:ClearAllPoints()
 		h:SetPoint("TOPLEFT", ns.main.content, "TOPLEFT", 0, y)
 		h:SetWidth(width)
+		h.fs:SetWidth(math.min((h.fs.GetUnboundedStringWidth and h.fs:GetUnboundedStringWidth()) or width, width - 54 - (h.mailMode and 25 or 0)))
+		if ns.main.expanding == h.key then nextOffset = math.max(0, -y - 8) end
 		y = y - 18
 		local col
 		col, y = ns.PlaceCategoryItems(ns.main.content, f, cols, y, moveOnly)
-		if f.sec.plus then
+		if f.sec.plus and dragging then
 			if not moveOnly then
 				f.plus = GetPlus()
 				f.plus.section = f.sec.key
@@ -1364,12 +1433,18 @@ local function PlaceSections(full, cols, width, moveOnly)
 				f.plus.tipText = f.sec.tip
 			end
 			f.plus:SetAlpha(ns.searchText == "" and 1 or 0.3)
+			-- Ook lege groepen en volle rijen krijgen een volledig sleepvak.
 			place(f.plus, col)
 			col = col + 1
 		end
 		if col > 0 then y = y - (ns.TILE + ns.GAP) end
+		if highlighted == h.key then
+			HighlightGroup(h, groupTop - y)
+			highlighted = nil
+		end
 		y = y - 6
 	end
+	if highlighted and edge then edge:Hide() end
 	if moveOnly then return -y end
 	mainItems = usedItems
 	for i = usedItems + 1, #itemPool do itemPool[i]:Hide(); itemPool[i].group = nil end
@@ -1507,7 +1582,7 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly)
 	if reflow then
 		layout.cols = cols
 		layout.footer = ns.LayoutCategoryBar(layout.collapsed, width)
-		layout.contentH = PlaceSections(layout.full, cols, width, moveOnly)
+		layout.contentH = PlaceSections(layout.full, cols, width, moveOnly, layout.dragging)
 	end
 	local footer, contentH = layout.footer, layout.contentH
 	local maxView = math.max(ns.TILE, math.floor(screenH * 0.8) - top - footer - ns.PAD)
@@ -1516,7 +1591,17 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly)
 	if requestedH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), requestedH)) end
 	local viewH = FitScroll(width, contentH, top, maxView)
 	local newW, newH = width + 2 * ns.PAD, top + viewH + footer + ns.PAD
-	if resize then KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight()) end
+	if resize then
+		KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight())
+	elseif ns.main.expanding or ns.main.collapsing then
+		local p, rel, rp, x, y = ns.main:GetPoint(1)
+		if p and not p:find("BOTTOM") then
+			local dy = (newH - ns.main:GetHeight()) * (p:find("TOP") and 1 or 0.5)
+			ns.main:ClearAllPoints()
+			ns.main:SetPoint(p, rel, rp, x, y + dy)
+		end
+		ns.main.expanding, ns.main.collapsing = nil, nil
+	end
 	ns.main:SetSize(newW, newH)
 	if not moveOnly then ns.RefreshCategory() end
 end
@@ -1657,7 +1742,7 @@ function ns.BuildMain()
 	logo:SetPoint("TOPLEFT", ns.PAD, -15)
 	local art = logo:CreateTexture(nil, "ARTWORK")
 	art:SetAllPoints()
-	art:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+	art:SetTexture("Interface\\AddOns\\CarefreeBag\\media\\CFB.tga")
 	DragBags(logo)
 	ns.Tooltip(logo, "CarefreeBag")
 	ns.main:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); ns.SavePos() end)
@@ -1686,6 +1771,8 @@ function ns.BuildMain()
 	ns.main:SetScript("OnHide", function()
 		ns.CloseMaterials()
 		showHidden = false
+		ns.main.expanding, ns.main.collapsing = nil, nil
+		if ns.main.content.groupHighlight then ns.main.content.groupHighlight:Hide() end
 		nextOffset, savedOffset = savedOffset, nil
 		ns.ResetOrder() -- volgende keer openen: netjes opnieuw gesorteerd
 		-- Tas dicht: zelf gesplitste stapels mogen weer samen. Staat de mailbox, bank, trade of
@@ -1728,7 +1815,24 @@ function ns.BuildMain()
 	ns.main.hiddenBtn:SetPoint("RIGHT", ns.main.optBtn, "LEFT", -4, 0)
 	ns.main.hiddenBtn.count = ns.main.hiddenBtn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 	ns.main.hiddenBtn.count:SetPoint("BOTTOMRIGHT", ns.main.hiddenBtn, "BOTTOMRIGHT", 2, -2)
-	ns.main.hiddenBtn:SetScript("OnClick", function()
+	ns.main.hiddenBtn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	ns.main.hiddenBtn:SetScript("OnClick", function(self, button)
+		if button == "RightButton" then
+			local hidden, choices = CS().hiddenGroups, {}
+			for _, sec in ipairs(ns.SectionList()) do
+				local key = sec.key
+				if hidden and hidden[key] then
+					choices[#choices + 1] = { text = sec.dropName or sec.title, fn = function()
+						hidden[key] = nil
+						ns.Log("category restored: " .. key)
+						ns.Refresh()
+					end }
+				end
+			end
+			if #choices == 0 then choices[1] = { text = T("Empty") } end
+			ns.ChoiceMenu(self, T("Hidden"), choices)
+			return
+		end
 		showHidden = not showHidden
 		if showHidden then
 			savedOffset, nextOffset = ns.main.scroll:GetVerticalScroll() or 0, 0
@@ -1738,7 +1842,7 @@ function ns.BuildMain()
 		end
 		ns.Refresh()
 	end)
-	ns.Tooltip(ns.main.hiddenBtn, T("Hide items"))
+	ns.Tooltip(ns.main.hiddenBtn, T("Hide items"), T("Right-click to restore hidden groups"))
 	-- Bank en je andere karakters bekijken (paneel ernaast).
 	ns.main.bankBtn = RedButton(ns.main, "CarefreeBagBankButton", 24, "128-RedButton", "Interface\\Icons\\INV_Misc_Bag_10_Blue")
 	ns.main.bankBtn:SetPoint("RIGHT", ns.main.hiddenBtn, "LEFT", -4, 0)

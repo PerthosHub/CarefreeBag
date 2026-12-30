@@ -104,9 +104,6 @@ local function BuildGeneral(y)
 	AddCheck(config, x, y, T("CarefreeBag on"), T("Off = your normal bags."),
 		function() return ns.DB.enabled end, function(v) SetEnabled(v) end)
 	BuildLanguage(y)
-	y = y - ROW_H
-	AddCheck(config, x, y, T("Show sort options"), T("Choose per group how it is sorted."),
-		function() return ns.DB.showSort end, function(v) ns.DB.showSort = v; ns.Refresh() end)
 	return y - ROW_H - 10
 end
 
@@ -433,6 +430,7 @@ local function RemoveCat(key)
 	local c, idx = CatByKey(key)
 	if c then
 		table.remove(CS().cats, idx)
+		if CS().hiddenGroups then CS().hiddenGroups[key] = nil end
 		-- alleen bij dit karakter: andere karakters houden hun groepen en geleerde items
 		local own = Assign()
 		for id, k in pairs(own) do if k == key then own[id] = nil end end

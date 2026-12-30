@@ -10,7 +10,8 @@ ignore:
   - AGENTS.md
   - .claude
   - .github
-  - media
+  - media/logo.png
+  - media/options.png
   - tests
   - tools
   - GESCHIEDENIS.md

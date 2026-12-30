@@ -31,21 +31,50 @@ bank.set()
 check(bank.get(), "bank weer aan")
 CarefreeBagDB.chars["Thrall Stormrage-"] = { snap = { name = "Thrall Stormrage" } }
 menu("mats")
-opt("Mail to").fn(); RunTimers()
-opt("Thrall Stormrage").set()
+check(#MENU == 3 and MENU[2].text == "Hide group", "geen post of icoonkeuze via rechtsklik")
+local function header(key)
+  for _, h in ipairs(ALLFRAMES) do if h.sort and h.key == key and h:IsShown() then return h end end
+end
+local h = header("mats")
+local alpha
+function h.mail:SetAlpha(a) alpha = a end
+E("BAG_UPDATE_DELAYED")
+check(not h.mail:IsShown() and alpha == 0.5, "uitgeschakelde post alleen bij aanwijzen")
+h:Fire("OnEnter")
+check(h.mail:IsShown() and not h.mail.auto:IsShown(), "mailbox bij aanwijzen")
+for _, key in ipairs({"other", "grey", "quest", "toBank"}) do
+  local fixed = header(key)
+  if fixed then fixed:Fire("OnEnter"); check(not fixed.mail:IsShown(), "geen post bij " .. key) end
+end
+h.mail:Fire("OnClick")
+local f = CarefreeBagMaterials
+local function save()
+  for _, b in ipairs(f.buttons) do if b:GetText() == "Save" then b:Fire("OnClick"); RunTimers(); return end end
+  error("Save")
+end
+local function input(name) f.input:SetText(name); f.input:Fire("OnTextChanged", true) end
+local function enable(b) b:SetChecked(true); b:Fire("OnClick") end
+f.pick:Fire("OnClick")
+opt("Thrall Stormrage").fn()
+save()
 check(ns.MailRecipient("mats") == "Thrall Stormrage" and ns.MailMode("mats") == "manual", "alt met dezelfde voornaam")
-menu("mats")
-opt("Auto attach").set()
-check(opt("Auto attach").get() and not opt("Auto send").get(), "poststanden sluiten elkaar uit")
-opt("Mail to").fn(); RunTimers()
-opt("Enter name").fn()
-local input = CarefreeBagRecipient.input
-input:SetText(" Jaina Frostwolf "); input:Fire("OnEnterPressed")
-check(ns.MailRecipient("mats") == "Jaina Frostwolf" and ns.MailMode("mats") == "manual", "adres intypen")
-menu("mats")
-opt("Mail to").fn(); RunTimers()
-opt("no mail").set()
-check(ns.MailRecipient("mats") == "", "adres verwijderen")
+h.mail:Fire("OnClick")
+enable(f.rows.check4); save()
+check(ns.MailMode("mats") == "attach" and h.mail:IsShown() and alpha == 1 and not h.mail.auto:IsShown(), "klaarzetten toont volle mailbox")
+h.mail:Fire("OnClick")
+enable(f.rows.check5); save()
+check(ns.MailMode("mats") == "send" and h.mail.auto:IsShown() and alpha == 1, "automatisch verzenden toont A")
+h.mail:Fire("OnClick")
+input(" Jaina Frostwolf "); save()
+check(ns.MailRecipient("mats") == "Jaina Frostwolf" and ns.MailMode("mats") == "manual", "adres intypen reset toestemming")
+h.mail:Fire("OnClick")
+input(""); save()
+check(ns.MailRecipient("mats") == "" and not ns.CatByKey("mats").materialRole, "adres verwijderen zonder nieuwe materiaalregel")
+local boe = header("boe")
+boe:Fire("OnEnter"); boe.mail:Fire("OnClick")
+input("Jaina Frostwolf"); enable(f.rows.check4); save()
+check(ns.MailMode("boe") == "attach" and ns.MailRecipient("boe") == "Jaina Frostwolf", "BoE via de mailbox")
+boe.mail:Fire("OnClick"); input(""); save()
 menu("keys"); opt("Options").fn()
 check(CarefreeBagConfig:IsShown(), "normale instellingen openen")
 CarefreeBagConfig:Hide()

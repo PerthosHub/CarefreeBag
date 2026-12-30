@@ -163,8 +163,6 @@ SlashCmdList["CAREFREEBAG"] = function(msg)
 	msg = (msg or ""):lower():match("^%s*(.-)%s*$")
 	if msg == "show" or msg == "tassen" then
 		ShowMain()
-	elseif msg == "test" then
-		ns.TestMaterials()
 	elseif msg == "minimap" then
 		ns.DB.hideMinimap = not ns.DB.hideMinimap
 		if CarefreeBagMinimapButton then CarefreeBagMinimapButton:SetShown(not ns.DB.hideMinimap) end
@@ -176,7 +174,7 @@ SlashCmdList["CAREFREEBAG"] = function(msg)
 		-- Groepen van dit karakter terugzetten naar de accountlijst van vóór 1.3.0.
 		local ch = CharEntry()
 		if ch then
-			ch.cats, ch.order, ch.sort, ch.collapsed = nil, nil, nil, nil
+			ch.cats, ch.order, ch.sort, ch.collapsed, ch.hiddenGroups = nil, nil, nil, nil, nil
 			ns.catsNamed = nil
 			CharEntry(); ResetOrder(); ns.Refresh(); ns.RefreshConfig()
 			Print(T("Groups of this character reset."))

@@ -28,7 +28,7 @@ CURSOR = { itemID = 7001, count = 1, outside = true }
 NS.DropOn("grey"); RunTimers()
 check(not A()[7001] and not NS.CS().groupHintSeen and not CURSOR, "weigering door WoW maakt geen verkoopregel en verbruikt de uitleg niet")
 C_Container.PickupContainerItem = pickup
-check(not plus("gear"), "lege groep Gear is verborgen")
+check(plus("gear"), "lege groep Gear zichtbaar")
 CURSOR = { itemID = 7001, count = 1, outside = true }
 E("CURSOR_CHANGED")
 check(plus("gear"), "lege groep Gear bereikbaar tijdens slepen van buiten")

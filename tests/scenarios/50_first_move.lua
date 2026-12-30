@@ -32,7 +32,7 @@ local function drop(key)
       f:Fire("OnReceiveDrag"); RunTimers(); return
     end
   end
-  error("MISLUKT: geen plusvak voor " .. key)
+  assert(header(key), "geen sleepdoel voor " .. key):Fire("OnReceiveDrag"); RunTimers()
 end
 local function hints()
   local n = 0
@@ -48,17 +48,17 @@ local h = header("prof")
 local lines = {}
 function GameTooltip:AddLine(line) lines[#lines+1] = line end
 header("grey"):Fire("OnEnter")
-check(lines[2]:find("You choose", 1, true) and not ns.DB.autoSell, "Auto Sell maakt duidelijk dat verkopen een keuze is")
+check(#lines == 0 and not ns.DB.autoSell, "geen tooltip op Auto Sell")
 header("grey"):Fire("OnLeave")
 lines = {}
 h:Fire("OnEnter")
-check(lines[1] == "Professions" and lines[#lines] == "Right-click: options", "groepsnaam en rechtsklik in de tooltip")
+check(#lines == 0, "geen tooltip of geleerd aantal op eigen kop")
 h:Fire("OnLeave")
 h:Fire("OnMouseUp", "RightButton")
 local menu = MENU
-check(menu[1].text == "Professions" and menu[2].text == "Change icon", "rechtsklik op de titel opent groepsopties")
+check(menu[1].text == "Professions" and menu[2].text == "Hide group", "rechtsklik op de titel opent groepsopties")
 h.toggle:Fire("OnClick"); RunTimers()
-local icon = CarefreeBagCategory1
+local icon = CarefreeBagCategory2
 icon:Fire("OnEnter")
 check(CarefreeBagCategoryPopup:IsShown() and CarefreeBagCategoryPopup.hint.text == "Right-click the icon for options.", "uitleg bij de inhoud van het icoon")
 MENU = nil
@@ -78,11 +78,11 @@ CURSOR = { itemID = 7001, count = 1, outside = true }; event("CURSOR_CHANGED")
 drop("grey")
 check(hints() == 0 and not ch.assign[7001] and not CURSOR, "volle tas leert geen verkoopregel als het item niet past")
 pick(2589); drop("other")
-check(hints() == 1 and ch.assign[2589] == "other" and not header("prof"), "eerste keuze kort bevestigd, ook naar Other")
+check(hints() == 1 and ch.assign[2589] == "other" and header("prof") and #ns.shownOrder.prof == 0, "eerste keuze kort bevestigd, ook naar Other")
 BAGS[0][1] = nil; event("BAG_UPDATE_DELAYED")
 login()
 BAGS[0][1] = { itemID = 2589, count = 2 }; event("BAG_UPDATE_DELAYED")
-check(#ns.shownOrder.other == 2 and not header("prof"), "na opnieuw inloggen en looten wint de eigen keuze")
+check(#ns.shownOrder.other == 2 and header("prof") and #ns.shownOrder.prof == 0, "na opnieuw inloggen en looten wint de eigen keuze")
 pick(2589); drop("gear")
 BAGS[0][1] = nil; event("BAG_UPDATE_DELAYED")
 BAGS[0][1] = { itemID = 2589, count = 8 }; event("BAG_UPDATE_DELAYED")

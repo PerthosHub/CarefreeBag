@@ -109,7 +109,7 @@ end
 function ns.RefreshCategory()
 	if not popup or not popup.anchor then return end
 	local b = popup.anchor
-	if not CursorHasItem() and b.entry and not b.entry.dropOnly and b.entry.sec.key == popup.key then
+	if not CursorHasItem() and b.entry and #b.entry.cells > 0 and not b.entry.dropOnly and b.entry.sec.key == popup.key then
 		Render(b)
 	else
 		ns.CloseCategory()

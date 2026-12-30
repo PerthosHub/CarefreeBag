@@ -39,11 +39,11 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 ## Opgeslagen gegevens (`CarefreeBagDB`, account-breed)
 - `chars[sleutel]`: **per karakter**. Sleutel = volledige naam + "-" + realm (Forever: "Thrall Frostwolf-Realm"; nooit alleen de voornaam, twee karakters kunnen dezelfde voornaam hebben).
   - `assign[itemID] = groepsleutel` (geleerd door slepen), `hidden[itemID]`, `seen`, `manual`
-  - `cats` (eigen groepen: `key, name, preset?, mailTo?, mailAuto?`), `order`, `sort`, `collapsed`
+  - `cats` (eigen groepen: `key, name, preset?, mailTo?, mailMode?`), `order`, `sort`, `collapsed`, `hiddenGroups`
   - `snap = { name, class, bags = {...}, bank = {...}, bagsTime, bankTime }` voor het bankpaneel/tooltip
   - `legacy = true`: oude voornaam-sleutel van vóór 1.5.0, niet tonen
 - Realm kan leeg zijn bij het inloggen (Forever): `CharEntry()` maakt dan nooit een nieuwe sleutel met een geraden realm; `DB.lastRealm` = laatst bekende realm (zie 1.10.3 hieronder).
-- Account-breed: `lang`, `enabled`, `autoSell`, `fixedOn` (vaste groepen aan/uit), `boeMail`, `boeMailAuto`, `maxCols`, `maxViewH`, `showSort`, `pos`, `log`, `lastError`.
+- Account-breed: `lang`, `enabled`, `autoSell`, `fixedOn` (vaste groepen aan/uit), `boeMail`, `boeMailAuto`, `maxCols`, `maxViewH`, `pos`, `log`, `lastError`.
 - `cats`/`order`/`sort`/`assign`/`hidden` op het hoogste niveau = sjabloon van vóór 1.3.0; nieuwe karakters beginnen daarmee. Niet meer wijzigen.
 
 ## Vaste afspraken (CarefreeBag)
@@ -77,12 +77,12 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
-- **1.27.0 · Bank en alts** · Controleer in Forever na `/reload` de karakterkeuze, de goudtooltip, bankgroepen, gedimde plusvakjes en slepen aan de categorietitel. Open de bank met een onbeantwoorde beroepsvraag. Er hoort geen vraag te verschijnen. Lokaal 61 testruns geslaagd.
-- **Todo na 1.27.0** · Zie [stap 1a](.github/PLAN.md) voor de nieuwe wensen rond uitklappen, lege en verborgen groepen, categorie-iconen en knoppen bij aanwijzen.
-- **Speltest 1c** · Controleer na opnieuw inloggen de beroepsvraag, vriendensuggesties en indeling van materialen en groene BoE’s. `/cfb test` toont de vier vragen zonder antwoorden te bewaren.
-- **Volgende stap 1d** · Bespreek eerst welke instellingen nieuwe alts mogen overnemen, vooral post en automatische acties. Zie [het plan](.github/PLAN.md).
-- **1a en 1b** · Lege groepen verdwijnen. Bij slepen komen ze als tijdelijke iconen na de gevulde iconen. Aanwijzen toont goud en de naam. Rechtsklik is vindbaar bij titel en icoon. De eerste groepskeuze geeft één chatregel per karakter. De laatste keuze is in Forever opgeslagen.
-- **Geparkeerd** · Plusknop, resterende speltests 1a en 1b en P1-opnames. Controleer later in Forever de inhoud onder het icoon, snel wisselen, de uitleg bij rechtsklik in een smal venster en de eerste chatmelding. Controleer de regels `category popup open/close` in het lokale log.
+- **1.28.0 · Categorieën** · Lege groepen behouden hun stand. Verbergen via rechtsklik, herstellen via rechtsklik op het oog. De veer opent de icoonkiezer. Sorteren en mail gaan via de groepsregel. De buidel met gouden C staat in media/CFB.tga. Onafhankelijke review verwerkt, 61 lokale testruns met 2.107 controles geslaagd. 1.28.0-dev geïnstalleerd op de laptop (hashes ok).
+- **Volgende stap** · Test in Forever na /reload een uitrustingswissel, het uitklappen met gouden rand en het slepen naar een lege of verborgen groep. Probeer ook annuleren met een volle tas in een smal venster.
+- **Post** · Controleer de halve mailbox, klaarzetten en de gouden A. Een andere ontvanger moet handmatig beginnen. Controleer bij Shift + rechtsklik op twee verschillende questitems of de gekozen questdetails verschijnen.
+- **Beroepen** · De voorbeeldvragen zijn verwijderd. Skinning was een uitgestelde echte beroepsvraag. Later beslissen geldt tot de volgende login. Controleer ook bankbezoek, vriendensuggesties en de indeling van materialen en groene BoE’s.
+- **Daarna** · Stap 1d eerst bespreken. Welke instellingen mogen alts overnemen, vooral voor post en automatische acties? De uitschakelbare groepsherinnering bij minder dan 10% vrije tasruimte vanaf drie spelers staat in stap 2 van .github/PLAN.md.
+- **Geparkeerd** · Groep aanmaken vanuit de tas, resterende speltests van bank en alts, de eerste chatmelding en P1-opnames.
 - Test in Forever na `/reload` de Flask of Mystery Goo bij terugkeer naar Donova. Verwacht actief of onbekend, geen oranje rand, geen opruimadvies. Sluit #35 na bevestiging door Johan.
 - Test nog post naar een eigen alt, met name meerdere brieven en het stoppen van de wachtrij. Automatische verkoop- en bankbestemmingen voor eigen groepen zijn voor later.
 - **Stapel vast bij de bank: in 1.19.2 (2026-12-16; Johan: ga ervan uit dat het werkt, niet getest ná het versturen van post):** na het mailen blijft `SendMailFrame:IsShown()` waar, ook met de mailbox dicht. Rechtsklik bij de bank stopte de tweede stapel (Dark Iron Residue, 18945) dan in een onzichtbare mail en die bleef op slot, ook na `/reload`. Nu `SendTabOpen()` in Mail.lua (test 17). Een bestaand slot gaat pas weg als WoW helemaal opnieuw start. Log: `not added, mailbox is closed` = de fix greep in; `waiting for locked item <id>` = er zit toch iets vast.

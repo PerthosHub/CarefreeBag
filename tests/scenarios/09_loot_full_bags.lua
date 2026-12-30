@@ -159,7 +159,6 @@ check(P:IsShown() and P.offer.junk.e.itemID == 8001, "loot opnieuw open: oversla
 check(not CarefreeBagConfig.adv:IsShown(), "geavanceerde instellingen standaard ingeklapt")
 CarefreeBagConfig.advBtn:Fire("OnClick")
 check(CarefreeBagConfig.adv:IsShown(), "klik: geavanceerde instellingen open")
-check(CarefreeBagDB.showSort == false, "sorteeropties standaard uit")
 
 -- 14. Post per groep: envelop in de rij, adres + "zonder vragen" in een venstertje
 local mrow; for _, f in ipairs(ALLFRAMES) do if f.mailBtn and f.key == "boe" and f.shown then mrow = f end end

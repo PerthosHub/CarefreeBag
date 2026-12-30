@@ -1,8 +1,9 @@
 local function check(ok, msg) assert(ok, "MISLUKT: " .. msg); print("ok  " .. msg) end
 UIParent:SetSize(1280,800)
 function GetRealmName() return "" end
-function GetProfessions() return 1, 2 end
-function GetProfessionInfo(i) return i==1 and "Mining" or "Skinning", nil, 25, 75, nil, nil, i==1 and 186 or 393 end
+local job
+function GetProfessions() return job, nil, nil, nil end
+function GetProfessionInfo() return "Blacksmithing", nil, 25, 75, nil, nil, 164 end
 local own = { cats = {{key="craft", name="My group", mailTo="Other Alt", mailMode="send"}},
   assign = {[2770]="craft"}, materialLater={greenRole=true} }
 CarefreeBagDB = {lang="en", lastRealm="A", chars={["Thrall Frostwolf-A"]=own, ["Thrall Stormrage-A"]={}}}
@@ -16,7 +17,7 @@ function ns.MakeButton(parent, text, width)
   function b:GetFontString() return label end
   return b
 end
-local function start() SlashCmdList.CAREFREEBAG("test"); RunTimers() end
+
 local function click(text)
   for key, b in pairs(CarefreeBagMaterials.rows) do
     if key:match("^button") and b:IsShown() and b:GetText():find(text,1,true) then b:Fire("OnClick"); RunTimers(); return end
@@ -42,7 +43,13 @@ for i, id in ipairs({2770,2770,2771,2772,2775}) do
 end
 -- Ook een gewone tasopening vult o.a. seen en de groepsvolgorde aan.
 local groupsBefore = snapshot(own.cats)
-start()
+SlashCmdList.CAREFREEBAG("test"); RunTimers()
+check(not ns.TestMaterials and CarefreeBagConfig:IsShown() and not CarefreeBagMaterials, "geen voorbeeldvragen via het oude testcommando")
+ns.HideConfig(); ns.main:Hide()
+ITEMS[10940] = {name="Strange Dust", class=7, quality=1, bind=0, stack=20}
+BAGS[0].n = 6
+BAGS[0][6] = {itemID=10940,count=3}
+ns.ShowMain(); RunTimers()
 local f = CarefreeBagMaterials
 local function aligned()
   for _, b in ipairs(f.buttons) do
@@ -57,8 +64,7 @@ local function aligned()
   return true
 end
 check(aligned(), "vier vaste iconen en dezelfde tekstkolom in de eerste vraag")
-local before = snapshot(ns.DB)
-check(f:IsShown() and f.rows.title1:GetText():find("TEST 1/4") and ns.main:IsShown(), "test opent de tas")
+check(f:IsShown() and f.question == "materialRole" and ns.main:IsShown(), "echte materiaalvraag bij openen")
 check(f.points[1][2]==ns.main and f.points[1][1]=="TOPRIGHT", "vast naast de tas aan de linkerkant")
 check(not f.buttons[1]:GetText():find("12") and f.rows.body2:GetText():find("profession"), "geen voorbeeldgetal in eerste venster")
 f.sideArrow:Fire("OnClick")
@@ -80,8 +86,11 @@ f.rows.check5:SetChecked(true); f.rows.check5:Fire("OnClick")
 check(f.rows.hint6:GetText():find(ns.MailIndicator("send"),1,true), "zelfde Auto en envelop als in de tas")
 f.input:SetText("Other Alt"); f.input:Fire("OnTextChanged",true)
 check(not f.rows.check4:GetChecked() and not f.rows.check5:GetChecked(), "typen van nieuw adres stopt automatisch versturen")
-click("Save")
-check(f.rows.title1:GetText():find("TEST 2/4") and f.rows.title1:GetText():find("Blacksmithing"), "opslaan gaat alleen door")
+click("Cancel")
+check(groupsBefore == snapshot(own.cats) and #SENT == 0 and #ATTACHED == 0, "annuleren wijzigt niets en verstuurt geen post")
+job = 1
+event("SKILL_LINES_CHANGED")
+check(f.question == 164 and f.rows.title1:GetText() == "Blacksmithing", "echte beroepsvraag zonder testtitel")
 check(f.titleIcon.file:find("Trade_BlackSmithing") and not f.titleBorder:IsShown(), "smidsicoon bij Blacksmithing")
 click("Use an existing group")
 check(not f.titleIcon:IsShown(), "geen beroepsicoon in de groepskeuze")
@@ -96,28 +105,16 @@ f.buttons[1]:Fire("OnLeave"); lines = {}
 f.buttons[2]:Fire("OnEnter")
 check(#lines == 2 and lines[2] == "Empty", "lege groep toont geen oude inhoud")
 f.buttons[2]:Fire("OnLeave")
-click("My group")
-check(f.rows.title1:GetText():find("TEST 3/4"), "voorbeeldgroep")
+click("Back")
 check(aligned(), "uitlijning blijft gelijk na hergebruik van de knoppen")
 check(f.rows.hint7:GetText():find("Not sure? Don’t worry.",1,true), "vriendelijke voettekst")
-click("Sell on the AH")
-check(f.rows.title1:GetText():find("TEST 4/4"), "groene BoE zonder testitems")
-check(f.titleIcon.file:find("INV_Helmet") and f.titleBorder:IsShown() and f.titleBorder.tint[2] == 1, "voorbeeldhelm met groene rand")
-check(f.rows.hint3:GetText():find("Gear you can wear"), "draagbare uitrusting blijft staan")
-click("Leave uncategorized")
-check(not f:IsShown(), "einde na vier vensters")
-start(); click("Decide later"); click("Create a new group"); click("Leave uncategorized")
-click("Mail to Alt"); click("Cancel"); f:Hide()
-check(groupsBefore == snapshot(own.cats) and before == snapshot(ns.DB) and #SENT == 0 and #ATTACHED == 0, "testkeuzes schrijven niets, geen post of bijlagen")
-ns.main:Hide(); ns.ShowMain(); RunTimers()
-check(ns.charKeyUnsure and ns.UniqueCharacter() and f:IsShown() and not f.demo, "echte vraag zonder realm bij unieke volledige naam")
+check(ns.charKeyUnsure and ns.UniqueCharacter() and f:IsShown(), "echte vraag zonder realm bij unieke volledige naam")
 local id = f.question
 f:Hide()
 check(own.materialLater[id] and own.materialLater.greenRole, "echt uitstel werkt nog")
 ns.main:Hide(); ns.DB.chars["Thrall Frostwolf-B"] = {cats={}}
 ns.ShowMain(); RunTimers()
 check(not f:IsShown() and not ns.UniqueCharacter(), "geen echte vraag bij twee mogelijke profielen")
-start(); f:Hide()
 check(not ns.DB.lastError, "test werkt ook bij onzekere naam")
 local old = { key="old", name="Mail to Bank Alt", materialRole="bank" }
 table.insert(own.cats, old)

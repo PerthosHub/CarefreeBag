@@ -432,11 +432,12 @@ function ns.QuestTooltip(tt, owner)
 	if not s then return end
 	local brand, full = ns.TipBrand()
 	if not full then
-		local hint = T("Shift: quest details")
+		local action = owner.questClick and T("Shift + right-click: quest options.") or T("Shift: quest details")
+		local hint = action
 		if s.kind == "unknown" then
-			hint = T("Quest unknown. You may still need this item.")
+			hint = T("Quest unknown. You may still need this item.") .. (owner.questClick and ("  " .. action) or "")
 		elseif s.kind == "done" then
-			hint = "|cffff9933" .. T("Not in quest log") .. "|r  " .. T("Hold Shift for more.")
+			hint = "|cffff9933" .. T("Not in quest log") .. "|r  " .. action
 		end
 		tt:AddLine(brand .. hint, 0.8, 0.8, 0.8, true)
 		tt:Show()

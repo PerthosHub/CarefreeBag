@@ -2,19 +2,37 @@
 local _, ns = ...
 local buttons = {}
 
+local function ShowDetails(id)
+	if QuestMapFrame_OpenToQuestDetails then
+		local ok, opened = pcall(QuestMapFrame_OpenToQuestDetails, id)
+		if ok and opened ~= false then return true end
+	end
+	if QuestMapFrame and QuestMapFrame.OpenToQuestDetails then
+		local ok, opened = pcall(QuestMapFrame.OpenToQuestDetails, QuestMapFrame, id)
+		if ok and opened ~= false then return true end
+	end
+end
+
 local function OpenQuest(q)
 	if InCombatLockdown() then return end
 	local id = q.questID
+	-- Een zonekaart kan nog de vorige quest tonen. Open de detailpagina op ID.
+	if id and ShowDetails(id) then return end
 	if id and C_QuestLog and C_QuestLog.SetSelectedQuest then
-		C_QuestLog.SetSelectedQuest(id)
 		local build = GetBuildInfo and { GetBuildInfo() } or {}
 		if math.floor((build[4] or 0) / 100) == 160 and C_Map and C_Map.OpenWorldMap then
 			local map = C_QuestLog.GetQuestUiMapID and C_QuestLog.GetQuestUiMapID(id)
-			C_Map.OpenWorldMap(map or C_Map.GetBestMapForUnit("player"))
+			if not map and C_Map.GetBestMapForUnit then map = C_Map.GetBestMapForUnit("player") end
+			C_Map.OpenWorldMap(map)
+			-- De kaart kan de selectie resetten en de detailfuncties pas nu laden.
+			C_QuestLog.SetSelectedQuest(id)
+			if not ShowDetails(id) and QuestMapFrame_ShowQuestDetails then
+				local ok, opened = pcall(QuestMapFrame_ShowQuestDetails, id)
+				if not ok or opened == false then ns.Log("quest details unavailable: " .. id) end
+			end
 			return
 		end
-		if QuestMapFrame and QuestMapFrame.OpenToQuestDetails then QuestMapFrame:OpenToQuestDetails(id); return end
-		if QuestMapFrame_OpenToQuestDetails then QuestMapFrame_OpenToQuestDetails(id); return end
+		C_QuestLog.SetSelectedQuest(id)
 	end
 	if ToggleQuestLog and not (QuestLogFrame and QuestLogFrame:IsShown()) then ToggleQuestLog() end
 	if not (GetNumQuestLogEntries and GetQuestLogTitle and SelectQuestLogEntry) then return end
