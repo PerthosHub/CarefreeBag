@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.29.0
+### ✨ New
+- 🎯 **Drop anywhere in a group.** Drag an item from your bags over another group. A gold outline shows where you can drop it. Empty groups and full rows no longer push your items around.
+- 🎒 **Find group controls more easily.** Hover over a group or its items to see the collapse, sorting and mail buttons. They stay out of the way while you drag.
+- 🕒 **Fewer setup questions.** New players get two hours of play before the first suggestions. Choose Decide later for a three-day break, or close the question with X or Escape to dismiss it for that character.
+
+### 🔧 Fixes
+- ⛏️ **Keep your layout.** Existing custom groups and item assignments skip the initial material questions. You can still get a suggestion when you learn a new profession.
+- ⚡ **Fewer bag updates.** Picking up an item or waiting for a cooldown no longer requires rebuilding the entire bag.
+- 🪙 **A quieter footer.** Smaller coin icons and amounts leave more room for groups. A soft shadow separates the bottom bar from your items.
+
 ## 1.28.0
 ### ✨ New
 - 🎒 **Keep groups in place.** Empty groups stay visible. Click a dimmed icon at the bottom to expand it and follow the gold outline.

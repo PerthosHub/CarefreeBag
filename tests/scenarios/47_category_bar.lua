@@ -90,7 +90,13 @@ p:Fire("OnLeave")
 check(not p:IsShown() and not item:IsShown(), "direct dicht bij verlaten zonder volgende frame")
 local log = table.concat(ns.DB.log, "\n")
 check(log:find("category popup open: 2 slots") and log:find("category popup close: 2 slots"), "lokale meting van openen en sluiten")
+local cooldowns = 0
+function item:UpdateCooldown() cooldowns = cooldowns + 1 end
+item.desat = true
+event("ITEM_LOCK_CHANGED", 0, item:GetID())
+event("BAG_UPDATE_COOLDOWN")
 b:Fire("OnEnter")
+check(not item.desat and cooldowns == 1, "heropenen herstelt slot en cooldown van hergebruikte vakjes")
 check(p:IsShown() and item:IsShown() and item.group.itemID and calls == 0, "terug naar dezelfde groep zonder vakjes opnieuw in te stellen")
 check(table.concat(ns.DB.log, "\n") == log, "geen extra log bij snel opnieuw aanwijzen")
 function p:IsMouseOver() return true end

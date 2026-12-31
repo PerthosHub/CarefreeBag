@@ -1355,6 +1355,13 @@ function ns.ReleasePopupItems()
 	usedItems = mainItems
 end
 
+local function UpdateLock(b, e)
+	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+	if info and info.itemID == e.itemID then
+		SetItemButtonDesaturated(b, b.questKind == "done" or info.isLocked)
+	end
+end
+
 -- Alleen dezelfde groep binnen dezelfde tasindeling kan de vakjes hergebruiken.
 -- Een nieuwe scan levert nieuwe cellen, ook als het aantal gelijk blijft.
 function ns.PlacePopupItems(content, f, cols)
@@ -1363,11 +1370,15 @@ function ns.PlacePopupItems(content, f, cols)
 			local b = itemPool[mainItems + i]
 			b.group = cell
 			b:Show()
+			UpdateLock(b, cell.rep)
+			pcall(b.UpdateCooldown, b, cell.rep.info.iconFileID)
 		end
 		usedItems = mainItems + #f.cells
 		return
 	end
 	ns.PlaceCategoryItems(content, f, cols, 0)
+	-- Gesloten groepen ontvangen geen slotupdates tussen de scan en het openen.
+	for i, cell in ipairs(f.cells) do UpdateLock(itemPool[mainItems + i], cell.rep) end
 	lastPopup, f.popupCols = f, cols
 end
 
@@ -2034,8 +2045,7 @@ ns.OnEvent("ITEM_LOCK_CHANGED", "item lock", function(_, bag, slot)
 		local b = itemPool[i]
 		local e = b.group and b.group.rep
 		if e and e.bag == bag and e.slot == slot then
-			local info = C_Container.GetContainerItemInfo(bag, slot)
-			if info and info.itemID == e.itemID then SetItemButtonDesaturated(b, info.isLocked) end
+			UpdateLock(b, e)
 			break
 		end
 	end

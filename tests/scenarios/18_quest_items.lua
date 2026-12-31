@@ -142,6 +142,8 @@ t = Tip(5002)
 check(t:find("already did", 1, true), "tooltip: quest al gedaan")
 check(not t:find("Alt-click", 1, true), "tooltip: geen Alt-klik-trucjes meer")
 check(Btn(5002).cfbQuest.border:IsShown() and Btn(5002).desat == true, "restje: oranje rand en grijs icoon")
+E("ITEM_LOCK_CHANGED", 0, 4)
+check(Btn(5002).desat and Btn(5002).cfbQuest.border:IsShown(), "ontgrendelen behoudt grijs icoon en oranje rand")
 local miniItem = CreateFrame("ItemButton")
 miniItem.isMini = true
 NS.QuestMark(miniItem, Btn(5002).group)

@@ -4,7 +4,7 @@
 
 Een casual speler opent met B een vertrouwde tas, vindt zijn spullen en kan verder spelen. Wie later werk wil besparen, leert CarefreeBag één keer waar een item hoort of wat ermee moet gebeuren. Ook een leveler met kleine tassen en een speler met meerdere alts hebben daar direct iets aan.
 
-**Stand op 30 december 2026** · Vervolg 1a gebouwd en op de laptop geïnstalleerd als 1.28.0-dev (hashes ok). Lokaal 61 testruns met 2.107 controles geslaagd. De vier voorbeeldvragen zijn verwijderd uit de addon. Volgende stap is de categorieën in Forever controleren. De uitlijning van 1c is goedgekeurd. Eerdere speltests van 1a en 1b en de P1-opnames blijven geparkeerd.
+**Stand op 31 december 2026** · 1.29.0 houdt de rijen op hun plek bij slepen en stelt minder vragen. Volgende gesprek begint bij stap 5, punt 45 van Johan over logging en feedback. De controles in Forever staan in CLAUDE.md. Stap 1d en de P1-opnames blijven geparkeerd.
 
 ## Route en voortgang
 

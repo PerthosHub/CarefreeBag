@@ -28,6 +28,7 @@ local function Remember(value)
 	if not key then return end
 	ch.materialLater = ch.materialLater or {}
 	ch.materialLater[key] = value
+	ns.Log("material prompt: " .. key .. (value == true and " dismissed" or " deferred for 3 days"))
 	dialog.question = nil
 end
 
@@ -251,7 +252,8 @@ local function Begin(title, body, question, mail, titleIcon)
 		dialog.measure = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		dialog.measure:Hide()
 		dialog:SetScript("OnHide", function(f)
-			Remember(true)
+			-- Tijdelijk verbergen van de hele interface is geen afwijzing.
+			if not f:IsShown() then Remember(true) end
 			f.temporarySide = nil
 			if f.input then f.input:ClearFocus(); f.suggestions:Hide() end
 			for _, b in ipairs(f.buttons) do HideTip(b) end
