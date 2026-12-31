@@ -33,7 +33,8 @@ Open groepen blijven volledig zichtbaar. Tijdens het slepen staat de plus in de 
 - [x] Zet het categorie-icoon vóór de titel. Toon het minnetje, sorteren en post alleen bij een lege cursor boven de hele zichtbare categorie, inclusief items en tussenruimte. Reserveer links ruimte voor het minnetje zodat icoon en titel op hun plek blijven.
 - [x] Klik op het icoon van een open groep om het te wijzigen. Bij aanwijzen verschijnt een veer. De groepsnaam heeft geen tooltip.
 - [x] Stel de ontvanger en verzendwijze in via de mailbox op de groepsregel. Bij aanwijzen toont handmatig een halfdoorzichtige mailbox, klaarzetten een volle mailbox en automatisch verzenden ook een gouden A. In rust zijn alle drie verborgen.
-- [ ] Vergelijk in Forever de gouden A met een taalneutrale markering. Controleer de schaduw boven de voetregel met en zonder scrollen en de leesbaarheid van bedragen op 85,5% van de oorspronkelijke grootte.
+- [x] De gouden A blijft. Lege ingeklapte groepen blijven gedimd op hun vaste plek, ook als de muis buiten de tas staat (#38 gesloten).
+- [ ] Controleer de schaduw boven de voetregel met en zonder scrollen en de leesbaarheid van bedragen op 85,5% van de oorspronkelijke grootte.
 - [x] Gebruik linksboven het CFB-logo met de gouden C op de buidel.
 - [ ] Controleer in Forever het logo, de veer en de drie mailboxstanden. Controleer ook met een uitrustingswissel, een volle tas en een smal venster. Test ook slepen naar een verborgen groep en annuleren.
 
@@ -152,6 +153,18 @@ Scenario’s 51–53 controleren de vier vragen met nagebootste gegevens. De sel
 - [ ] **Open** · Definieer per voorstel wat telt. Voorstel is één geslaagde handmatige handeling per relevante combinatie, geen telling per stapel, afgebroken actie of automatisch uitgevoerde taak. Test wisselende ontvangers, gedeeltelijke overdracht en opnieuw inloggen.
 
 ## 5 · Feedback en inzicht
+
+### Eerstvolgende gesprek · Punt 45 van Johan
+
+Begin met een concreet voorstel voor betere foutregistratie en bespreek daarna hoe een speler een probleem of idee kan doorgeven. Punt 45 is Johans volgnummer in het gesprek. Bouw de verzendfunctie pas na de keuze voor bezorging en inhoud.
+
+- [ ] **Eerst nagaan wat er al is.** Volg een mislukte actie van `Start.lua` (laatste klik, blokkade en taint) via `Core.lua` (log, gebeurtenissen en laatste fout) tot `Stats.lua` (filtering en verzending). Controleer ook waar een fout stil wordt opgevangen. Leg vast wat alleen lokaal blijft.
+- [ ] **Geblokkeerde acties (#26).** De verzamelde statistieken bevatten onder meer 59 herhalingen van één onbekende blokkade. Oorzaak en verband met rechtsklik in Uldaman zijn onbevestigd. Bewaar bij een volgende fout lokaal de actie, het venster, de knop, gevechtsstatus, tijd sinds de klik, WoW-melding en versie op het moment van de fout. Onderscheid wat WoW meldt van wat toevallig kort daarvoor gebeurde. Bundel herhalingen met aantal, eerste en laatste tijdstip.
+- [ ] **Trage tas.** Op 29 en 30 december waren er tien afzonderlijke meldingen van `script ran too long`. Maak bij een nieuwe overschrijding zichtbaar welke stap liep, zoals uitlezen, indelen of vakjes bijwerken. Vermijd logging per frame of per vakje.
+- [ ] **Ontbrekende oranje rand (#35).** Laat op verzoek voor één aangewezen item zien welke informatie WoW geeft, of de quest actief of ingeleverd is, welke status CarefreeBag kiest en waarom de rand wel of niet verschijnt. Onderscheid een ontbrekende quest-ID, een mislukte API-aanroep, een bewuste keuze van de speler en een weergavefout. Houd de huidige bescherming bij twijfel in stand.
+- [ ] **Proef en controle.** Simuleer een geblokkeerde rechtsklik, een onbekende actie, herhaalde fouten, een voltooide quest en een onbekend questitem. Controleer dat normale acties het log niet vullen, dat weigeren van statistieken blijft werken en dat het rapport geen namen, adressen, inventarislijsten of onbewerkte logregels bevat.
+
+### Feedback vanuit het spel
 
 **Huidige situatie** · Lokaal bewaart CarefreeBag 300 logregels, 200 belangrijke gebeurtenissen en de laatste fout. Daar kunnen karakternamen en itemgegevens in staan. Bij toestemming voor statistieken deelt de addon onder andere versie, taal, gebruikstellers, instellingen en maximaal vijf veelvoorkomende foutteksten per pakket via een gedeeld kanaal. Questitem-ID’s hebben een eigen vinkje. Controleer eerst of foutteksten verder gefilterd moeten worden. Voorstel voor een eerste proef is een kopieerbaar bericht met een apart, vooraf zichtbaar technisch overzicht.
 
