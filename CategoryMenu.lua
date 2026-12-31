@@ -57,10 +57,14 @@ function ns.CategoryMenu(anchor, sec)
 			local ch = ns.CS()
 			ch.hiddenGroups = ch.hiddenGroups or {}
 			ch.hiddenGroups[key] = true
+			ns.Print((sec.dropName or sec.title) .. " — " .. T("Right-click the eye at the top of the bag to restore the group."))
 			ns.Log("category hidden: " .. key)
 			ns.CloseCategory()
 			ns.Refresh()
 		end }
+		local onBar = ns.OnQuickBar(key)
+		list[#list + 1] = { text = onBar and T("Move back to bag") or T("Move to quick bar"),
+			fn = function() ns.MoveCategory(key, not onBar) end }
 	end
 	list[#list + 1] = { divider = true, text = T("Options"), fn = ns.OpenConfig }
 	ns.ChoiceMenu(anchor, sec.title, list)

@@ -31,7 +31,7 @@ bank.set()
 check(bank.get(), "bank weer aan")
 CarefreeBagDB.chars["Thrall Stormrage-"] = { snap = { name = "Thrall Stormrage" } }
 menu("mats")
-check(#MENU == 3 and MENU[2].text == "Hide group", "geen post of icoonkeuze via rechtsklik")
+check(#MENU == 4 and MENU[2].text == "Hide group" and MENU[3].text == "Move to quick bar", "verbergen en snelbalk apart")
 local function header(key)
   for _, h in ipairs(ALLFRAMES) do if h.sort and h.key == key and h:IsShown() then return h end end
 end

@@ -1,7 +1,58 @@
--- Ingeklapte groepen in de bestaande voetregel, in dezelfde volgorde als in de tas.
+-- Snelbalk in de bestaande voetregel. Bewaar de volgorde apart van de tas.
 local _, ns = ...
 local buttons = {}
 local T = ns.T
+local drag
+
+function ns.OnQuickBar(key)
+	local ch = ns.CS()
+	return (ch.collapsed and ch.collapsed[key]) or (key == "keys" and not ch.keysExpanded)
+end
+
+-- Zonder eigen volgorde blijft de oude indeling intact, inclusief de sleutelring.
+function ns.QuickOrder()
+	local ch, order, seen = ns.CS(), {}, {}
+	local function add(key)
+		if not seen[key] and ns.OnQuickBar(key) and (ns.FIXED[key] or ns.CatByKey(key)) then
+			order[#order + 1], seen[key] = key, true
+		end
+	end
+	for _, key in ipairs(ch.quickOrder or {}) do add(key) end
+	if ch.order[#ch.order] == "keys" then add("keys") end
+	for _, key in ipairs(ch.order) do add(key) end
+	return order
+end
+
+local function InsertAt(list, key, before)
+	if key == before then return end
+	for i, k in ipairs(list) do
+		if k == key then table.remove(list, i); break end
+	end
+	for i, k in ipairs(list) do
+		if k == before then table.insert(list, i, key); return end
+	end
+	list[#list + 1] = key
+end
+
+function ns.MoveCategory(key, toBar, before, placed)
+	local ch = ns.CS()
+	ns.CloseCategory()
+	ns.Log("category " .. key .. (toBar and " to quick bar" or " to bag") .. (before and " before " .. before or ""))
+	ch.quickOrder = ns.QuickOrder()
+	if toBar then
+		InsertAt(ch.quickOrder, key, before)
+		ch.collapsed[key] = true
+		ns.main.toQuickBar = true
+	else
+		ch.collapsed[key] = nil
+		if key == "keys" then ch.keysExpanded = true end
+		ch.quickOrder = ns.QuickOrder()
+		if placed then InsertAt(ch.order, key, before) end
+		ns.main.expanding = key
+	end
+	ns.Refresh()
+	ns.RefreshConfig()
+end
 
 -- Een eigen laag boven de scrollinhoud. De ankers volgen de venstergrootte
 -- vanzelf, ook als het geld of de vulbalk een rij opschuift.
@@ -31,6 +82,7 @@ function ns.BuildCategoryFooter(main)
 end
 
 local function LeaveTarget(b)
+	b:SetScript("OnUpdate", nil)
 	if not b.targetName then return end
 	b.targetName = nil
 	if GameTooltip:IsOwned(b) then GameTooltip:Hide() end
@@ -43,9 +95,9 @@ function ns.ClearCategoryTargets()
 end
 
 local function EnterButton(b)
-	if not b.entry then return end
+	if not b.entry or drag then return end
 	if not CursorHasItem() then
-		if b.entry.dropOnly then return end
+		if b.entry.dropOnly or ns.CategoryPinned() then return end
 		if #b.entry.cells > 0 then ns.ShowCategory(b); return end
 		b.targetName = b.entry.title
 		GameTooltip:SetOwner(b, "ANCHOR_TOP")
@@ -55,18 +107,175 @@ local function EnterButton(b)
 		return
 	end
 	if not b.entry.sec.plus then return end
-	ns.CloseCategory()
+	if not ns.CategoryPinned() then ns.CloseCategory() end
 	b:SetAlpha(1)
 	b.match:Show()
 	b.targetName = b.entry.sec.dropName or b.entry.title
 	GameTooltip:SetOwner(b, "ANCHOR_TOP")
 	GameTooltip:AddLine(b.targetName, 1, 0.82, 0)
 	GameTooltip:Show()
+	if not b.entry.dropOnly and #b.entry.cells > 0 and not ns.CategoryPinned() then
+		local age, key = 0, b.entry.sec.key
+		b:SetScript("OnUpdate", function(self, elapsed)
+			age = age + elapsed
+			if not CursorHasItem() or not self.entry or self.entry.sec.key ~= key then LeaveTarget(self)
+			elseif age >= 0.6 then
+				self:SetScript("OnUpdate", nil)
+				if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+				ns.ShowCategory(self, true)
+			end
+		end)
+	end
+end
+
+-- Kies de rij die het dichtst bij de muis ligt. De balk groeit naar boven.
+local function BarPosition(x, y)
+	local nearest, distance
+	for _, b in ipairs(buttons) do
+		if b.entry and not b.entry.dropOnly then
+			local _, cy = b:GetCenter()
+			local d = math.abs(y - cy)
+			if not distance or d < distance then nearest, distance = cy, d end
+		end
+	end
+	local last
+	for i, b in ipairs(buttons) do
+		if b.entry and not b.entry.dropOnly then
+			local cx, cy = b:GetCenter()
+			if cy == nearest then
+				if x < cx then return b.entry.sec.key, b, "LEFT" end
+				last = i
+			end
+		end
+	end
+	if last then
+		local nextButton = buttons[last + 1]
+		return nextButton and nextButton.entry and nextButton.entry.sec.key, buttons[last], "RIGHT"
+	end
+end
+
+local function DragGuide(main)
+	local guide = CreateFrame("Frame", nil, main)
+	guide:SetFrameStrata("DIALOG")
+	guide:EnableMouse(false)
+	guide.line = guide:CreateTexture(nil, "OVERLAY")
+	guide.line:SetColorTexture(1, 0.78, 0.14, 1)
+	guide.label = guide:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	guide.label:SetPoint("LEFT", 5, 0)
+	guide.label:SetPoint("RIGHT", -5, 0)
+	guide.label:SetWordWrap(false)
+	guide.bg = guide:CreateTexture(nil, "BACKGROUND")
+	guide.bg:SetAllPoints()
+	guide.bg:SetColorTexture(0.15, 0.10, 0.02, 0.96)
+	guide:Hide()
+	return guide
+end
+
+local function UpdateDrag(guide, elapsed)
+	local m, sections = ns.main, ns.DragSections()
+	if not sections or GetCursorInfo() then ns.EndCategoryDrag(false); return end
+	local x, y = GetCursorPosition()
+	local scale = m:GetEffectiveScale()
+	x, y = x / scale, y / scale
+	local scroll = m.scroll
+	local overBar = m.footer:IsMouseOver()
+	local overBag = scroll:IsMouseOver() or (#sections == 0 and m:IsMouseOver() and not overBar)
+	drag.valid, drag.toBar, drag.before = overBar or overBag, overBar, nil
+	guide:ClearAllPoints()
+	guide.line:ClearAllPoints()
+	guide:SetAlpha(drag.valid and 1 or 0)
+	guide.label:SetShown(not overBar)
+	guide.bg:SetShown(not overBar)
+	if not overBag or overBar then ns.CategoryGap(nil) end
+	if overBar then
+		local before, b, side = BarPosition(x, y)
+		drag.before = before
+		guide:SetSize(3, b and b:GetHeight() or ns.TILE)
+		guide:SetPoint("CENTER", b or m.footer, side or "LEFT", side == "RIGHT" and 2 or -2, 0)
+		guide.line:SetAllPoints()
+	elseif overBag then
+		local top = scroll:GetTop()
+		local delta = top - y
+		local offset = scroll:GetVerticalScroll() or 0
+		if elapsed and scroll:GetHeight() > 48 then
+			local speed = delta < 12 and -180 or delta > scroll:GetHeight() - 12 and 180 or 0
+			if speed ~= 0 then
+				ns.SetBagOffset(m, offset + speed * elapsed)
+				offset = scroll:GetVerticalScroll() or 0
+			end
+		end
+		-- Reken met de oorspronkelijke hoogtes, zodat het gat zelf geen nieuwe plek kiest.
+		local pos, index = 5, 1
+		for i, f in ipairs(sections) do
+			local height = f.header.groupHeight + 6
+			if delta + offset < pos + height / 2 then break end
+			pos, index = pos + height, i + 1
+		end
+		drag.before = sections[index] and sections[index].sec.key
+		ns.CategoryGap(index)
+		local view = scroll:GetHeight()
+		local location = math.min(pos - (scroll:GetVerticalScroll() or 0), view - 24)
+		guide:SetSize(scroll:GetWidth(), 23)
+		guide:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, -math.max(#sections == 0 and -24 or 0, location))
+		guide.line:SetPoint("TOPLEFT")
+		guide.line:SetPoint("TOPRIGHT")
+		guide.line:SetHeight(2)
+	end
+end
+
+function ns.StartCategoryDrag(source, sec)
+	if drag or GetCursorInfo() or not ns.DragSections() then return end
+	local m = ns.main
+	ns.CloseCategory()
+	ns.ClearCategoryTargets()
+	m.dragGuide = m.dragGuide or DragGuide(m)
+	drag = { key = sec.key, source = source }
+	source:SetAlpha(0.45)
+	local guide = m.dragGuide
+	guide.label:SetText(sec.title)
+	guide:SetScript("OnUpdate", UpdateDrag)
+	guide:Show()
+	if not buttons[1] or not buttons[1].entry then
+		m.footer.placeholder = m.footer.placeholder or m.footer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		local label = m.footer.placeholder
+		label:SetPoint("CENTER")
+		label:SetText(T("Move to quick bar"))
+		label:Show()
+		m.freeBar:Hide()
+		m.moneyAnchor:Hide()
+		m.reagentBar:Hide()
+	end
+end
+
+function ns.EndCategoryDrag(commit)
+	if not drag then return end
+	local m, d = ns.main, drag
+	if commit then UpdateDrag(m.dragGuide) end
+	if not drag then return end
+	drag = nil
+	m.dragGuide:SetScript("OnUpdate", nil)
+	m.dragGuide:Hide()
+	d.source:SetAlpha(d.source.normalAlpha or 1)
+	ns.CategoryGap(nil)
+	if m.footer.placeholder and m.footer.placeholder:IsShown() then
+		m.footer.placeholder:Hide()
+		m.freeBar:Show()
+		m.moneyAnchor:Show()
+		ns.Refresh()
+	end
+	if commit and d.valid and d.before ~= d.key then
+		ns.MoveCategory(d.key, d.toBar, d.before, true)
+	end
 end
 
 local function NewButton(i)
 	local b = CreateFrame("Button", "CarefreeBagCategory" .. i, ns.main.footer)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	b:RegisterForDrag("LeftButton")
+	b:SetScript("OnDragStart", function(self)
+		if self.entry and not self.entry.dropOnly then ns.StartCategoryDrag(self, self.entry.sec) end
+	end)
+	b:SetScript("OnDragStop", function() ns.EndCategoryDrag(true) end)
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.border = b:CreateTexture(nil, "OVERLAY")
@@ -93,16 +302,13 @@ local function NewButton(i)
 	b:SetScript("OnClick", function(self, button)
 		if CursorHasItem() then drop(self); return end
 		if not self.entry or self.entry.dropOnly then return end
-		ns.CloseCategory()
 		local sec = self.entry.sec
 		if button == "RightButton" then
+			ns.CloseCategory()
 			ns.CategoryMenu(self, sec)
 		else
 			LeaveTarget(self)
-			ns.main.expanding = sec.key
-			ns.CS().collapsed[sec.key] = nil
-			if sec.key == "keys" then ns.CS().keysExpanded = true end
-			ns.Refresh()
+			ns.ToggleCategory(self)
 		end
 	end)
 	return b
@@ -192,7 +398,8 @@ local function PlaceButtons(entries, width, size)
 	end
 	for i, f in ipairs(entries) do
 		local b = buttons[i] or NewButton(i)
-		LeaveTarget(b)
+		local hovering = b.targetName and b.entry and b.entry.sec.key == f.sec.key and CursorHasItem() and b:IsMouseOver()
+		if not hovering then LeaveTarget(b) end
 		buttons[i], b.entry = b, f
 		local w, h = size, size
 		if f.sec.key == "keys" then w, h = kw, kh end
@@ -215,7 +422,10 @@ local function PlaceButtons(entries, width, size)
 		b.match:SetShown(match)
 		b:SetAlpha(b.normalAlpha)
 		b:Show()
-		if CursorHasItem() and b:IsMouseOver() and f.sec.plus then
+		if hovering then
+			b.match:Show()
+			b:SetAlpha(1)
+		elseif CursorHasItem() and b:IsMouseOver() and f.sec.plus then
 			EnterButton(b)
 		else
 			LeaveTarget(b)

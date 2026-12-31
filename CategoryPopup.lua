@@ -16,7 +16,8 @@ end
 function ns.CloseCategory()
 	if popup and popup.anchor then
 		local start = debugprofilestop and debugprofilestop()
-		popup.anchor = nil
+		popup.anchor.match:SetShown(popup.anchor.searchMatch or popup.anchor.targetName ~= nil)
+		popup.anchor, popup.pinned, popup.preview = nil, nil, nil
 		popup:Hide()
 		ns.ReleasePopupItems()
 		Timing("close", start, popup.slotCount)
@@ -25,11 +26,23 @@ end
 
 -- Meteen sluiten bij het verlaten, ook als het laatste vakje de muis had.
 -- OnUpdate vangt overgangen tussen kinderen op waarvoor geen OnLeave komt.
+function ns.CategoryPinned()
+	return popup and popup.pinned
+end
+
 function ns.CheckCategoryHover()
-	if popup and popup.anchor and not popup.anchor:IsMouseOver() and not popup:IsMouseOver() then
+	if popup and popup.anchor and not popup.pinned and not popup.anchor:IsMouseOver() and not popup:IsMouseOver() then
 		ns.CloseCategory()
 	end
 end
+
+-- Ook een klik op een echt item valt binnen het venster. Laat de klik zelf
+-- gewoon door naar WoW, ook als hij buiten het venster valt.
+ns.OnEvent("GLOBAL_MOUSE_DOWN", "quick bar", function()
+	if ns.CategoryPinned() and not popup:IsMouseOver() and not popup.anchor:IsMouseOver() then
+		ns.CloseCategory()
+	end
+end)
 
 local function NewPopup()
 	local p = ns.NewMenu("CarefreeBagCategoryPopup", ns.main)
@@ -39,6 +52,9 @@ local function NewPopup()
 	p.title:SetPoint("TOPLEFT", 9, -8)
 	p.title:SetPoint("TOPRIGHT", -9, -8)
 	p.title:SetWordWrap(false)
+	p.empty = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	p.empty:SetPoint("CENTER")
+	p.empty:SetText(ns.T("Empty"))
 	p.hint = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	p.hint:SetPoint("BOTTOM", 0, 7)
 	p.hint:SetTextColor(0.7, 0.85, 1)
@@ -49,6 +65,18 @@ local function NewPopup()
 	p.content = CreateFrame("Frame", nil, p.scroll)
 	p.scroll:SetScrollChild(p.content)
 	ns.EnableBagScroll(p.scroll, p)
+	-- Tijdens een sleepvoorbeeld is de hele inhoud één doel, ook boven een vakje.
+	p.drop = CreateFrame("Button", nil, p)
+	p.drop:SetAllPoints()
+	p.drop:SetFrameLevel(p:GetFrameLevel() + 30)
+	local function drop()
+		if not p.preview or not p.anchor then return end
+		local key = p.key
+		ns.CloseCategory()
+		ns.DropOn(key)
+	end
+	p.drop:SetScript("OnReceiveDrag", drop)
+	p.drop:SetScript("OnClick", drop)
 	p:SetScript("OnLeave", ns.CheckCategoryHover)
 	p:SetScript("OnUpdate", ns.CheckCategoryHover)
 	ns.main:HookScript("OnHide", ns.CloseCategory)
@@ -67,6 +95,9 @@ local function Render(anchor)
 	if same then ns.ReleasePopupItems() else ns.CloseCategory() end
 	p.anchor, p.key = anchor, f.sec.key
 	p.slotCount = #f.cells
+	p.empty:SetShown(p.slotCount == 0)
+	p.drop:SetShown(p.preview == true)
+	if p.pinned then anchor.match:Show() end
 	p.title:SetText(f.title)
 	local step = ns.TILE + ns.GAP
 	local screen = (UIParent:GetHeight() or 768) * UIParent:GetEffectiveScale() / p:GetEffectiveScale()
@@ -97,19 +128,34 @@ local function Render(anchor)
 	p:Show()
 end
 
-function ns.ShowCategory(anchor)
-	if CursorHasItem() or not anchor.entry or anchor.entry.dropOnly then return end
+function ns.ShowCategory(anchor, preview)
+	if ns.CategoryPinned() or (CursorHasItem() and not preview) or not anchor.entry or anchor.entry.dropOnly then return end
 	if popup and popup.anchor == anchor and popup.key == anchor.entry.sec.key then return end
 	local start = debugprofilestop and debugprofilestop()
 	ns.CategoryPopupContent()
+	ns.CloseCategory()
+	popup.preview = preview
 	Render(anchor)
 	Timing("open", start, popup.slotCount)
+end
+
+function ns.ToggleCategory(anchor)
+	local close = ns.CategoryPinned() and popup.anchor == anchor
+	if ns.CategoryPinned() then ns.CloseCategory() end
+	if close then return end
+	ns.ShowCategory(anchor)
+	if popup and popup.anchor == anchor then
+		popup.pinned = true
+		ns.Log("category pinned: " .. popup.key)
+		anchor.match:Show()
+	end
 end
 
 function ns.RefreshCategory()
 	if not popup or not popup.anchor then return end
 	local b = popup.anchor
-	if not CursorHasItem() and b.entry and #b.entry.cells > 0 and not b.entry.dropOnly and b.entry.sec.key == popup.key then
+	if (popup.pinned or popup.preview or not CursorHasItem()) and b.entry and (#b.entry.cells > 0 or popup.pinned)
+		and not b.entry.dropOnly and b.entry.sec.key == popup.key then
 		Render(b)
 	else
 		ns.CloseCategory()

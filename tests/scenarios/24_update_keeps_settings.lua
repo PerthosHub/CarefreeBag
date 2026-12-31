@@ -35,6 +35,7 @@ local function SAVED()
           materialRole = "bank", professions = { [186] = "mail", [393] = true } }, { key = "tobank", name = "To Bank" } },
         materialIntroDone = true, materialLater = { [333] = true, [393] = 1900000000 }, uncategorized = { [164] = true }, skipProfession = { [197] = true },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
+        folded = { craft = true, tobank = true }, quickOrder = { "craft" },
         bankAutoOff = true, bagBarMode = "backpack", bagsOnOpen = { backpack = false, recent = true },
         categoryIcons = { grey = 12345 }, keysExpanded = true, hiddenGroups = { drinks = true, tobank = true },
         questLinks = { [5085] = { [12813] = true } },
@@ -80,6 +81,8 @@ local function KeptAll(NS, label)
   check(ch.bankAutoOff == true and NS.BankAuto() == false, label .. ": To Bank 'Move automatically' uit blijft uit")
   check(db.fixedOn.toBank == false, label .. ": vaste groep To Bank staat uit (nieuw, standaard uit)")
   check(ch.order[1] == "drinks" and ch.collapsed.craft, label .. ": volgorde en ingeklapt blijven")
+  check(ch.folded.craft and ch.quickOrder[1] == "craft" and not db.chars[ALT].quickOrder and not db.chars[ALT].folded,
+    label .. ": snelbalk en ingeklapte groepen blijven per personage bewaard")
   check(ch.hiddenGroups.drinks and not db.chars[ALT].hiddenGroups, label .. ": verborgen groepen per karakter bewaard")
   check(ch.hidden[1234] and ch.keep[4599] and ch.panelSide == "left", label .. ": verborgen/bewaard/paneelkant blijven")
   check(ch.hideBagSlots == true and not asked("CAREFREEBAG_BAGBAR"), label .. ": tassenbalk-vraag niet opnieuw")
@@ -192,6 +195,7 @@ check(ch.assign[118] == "toBank" and ch.assign[2589] == "drinks", "maker: items 
 check(ch.order[3] == "toBank" and ch.order[1] == "drinks", "maker: zelfde plek in de volgorde")
 check(ch.keepGroups.toBank and ch.keepGroups.tobank == nil, "maker: 'Always keep' gaat mee")
 check(ch.hiddenGroups.toBank and not ch.hiddenGroups.tobank, "maker: verborgen To Bank blijft verborgen")
+check(ch.folded.toBank and not ch.folded.tobank, "maker: ingeklapte To Bank blijft ingeklapt")
 check(CarefreeBagDB.fixedOn.toBank == true and ch.bankAutoOff == true, "maker: vaste groep aan, eigen schakelaar blijft")
 check(NS.SectionOf({ itemID = 118, classID = 0, subclassID = 1, quality = 1 }) == "toBank", "maker: potion staat in To Bank")
 check(table.concat(CarefreeBagDB.events or {}, "\n"):find("is now the fixed group To Bank (1 items)", 1, true), "maker: omzetting staat in de events")

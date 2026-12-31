@@ -3,7 +3,7 @@
 -- Gedeelde namen staan in de addon-tabel `ns` (zie CLAUDE.md).
 local ADDON, ns = ...
 
-ns.VERSION = "1.29.0"
+ns.VERSION = "1.30.0"
 do -- versie uit de .toc (bij een release vult de packager die in vanuit de git-tag)
 	local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	local v = get and get(ADDON, "Version")
@@ -442,6 +442,7 @@ function ns.CharEntry()
 			ch.snap, ch.legacy, ch.lastName = nil, nil, nil
 			if owner and owner ~= full then
 				ch.cats, ch.order, ch.sort, ch.collapsed, ch.hiddenGroups = nil, nil, nil, nil, nil
+				ch.folded, ch.quickOrder, ch.keysExpanded = nil, nil, nil
 			end
 			ns.DB.chars[key] = ch
 			old.snap, old.legacy = nil, true -- oude sleutel: niet meer tonen als karakter
@@ -502,7 +503,8 @@ function ns.ToBankUpgrade(ch)
 		if k == "tobank" then ch.assign[id] = "toBank"; n = n + 1 end
 	end
 	for i, k in ipairs(ch.order or {}) do if k == "tobank" then ch.order[i] = "toBank" end end
-	for _, f in ipairs({ "keepGroups", "sort", "collapsed", "hiddenGroups" }) do
+	for i, k in ipairs(ch.quickOrder or {}) do if k == "tobank" then ch.quickOrder[i] = "toBank" end end
+	for _, f in ipairs({ "keepGroups", "sort", "collapsed", "folded", "hiddenGroups" }) do
 		if ch[f] and ch[f].tobank ~= nil then ch[f].toBank, ch[f].tobank = ch[f].tobank, nil end
 	end
 	ns.DB.fixedOn.toBank = true

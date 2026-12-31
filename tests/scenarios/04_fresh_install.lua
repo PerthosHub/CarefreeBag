@@ -93,10 +93,10 @@ hdr.sort:Fire("OnClick"); RunTimers(); CarefreeBagMenuCatcher:Fire("OnClick"); R
 check(not CarefreeBagSortMenu:IsShown() and not CarefreeBagMenuCatcher:IsShown(), "klik ernaast sluit de lijst")
 -- inklappen
 hdr.toggle:Fire("OnClick"); RunTimers()
-check(CFC().collapsed.prof and not names():find("Peacebloom"), "Professions ingeklapt: " .. names())
+check(CFC().folded.prof and not names():find("Peacebloom"), "Professions ingeklapt: " .. names())
 hdr = nil; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then hdr = f end end
-check(not hdr and CarefreeBagCategory2.count.text == 2, "kop vervangen door icoon met twee vakjes")
-CarefreeBagCategory2:Fire("OnClick", "LeftButton"); RunTimers()
+check(hdr and hdr.toggle:IsShown() and not CFC().collapsed.prof, "ingeklapte kop met plus blijft in de tas")
+hdr.toggle:Fire("OnClick"); RunTimers()
 check(names():find("Peacebloom"), "weer uitgeklapt")
 -- auto mail in de kop
 CFC().cats[3].mailTo = "Bankie Alt"; CFC().cats[3].mailMode = "send"; E("BAG_UPDATE_DELAYED")

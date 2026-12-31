@@ -57,7 +57,8 @@ h:Fire("OnLeave")
 h:Fire("OnMouseUp", "RightButton")
 local menu = MENU
 check(menu[1].text == "Professions" and menu[2].text == "Hide group", "rechtsklik op de titel opent groepsopties")
-h.toggle:Fire("OnClick"); RunTimers()
+check(menu[3].text == "Move to quick bar", "menu biedt snelbalk")
+menu[3].fn(); RunTimers()
 local icon = CarefreeBagCategory2
 icon:Fire("OnEnter")
 check(CarefreeBagCategoryPopup:IsShown() and CarefreeBagCategoryPopup.hint.text == "Right-click the icon for options.", "uitleg bij de inhoud van het icoon")
@@ -70,8 +71,8 @@ end
 check(not MENU and ns.lastClick.id == 2589, "rechtsklik op een item opent geen groepsmenu")
 icon:Fire("OnClick", "RightButton")
 check(MENU and #MENU == #menu and not CarefreeBagCategoryPopup:IsShown(), "rechtsklik op icoon sluit inhoud en opent menu")
-for i, option in ipairs(menu) do check(MENU[i].text == option.text, "zelfde menukeuze " .. i) end
-icon:Fire("OnClick", "LeftButton"); RunTimers()
+for i, option in ipairs(menu) do check(MENU[i].text == (i == 3 and "Move back to bag" or option.text), "menukeuze " .. i) end
+MENU[3].fn(); RunTimers()
 pick(2589); ClearCursor(); event("CURSOR_CHANGED")
 check(hints() == 0 and not ch.assign[2589], "annuleren leert niets")
 CURSOR = { itemID = 7001, count = 1, outside = true }; event("CURSOR_CHANGED")

@@ -3,6 +3,7 @@
 Verhuisd uit `CLAUDE.md` (2026-11-30) om tokens te sparen. Nieuwste bovenaan. Alleen lezen als het nodig is.
 
 ## Versies
+- **1.29.0** Gouden sleepdoel over de hele andere groep, lege iconen gedimd, bediening bij aanwijzen en minder volledige tasupdates. Geld op 85,5%, schaduw boven de voetregel en sluitkruisje hoger. 64 lokale testruns met 2.190 controles geslaagd.
 - **1.28.0** Lege groepen behouden hun stand. Verbergen via rechtsklik, herstellen via rechtsklik op het oog. De veer opent de icoonkiezer. Sorteren en mail gaan via de groepsregel. De buidel met gouden C staat in media/CFB.tga. Questdetails per gekozen quest. De voorbeeldvragen zijn verwijderd.
 - **1.27.0** Bank en alts met karakterkeuze, inklapbare groepen, bezettingsbalk en goud per karakter bij aanwijzen. De bank deelt items uit actiegroepen en BoE opnieuw in zonder tasregels te wijzigen. Zoeken dimt ook de plusvakjes. De tas is aan de categorietitels te verslepen. Het bankbezoek onderbreekt beroepsvragen zonder een antwoord op te slaan. Tests 7, 13 en 52.
 - **1.26.0 (2026-12-29)** Stap 1c. Vier vragen naast de tas voor beroepen, overige materialen en onbruikbare groene BoE’s. De speler kiest een groep, AH, post, Other of uitstel per karakter. Eigen indeling en bestaande postregels gaan voor. Een beroepsgroep neemt geen automatische post over. De speler kan daarna de poststand voor de hele groep kiezen. Suggesties voor alts en WoW-vrienden, voorbeeld van de poststand. Bij ontbrekende realm is een unieke volledige naam nodig. Testmodus via `/cfb test`. Tests 24 en 51–53.

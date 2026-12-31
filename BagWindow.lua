@@ -676,9 +676,19 @@ local function DragBags(frame)
 	frame:SetScript("OnDragStop", function() ns.main:StopMovingOrSizing(); ns.SavePos() end)
 end
 
+-- De oude 'collapsed' is de balk onderaan. Inklappen in de tas staat daar los van.
+local function SetFolded(key, folded)
+	local ch = CS()
+	ch.folded = ch.folded or {}
+	ch.folded[key] = folded or nil
+	ns.Log("category " .. key .. (folded and " folded" or " expanded"))
+	ns.main.foldChanged = true
+	ns.Refresh()
+end
+
 local hoveredHeader
 local function HeaderButtons(h, hover)
-	h.toggle:SetShown(hover and not showHidden)
+	h.toggle:SetShown((hover or h.folded) and not showHidden and not h.dragging and not h.temporary)
 	h.mail:SetShown(hover and h.mailMode ~= nil)
 	h.mail.auto:SetShown(hover and h.mailMode == "send")
 	h.sort:SetShown(hover and h.key ~= "hidden" and h.key ~= "keys" or false)
@@ -716,7 +726,12 @@ local function GetHeader()
 		h.area:EnableMouse(false)
 		h.area:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 3)
 		h.area:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 3)
-		DragBags(h)
+		h:EnableMouse(true)
+		h:RegisterForDrag("LeftButton")
+		h:SetScript("OnDragStart", function()
+			if not showHidden then ns.StartCategoryDrag(h, h.sec) end
+		end)
+		h:SetScript("OnDragStop", function() ns.EndCategoryDrag(true) end)
 		h.iconButton = CreateFrame("Button", nil, h)
 		h.iconButton:SetSize(15, 15)
 		h.iconButton:SetPoint("LEFT", h, "LEFT", 18, 0)
@@ -731,6 +746,9 @@ local function GetHeader()
 		end)
 		h.iconButton:SetScript("OnLeave", function() h.edit:Hide() end)
 		h.iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		h.iconButton:RegisterForDrag("LeftButton")
+		h.iconButton:SetScript("OnDragStart", h:GetScript("OnDragStart"))
+		h.iconButton:SetScript("OnDragStop", h:GetScript("OnDragStop"))
 		h.iconButton:SetScript("OnClick", function(self, button)
 			if CursorHasItem() then
 				if h.sec.plus then ns.DropOn(h.key) end
@@ -745,15 +763,11 @@ local function GetHeader()
 			if button == "RightButton" and self.sec then ns.CategoryMenu(self, self.sec) end
 			if button == "LeftButton" and CursorHasItem() and self.sec.plus then ns.DropOn(self.key) end
 		end)
-		-- Het minnetje verplaatst de groep naar de voetregel.
+		-- De kop blijft in de tas staan.
 		h.toggle = RedButton(h, nil, 15, "128-redbutton-minus", "Interface\\Buttons\\UI-MinusButton-Up")
 		h.toggle:SetPoint("LEFT", h, "LEFT", 0, 0)
 		h.toggle:SetScript("OnClick", function()
-			if not h.key then return end
-			CS().collapsed = CS().collapsed or {}
-			CS().collapsed[h.key] = true
-			ns.main.collapsing = true
-			ns.Refresh()
+			if h.key and not GetCursorInfo() then SetFolded(h.key, not CS().folded[h.key]) end
 		end)
 		h.fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		h.fs:SetPoint("LEFT", h.iconButton, "RIGHT", 3, 0)
@@ -867,6 +881,14 @@ local function GroupBorder(parent)
 	return edge
 end
 
+local pendingDrop
+local function StopOpening(t)
+	if pendingDrop and (not t or t == pendingDrop) then
+		pendingDrop:SetScript("OnUpdate", nil)
+		pendingDrop = nil
+	end
+end
+
 local function NewDropArea(h)
 	local t = CreateFrame("Button", nil, ns.main.content)
 	t:RegisterForClicks("LeftButtonUp")
@@ -879,11 +901,30 @@ local function NewDropArea(h)
 	t.edge = GroupBorder(t)
 	t.edge:SetPoint("TOPLEFT", -1, 3)
 	t.edge:SetPoint("BOTTOMRIGHT", 1, 1)
-	local function drop(self) ns.DropOn(self.section) end
+	local function drop(self)
+		StopOpening()
+		ns.DropOn(self.section)
+	end
 	t:SetScript("OnReceiveDrag", drop)
 	t:SetScript("OnClick", drop)
 	t:SetScript("OnEnter", function(self)
 		if not CursorHasItem() then return end
+		StopOpening()
+		if h.folded then
+			local key, id, age = self.section, CursorItemID(), 0
+			pendingDrop = self
+			self:SetScript("OnUpdate", function(target, elapsed)
+				if not id or CursorItemID() ~= id or not h.folded or h.key ~= key then
+					StopOpening(target)
+					return
+				end
+				age = age + elapsed
+				if age >= 0.6 then
+					StopOpening(target)
+					SetFolded(key, false)
+				end
+			end)
+		end
 		self.edge:Show()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.tipTitle)
@@ -891,6 +932,7 @@ local function NewDropArea(h)
 		GameTooltip:Show()
 	end)
 	local function leave(self)
+		StopOpening(self)
 		self.edge:Hide()
 		if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
 	end
@@ -1305,38 +1347,59 @@ local function FrozenCells(sec, s, groups)
 	return cells
 end
 
--- Stap 3: alleen echte vakjes tellen. Zoeken dimt items, maar verandert de indeling niet.
+-- Zoekresultaten openen tijdelijk. De opgeslagen volgorde en stand blijven intact.
 -- SectionList blijft volledig voor de opties en voor het slepen.
 local function BuildSections(bySection)
 	local full, collapsed, targets = {}, {}, {}
 	local ch = CS()
 	ch.collapsed = ch.collapsed or {}
-	for _, sec in ipairs(ns.SectionList()) do
+	ch.folded = ch.folded or {}
+	local sections, byKey = ns.SectionList(), {}
+	local searching = ns.searchText ~= "" and not showHidden
+	if searching and bySection.hidden then
+		table.insert(sections, 1, { key = "hidden", title = T("Hidden"), fixed = true })
+	end
+	for _, sec in ipairs(sections) do
 		local s = bySection[sec.key]
 		local groups = s and s.groups or {}
 		SortGroups(sec, groups)
 		local cells = FrozenCells(sec, s, groups)
-		if ch.hiddenGroups and ch.hiddenGroups[sec.key] then
+		local hidden = (sec.key == "hidden" and not showHidden) or (ch.hiddenGroups and ch.hiddenGroups[sec.key])
+		local onBar = not showHidden and not hidden and ns.OnQuickBar(sec.key)
+		local matches = {}
+		if searching then
+			for _, cell in ipairs(cells) do
+				if ns.MatchesBagSearch(cell) then matches[#matches + 1] = cell end
+			end
+		end
+		if onBar then byKey[sec.key] = { sec = sec, cells = cells, title = sec.title } end
+		if #matches > 0 and (hidden or onBar or ch.folded[sec.key]) then
+			full[#full + 1] = { sec = sec, cells = hidden and matches or cells, title = sec.title, temporary = true }
+		elseif hidden then
 			-- Ook een gevulde verborgen groep is uitsluitend een sleepdoel.
 			if sec.plus then
 				targets[#targets + 1] = { sec = sec, cells = cells, title = sec.title, dropOnly = true }
 			end
 		elseif showHidden and #cells == 0 then
 			-- De oogmodus toont alleen items die je kunt verbergen of terughalen.
-		elseif not showHidden and (ch.collapsed[sec.key] or (sec.key == "keys" and not ch.keysExpanded)) then
-			local first = sec.key == "keys" and ch.order[#ch.order] == "keys"
-			table.insert(collapsed, first and 1 or #collapsed + 1, { sec = sec, cells = cells, title = sec.title })
-		else
-			full[#full + 1] = { sec = sec, cells = cells, title = sec.title }
+		elseif not onBar then
+			local folded = not showHidden and ch.folded[sec.key] == true
+			full[#full + 1] = { sec = sec, cells = folded and {} or cells, title = sec.title, folded = folded }
 		end
 	end
-	-- Alleen de weergave verandert. Na neerzetten gelden weer de eigen plek en stand.
+	for _, key in ipairs(ns.QuickOrder()) do
+		if byKey[key] then collapsed[#collapsed + 1] = byKey[key] end
+	end
 	return full, collapsed, targets
 end
 
 -- Kop van een sectie: naam, in-/uitklappen, sorteerknop, post en (Quest) de restjes.
 local function SetupHeader(h, f)
+	if h.key ~= f.sec.key and h.drop then h.drop:Hide() end
 	h.key, h.sec = f.sec.key, f.sec
+	h.folded, h.temporary = f.folded, f.temporary
+	SetRedKit(h.toggle, h.folded and "128-redbutton-plus" or "128-redbutton-minus",
+		h.folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
 	h.icon:SetTexture(ns.CategoryIcon(h.key))
 	h.mailMode = (h.key == "boe" or CatByKey(h.key)) and ns.MailMode(h.key) or nil
 	h.mail:SetAlpha(h.mailMode == "manual" and 0.5 or 1)
@@ -1451,7 +1514,7 @@ local function SetDropAreas(full, id)
 end
 
 -- Stap 4: koppen en vakjes neerzetten. Geeft de hoogte van de inhoud terug.
-local function PlaceSections(full, cols, width, moveOnly)
+local function PlaceSections(full, cols, width, moveOnly, gap)
 	if not moveOnly then
 		lastPopup = nil
 		usedItems, usedHeaders = 0, 0
@@ -1460,7 +1523,8 @@ local function PlaceSections(full, cols, width, moveOnly)
 	local edge = ns.main.content.groupHighlight
 	local highlighted = ns.main.expanding or (edge and edge:IsShown() and edge.key)
 	local y = #full == 0 and -1 or -8
-	for _, f in ipairs(full) do
+	for index, f in ipairs(full) do
+		if index == gap then y = y - 24 end
 		if not moveOnly then
 			f.header = GetHeader()
 			SetupHeader(f.header, f)
@@ -1471,6 +1535,15 @@ local function PlaceSections(full, cols, width, moveOnly)
 		h:SetWidth(width)
 		h.fs:SetWidth(math.min((h.fs.GetUnboundedStringWidth and h.fs:GetUnboundedStringWidth()) or width, width - 54 - (h.mailMode and 25 or 0)))
 		if ns.main.expanding == h.key then nextOffset = math.max(0, -y - 8) end
+		if ns.main.findMatch then
+			for i, cell in ipairs(f.cells) do
+				if ns.MatchesBagSearch(cell) then
+					nextOffset = -y - 8 + math.floor((i - 1) / cols) * (ns.TILE + ns.GAP)
+					ns.main.findMatch = nil
+					break
+				end
+			end
+		end
 		y = y - 18
 		local col
 		col, y = ns.PlaceCategoryItems(ns.main.content, f, cols, y, moveOnly)
@@ -1484,6 +1557,7 @@ local function PlaceSections(full, cols, width, moveOnly)
 		y = y - 6
 	end
 	if highlighted and edge then edge:Hide() end
+	ns.main.findMatch = nil
 	if moveOnly then SetDropAreas(full, CursorItemID()); return -y end
 	mainItems = usedItems
 	for i = usedItems + 1, #itemPool do itemPool[i]:Hide(); itemPool[i].group = nil end
@@ -1606,6 +1680,21 @@ end
 
 -- Tijdens slepen alleen bestaande vakjes verplaatsen bij een ander aantal kolommen.
 local layout = {}
+-- Hergebruik de vakjes tijdens het slepen. Reserveer alleen één kopregel.
+function ns.CategoryGap(index)
+	if layout.gap == index then return end
+	layout.gap = index
+	local m = ns.main
+	PlaceSections(layout.full, layout.cols, m.content:GetWidth(), true, index)
+	local height = layout.contentH + (index and 24 or 0)
+	m.content:SetHeight(height)
+	m.scrollMax = math.max(0, height - m.scroll:GetHeight())
+	ns.SetBagOffset(m, m.scroll:GetVerticalScroll() or 0, true)
+end
+
+function ns.DragSections()
+	if not showHidden and ns.searchText == "" then return layout.full end
+end
 local function ApplyGeometry(requestedCols, requestedH, moveOnly, cursorOnly)
 	-- Breedte = het aantal kolommen uit de opties, maar nooit breder dan je scherm.
 	-- Hoogte: tot 80% van je scherm (of wat je zelf gesleept hebt), daarna scrollen.
@@ -1639,16 +1728,17 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly, cursorOnly)
 	if requestedH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), requestedH)) end
 	local viewH = FitScroll(width, contentH, top, maxView)
 	local newW, newH = width + 2 * ns.PAD, top + viewH + footer + ns.PAD
-	if resize or cursorOnly then
+	if resize or cursorOnly or ns.main.foldChanged then
 		KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight())
-	elseif ns.main.expanding or ns.main.collapsing then
+		if not cursorOnly then ns.main.foldChanged = nil end
+	elseif ns.main.expanding or ns.main.toQuickBar then
 		local p, rel, rp, x, y = ns.main:GetPoint(1)
 		if p and not p:find("BOTTOM") then
 			local dy = (newH - ns.main:GetHeight()) * (p:find("TOP") and 1 or 0.5)
 			ns.main:ClearAllPoints()
 			ns.main:SetPoint(p, rel, rp, x, y + dy)
 		end
-		ns.main.expanding, ns.main.collapsing = nil, nil
+		ns.main.expanding, ns.main.toQuickBar = nil, nil
 	end
 	ns.main:SetSize(newW, newH)
 	if not moveOnly then ns.RefreshCategory() end
@@ -1694,6 +1784,7 @@ local function Layout()
 	if not ns.main or not ns.main:IsShown() then return end
 	if not ns.DB.enabled then ns.main:Hide(); return end
 	if inLayout then return end
+	ns.EndCategoryDrag(false)
 	inLayout = true
 
 	local items, free, total = Scan()
@@ -1818,11 +1909,14 @@ function ns.BuildMain()
 		end
 	end)
 	ns.main:SetScript("OnHide", function()
+		ns.EndCategoryDrag(false)
 		ns.CloseMaterials()
 		showHidden = false
-		ns.main.expanding, ns.main.collapsing = nil, nil
+		StopOpening()
+		ns.main.expanding, ns.main.foldChanged, ns.main.toQuickBar = nil, nil, nil
 		if ns.main.content.groupHighlight then ns.main.content.groupHighlight:Hide() end
 		nextOffset, savedOffset = savedOffset, nil
+		ns.main.searchOffset, ns.main.findMatch = nil, nil
 		ns.ResetOrder() -- volgende keer openen: netjes opnieuw gesorteerd
 		-- Tas dicht: zelf gesplitste stapels mogen weer samen. Staat de mailbox, bank, trade of
 		-- AH nog open, dan blijven ze apart (ook in je tassen) tot je de tas weer opent zonder
@@ -1929,7 +2023,12 @@ function ns.BuildMain()
 		if #t < 2 then t = "" end -- pas zoeken vanaf 2 tekens
 		if t ~= ns.searchText then
 			-- Begin met zoeken: nieuwe items zijn gezien, knipperen stopt.
-			if ns.searchText == "" then ClearNew() end
+			if ns.searchText == "" then
+				ClearNew()
+				ns.main.searchOffset = ns.main.scroll:GetVerticalScroll() or 0
+			end
+			ns.main.findMatch = t ~= ""
+			if t == "" then nextOffset, ns.main.searchOffset = ns.main.searchOffset, nil end
 			ns.searchText = t; ns.Refresh()
 			if ns.OnSearch then ns.OnSearch() elseif ns.ViewRefresh then ns.ViewRefresh() end
 		end
@@ -2022,10 +2121,11 @@ end
 
 -- Ook bij annuleren buiten de tas, zonder wijziging van de inventaris.
 ns.OnEvent("CURSOR_CHANGED", "category targets", function()
-	if CursorHasItem() then ns.CloseCategory() end
+	if not ns.CategoryPinned() then ns.CloseCategory() end
 	if not ns.main or not ns.main:IsShown() or not layout.full or inLayout then return end
 	local id = CursorItemID()
 	if layout.cursor == id then return end
+	StopOpening()
 	layout.cursor, layout.dragging = id, id ~= nil
 	if not id then ns.ClearCategoryTargets() end
 	if #layout.targets > 0 then

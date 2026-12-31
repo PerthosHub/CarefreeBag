@@ -175,6 +175,7 @@ SlashCmdList["CAREFREEBAG"] = function(msg)
 		local ch = CharEntry()
 		if ch then
 			ch.cats, ch.order, ch.sort, ch.collapsed, ch.hiddenGroups = nil, nil, nil, nil, nil
+			ch.folded, ch.quickOrder, ch.keysExpanded = nil, nil, nil
 			ns.catsNamed = nil
 			CharEntry(); ResetOrder(); ns.Refresh(); ns.RefreshConfig()
 			Print(T("Groups of this character reset."))

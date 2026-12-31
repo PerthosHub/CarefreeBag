@@ -259,7 +259,8 @@ C_ActionBar = { ShouldShowKeyring = function() return true end }
 ITEMS[9000] = { name = "Key to Searing Gorge", quality = 1, stack = 1, bind = 1, icon = 10 }
 BAGS[-2] = { n = 6, [1] = { itemID = 9000, count = 1, bound = true } }
 CarefreeBagDB.fixedOn.keys = true; E("BAG_UPDATE_DELAYED"); RunTimers()
-CarefreeBagCategory1:Fire("OnClick", "LeftButton"); RunTimers()
+CarefreeBagCategory1:Fire("OnClick", "RightButton")
+for _, opt in ipairs(MENU) do if opt.text == "Terug naar de tas" then opt.fn(); RunTimers() end end
 local keyHdr; for _, f in ipairs(ALLFRAMES) do if type(f.text)=="string" and H(f.text) == "Sleutels" and f.shown then keyHdr = f end end
 check(keyHdr, "groep Sleutels uit de keyring")
 check(CarefreeBagFrame.freeBar.total == 26, "keyring telt niet mee in vrije vakjes: totaal " .. tostring(CarefreeBagFrame.freeBar.total))
