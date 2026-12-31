@@ -7,13 +7,73 @@ local function Refresh()
 	ns.RefreshConfig()
 end
 
+-- Alleen na bevestiging de andere opdracht en de nieuwe keuze samen wijzigen.
+local function ConfirmSwitch(key, message, apply)
+	local c = ns.CatByKey(key)
+	StaticPopupDialogs["CAREFREEBAG_SWITCH"] = {
+		text = message, button1 = YES, button2 = NO, timeout = 0, whileDead = true, hideOnEscape = true,
+		OnAccept = function()
+			if c and c == ns.CatByKey(key) then apply(); Refresh() end
+		end,
+	}
+	StaticPopup_Show("CAREFREEBAG_SWITCH", c.name)
+end
+
+function ns.WithMailMode(key, mode, apply)
+	local c = ns.CatByKey(key)
+	if c and mode ~= "manual" and ns.BankMode(key) ~= "off" then
+		ConfirmSwitch(key, T("Disable bank transfers for %s and enable mailing?"), function()
+			c.bankMode = nil
+			apply()
+		end)
+	else apply() end
+end
+
+function ns.SetBankMode(key, mode)
+	if key == "toBank" then
+		ns.SetBankAuto(mode == "auto")
+		ns.CS().bankAsk = mode == "ask" or nil
+	else
+		local c = ns.CatByKey(key)
+		if not c then return end
+		if mode ~= "off" and ns.MailMode(key) ~= "manual" then
+			ConfirmSwitch(key, T("Disable automatic mailing for %s and enable bank transfers?"), function()
+				ns.SetMailMode(key, "manual")
+				c.bankMode = mode
+			end)
+			return
+		end
+		c.bankMode = mode ~= "off" and mode or nil
+	end
+	Refresh()
+end
+
+function ns.BankLabel(mode)
+	if mode == "auto" then return T("Move automatically") end
+	return mode == "ask" and T("Ask before transferring") or T("Do nothing")
+end
+
+local function BankChoices(key, list)
+	for _, id in ipairs({"auto", "ask", "off"}) do
+		local mode = id
+		list[#list + 1] = { text = ns.BankLabel(mode),
+			radio = function() return ns.BankMode(key) == mode end,
+			fn = function() ns.SetBankMode(key, mode) end }
+	end
+	return list
+end
+
+function ns.BankMenu(anchor, key)
+	ns.ChoiceMenu(anchor, T("Bank transfer"), BankChoices(key, {}))
+end
+
 local function ModeChoices(key, list)
 	for _, id in ipairs({ "manual", "attach", "send" }) do
 		local mode = id
 		list[#list + 1] = {
 			text = ns.MailModeLabel(key, mode),
 			radio = function() return ns.MailMode(key) == mode end,
-			fn = function() ns.SetMailMode(key, mode); Refresh() end,
+			fn = function() ns.WithMailMode(key, mode, function() ns.SetMailMode(key, mode); Refresh() end) end,
 		}
 	end
 	return list
@@ -48,9 +108,6 @@ function ns.CategoryMenu(anchor, sec)
 		list[#list + 1] = { divider = true, text = T("Sell automatically"),
 			checked = function() return ns.DB.autoSell end,
 			fn = function() ns.DB.autoSell, ns.DB.autoSellAsked = not ns.DB.autoSell, true; Refresh() end }
-	elseif key == "toBank" then
-		list[#list + 1] = { divider = true, text = T("Move automatically"),
-			checked = ns.BankAuto, fn = function() ns.SetBankAuto(not ns.BankAuto()); Refresh() end }
 	end
 	if key ~= "hidden" then
 		list[#list + 1] = { text = T("Hide group"), fn = function()
@@ -65,6 +122,10 @@ function ns.CategoryMenu(anchor, sec)
 		local onBar = ns.OnQuickBar(key)
 		list[#list + 1] = { text = onBar and T("Move back to bag") or T("Move to quick bar"),
 			fn = function() ns.MoveCategory(key, not onBar) end }
+	end
+	if key == "toBank" or ns.CatByKey(key) then
+		list[#list + 1] = { divider = true, text = T("Bank transfer") }
+		BankChoices(key, list)
 	end
 	list[#list + 1] = { divider = true, text = T("Options"), fn = ns.OpenConfig }
 	ns.ChoiceMenu(anchor, sec.title, list)

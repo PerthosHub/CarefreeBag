@@ -17,7 +17,7 @@ local prof, other=DropTarget("prof"), DropTarget("other")
 function m.scroll:IsMouseOver() return true end
 function prof.area:IsMouseOver() return true end
 m.scroll:Fire("OnUpdate")
-check(prof.area:GetHeight()==24+ns.TILE+ns.GAP and prof.toggle:IsShown() and prof.sort:IsShown() and prof.mail:IsShown(), "hele categorie inclusief items activeert knoppen")
+check(prof.area:GetHeight()==27+ns.TILE+ns.GAP and prof.toggle:IsShown() and prof.sort:IsShown() and prof.mail:IsShown(), "hele categorie inclusief items activeert knoppen")
 check(not other.toggle:IsShown(), "andere categorie blijft rustig")
 function prof.area:IsMouseOver() return false end
 function other.area:IsMouseOver() return true end
@@ -38,7 +38,7 @@ event("GET_ITEM_INFO_RECEIVED",99999,true)
 check(src.group==group and updates==1, "geen nieuwe itemopbouw bij slepen, slot, cooldown en andere iteminfo")
 local target=DropTarget("prof")
 check(src.points[1][5]==y and m:GetHeight()==height, "bron blijft op dezelfde rij")
-check(target:GetHeight()==24+ns.TILE+ns.GAP and target.points[2][1]=="TOPRIGHT", "doel beslaat kop en volledige gevulde rij")
+check(target:GetHeight()==27+ns.TILE+ns.GAP and target.points[2][1]=="TOPRIGHT", "doel beslaat kop en volledige gevulde rij")
 target:Fire("OnEnter")
 check(target.edge:IsShown(), "doel licht op")
 event("BAG_UPDATE_DELAYED")

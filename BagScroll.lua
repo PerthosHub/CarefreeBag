@@ -38,6 +38,12 @@ function ns.SetBagOffset(owner, offset, resized)
 	owner.scroll:SetVerticalScroll(offset)
 	if not owner.scrollBar then Build(owner) end
 	local bar = owner.scrollBar
+	if owner == ns.main and limit > 0 then
+		local inset = owner.nativeScroll and 0 or 16
+		bar:ClearAllPoints()
+		bar:SetPoint("TOPLEFT", owner.scroll, "TOPRIGHT", ns.style.padding, -inset)
+		bar:SetPoint("BOTTOMLEFT", owner.scroll, "BOTTOMRIGHT", ns.style.padding, inset)
+	end
 	bar:SetShown(limit > 0)
 	if limit <= 0 then return end
 	owner.syncing = true

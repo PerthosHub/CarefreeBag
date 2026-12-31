@@ -53,7 +53,7 @@ local reads, info = 0, C_Container.GetContainerItemInfo
 function C_Container.GetContainerItemInfo(...) reads = reads + 1; return info(...) end
 CX, CY = 500, 500; grip:Fire("OnMouseDown", "LeftButton")
 for i = 1, 12 do CX = CX - STEP/4; grip:Fire("OnUpdate"); RunTimers() end
-check(main:GetWidth() == before - 3*STEP and NS.DB.maxCols == 10, "live smaller tijdens slepen")
+check(main:GetWidth() == before - 3*STEP + main.scrollExtra and NS.DB.maxCols == 10, "live smaller tijdens slepen")
 check(main.scrollMax > 0 and CarefreeBagItem8.points[1][4] == 0, "achtste item live naar volgende rij")
 local oldView = main.scroll:GetHeight()
 CY = 550; grip:Fire("OnUpdate")
@@ -64,7 +64,7 @@ grip:Fire("OnMouseUp", "LeftButton"); RunTimers()
 check(reads >= 60, "inhoud pas bij loslaten opnieuw gelezen")
 C_Container.GetContainerItemInfo = info
 
-check(CarefreeBagDB.maxCols == 7 and main.w == w0 - 3 * STEP, "smaller gesleept: 7 kolommen (" .. tostring(CarefreeBagDB.maxCols) .. ")")
+check(CarefreeBagDB.maxCols == 7 and main.w == w0 - 3 * STEP + main.scrollExtra, "smaller gesleept: 7 kolommen (" .. tostring(CarefreeBagDB.maxCols) .. ")")
 check(CarefreeBagDB.maxViewH and main.scrollMax > 0, "zelfde hoogte, past niet meer: scrollen")
 local bar = main.scrollBar
 check(bar.backing and main.footer.edge:IsShown(), "gedekte scrollbalk en scheiding bij scrollen")

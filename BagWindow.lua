@@ -12,6 +12,24 @@ local Print, Scan, SectionOf, T = ns.Print, ns.Scan, ns.SectionOf, ns.T
 ---------------------------------------------------------------------------
 
 ns.TILE, ns.GAP, ns.PAD = 37, 4, 16
+-- Dezelfde waarden voor de ontwikkelpreview en de verpakte addon.
+ns.designDefaults = {
+	title = 13, font = 1, icon = 17, action = 17, minusGap = 6, titleGap = 5, count = 11,
+	search = 220, logo = 110, tile = 37, gap = 4, padding = 16, columns = 0,
+	hold = 150, hover = 600, edgeTime = 150, intensity = 34, fade = 1, delay = 200,
+	duration = 220, backdrop = 60, contents = 80, gold = 1, custom = 1, fixed = 2,
+	countAlpha = 72, background = 1,
+}
+ns.style = {}
+ns.devBuild = ns.VERSION:find("-dev", 1, true) ~= nil
+function ns.ApplyDesign(values)
+	for k, v in pairs(ns.designDefaults) do ns.style[k] = values and values[k] or v end
+	ns.TILE, ns.GAP = ns.style.tile, ns.style.gap
+end
+ns.ApplyDesign()
+local style = ns.style
+ns.palette = { {1,0.82,0}, {0.4,0.8,1}, {1,1,1}, {0.55,1,0.55}, {1,0.61,0.22}, {0.85,0.68,1} }
+
 local GOLD = { 1, 0.82, 0 }
 local DIALOG_BACKDROP = BACKDROP_DIALOG_32_32 or {
 	bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -27,10 +45,20 @@ function ns.NewWindow(name, title, w, h, backgroundAlpha)
 	f:SetSize(w, h)
 	f:SetFrameStrata("MEDIUM")
 	f:SetToplevel(true)
-	if f.SetBackdrop then f:SetBackdrop(DIALOG_BACKDROP) end
+	local skin = f
+	if name == "CarefreeBagFrame" then
+		skin = CreateFrame("Frame", nil, f, "BackdropTemplate")
+		f.skin = skin
+		skin:SetAllPoints()
+		if skin.SetIgnoreParentAlpha then skin:SetIgnoreParentAlpha(true) end
+		skin:SetFrameLevel(f:GetFrameLevel())
+		skin:EnableMouse(false)
+	end
+	if skin.SetBackdrop then skin:SetBackdrop(DIALOG_BACKDROP) end
 	-- Donkere laag achter de WoW-textuur, binnen de dialoogrand.
 	if backgroundAlpha then
-		local bg = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+		local bg = skin:CreateTexture(nil, "BACKGROUND", nil, -8)
+		skin.tint = bg
 		bg:SetColorTexture(0.05, 0.05, 0.05, backgroundAlpha)
 		bg:SetPoint("TOPLEFT", f, "TOPLEFT", 11, -12)
 		bg:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 11)
@@ -686,11 +714,65 @@ local function SetFolded(key, folded)
 	ns.Refresh()
 end
 
+local function MarkMode(b)
+	b.off = b:CreateTexture(nil, "OVERLAY")
+	b.off:SetAllPoints()
+	b.off:SetTexture("Interface\\PaperDollInfoFrame\\UI-GearManager-LeaveItem-Transparent")
+	b.ask = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	b.ask:SetPoint("BOTTOMRIGHT", 3, -2)
+	b.ask:SetText("|cffffd100?|r")
+	b.auto = b:CreateTexture(nil, "OVERLAY")
+	b.auto:SetSize(13, 13)
+	b.auto:SetPoint("BOTTOMRIGHT", 4, -3)
+	b.auto:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+	b.auto:SetVertexColor(0.25, 1, 0.25)
+end
+
+local function Status(b, visible, mode)
+	b:SetShown(visible and true or false)
+	b.auto:SetShown(visible and (mode == "send" or mode == "auto"))
+	b.ask:SetShown(visible and (mode == "attach" or mode == "ask"))
+	b.off:SetShown(visible and (mode == "manual" or mode == "off"))
+end
+
+local function Arrow(parent, direction)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+	for i = 0, 4 do
+		local t = b:CreateTexture(nil, "ARTWORK")
+		t:SetColorTexture(1, 0.82, 0, 1)
+		t:SetSize(2*i+1, 1.5)
+		t:SetPoint("CENTER", 0, direction*(i-2))
+	end
+	b:SetScript("OnClick", function() ns.StepCategory(parent.key, direction) end)
+	ns.Tooltip(b, direction < 0 and T("Move up") or T("Move down"))
+	return b
+end
+
+local function EdgeFade(edge, active)
+	edge.goal = active and 1 or 0
+	edge:SetBackdropBorderColor(unpack(ns.palette[style.gold]))
+	edge:Show()
+	edge:SetScript("OnUpdate", function(self, dt)
+		local step = dt * 1000 / math.max(1, style.edgeTime)
+		self.level = math.min(1, math.max(0, self.level + (self.goal == 1 and step or -step)))
+		self:SetAlpha(self.level * style.intensity / 100)
+		if self.goal == self.level then
+			self:SetScript("OnUpdate", nil)
+			if self.level == 0 then self:Hide() end
+		end
+	end)
+end
+
 local hoveredHeader
 local function HeaderButtons(h, hover)
-	h.toggle:SetShown((hover or h.folded) and not showHidden and not h.dragging and not h.temporary)
-	h.mail:SetShown(hover and h.mailMode ~= nil)
-	h.mail.auto:SetShown(hover and h.mailMode == "send")
+	hover = hover and not ns.dragKey
+	h.toggle:SetShown(hover and not showHidden and not h.dragging and not h.temporary)
+	Status(h.mail, hover and h.mailMode, h.mailMode)
+	Status(h.bank, hover and h.hasBank, h.bankMode)
+	h.up:SetShown(hover and ns.DragSections() ~= nil)
+	h.down:SetShown(hover and ns.DragSections() ~= nil)
+	EdgeFade(h.edge, hover)
 	h.sort:SetShown(hover and h.key ~= "hidden" and h.key ~= "keys" or false)
 	if not hover then h.edit:Hide()
 	elseif h.iconButton:IsMouseOver() then h.edit:Show() end
@@ -706,7 +788,7 @@ end
 
 -- Eén controle voor de zichtbare tas. Het gebied vangt zelf geen klikken af.
 local function CheckHeader(scroll)
-	if scroll:IsMouseOver() and not GetCursorInfo() then
+	if not ns.dragKey and scroll:IsMouseOver() and not GetCursorInfo() then
 		if hoveredHeader and hoveredHeader.area:IsMouseOver() then return end
 		for i = 1, usedHeaders do
 			local h = headerPool[i]
@@ -726,15 +808,40 @@ local function GetHeader()
 		h.area:EnableMouse(false)
 		h.area:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 3)
 		h.area:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 3)
-		h:EnableMouse(true)
-		h:RegisterForDrag("LeftButton")
-		h:SetScript("OnDragStart", function()
-			if not showHidden then ns.StartCategoryDrag(h, h.sec) end
+		DragBags(h)
+		h.edge = CreateFrame("Frame", nil, h, "BackdropTemplate")
+		h.edge:EnableMouse(false)
+		h.edge:SetFrameLevel(h:GetFrameLevel()+6)
+		h.edge:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=11})
+		h.edge:SetPoint("TOPLEFT", h, "TOPLEFT", -1, 4)
+		h.edge:SetPoint("TOPRIGHT", h, "TOPRIGHT", 1, 4)
+		h.edge.level = 0
+		h.edge:SetAlpha(0)
+		h.title = CreateFrame("Button", nil, h)
+		h.title:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		ns.HoldCategory(h.title, function() return h.sec end)
+		h.title:SetScript("OnClick", function(self, button)
+			if self.held then return end
+			if CursorHasItem() then
+				if h.sec.plus then ns.DropOn(h.key) end
+			elseif button == "RightButton" then ns.CategoryMenu(self, h.sec)
+			elseif not showHidden and not h.temporary then SetFolded(h.key, not CS().folded[h.key]) end
 		end)
-		h:SetScript("OnDragStop", function() ns.EndCategoryDrag(true) end)
+		h.slots = CreateFrame("Frame", nil, h)
+		h.slots:EnableMouse(true)
+		h.num = h.slots:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		h.num:SetPoint("CENTER")
+		h.slots:SetPoint("LEFT", h.title, "RIGHT", 4, 0)
+		h.slots:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(T("Bag slots used: %d"):format(h.sec.occupied))
+			GameTooltip:AddLine(T("Each stack uses one slot, even when stacks share an icon."), 1, 1, 1, true)
+			GameTooltip:Show()
+		end)
+		h.slots:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		h.iconButton = CreateFrame("Button", nil, h)
 		h.iconButton:SetSize(15, 15)
-		h.iconButton:SetPoint("LEFT", h, "LEFT", 18, 0)
+		h.iconButton:SetPoint("LEFT", h, "LEFT", 15 + style.minusGap, 0)
 		h.icon = h.iconButton:CreateTexture(nil, "ARTWORK")
 		h.icon:SetAllPoints()
 		h.edit = h.iconButton:CreateTexture(nil, "OVERLAY")
@@ -746,9 +853,6 @@ local function GetHeader()
 		end)
 		h.iconButton:SetScript("OnLeave", function() h.edit:Hide() end)
 		h.iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		h.iconButton:RegisterForDrag("LeftButton")
-		h.iconButton:SetScript("OnDragStart", h:GetScript("OnDragStart"))
-		h.iconButton:SetScript("OnDragStop", h:GetScript("OnDragStop"))
 		h.iconButton:SetScript("OnClick", function(self, button)
 			if CursorHasItem() then
 				if h.sec.plus then ns.DropOn(h.key) end
@@ -769,28 +873,39 @@ local function GetHeader()
 		h.toggle:SetScript("OnClick", function()
 			if h.key and not GetCursorInfo() then SetFolded(h.key, not CS().folded[h.key]) end
 		end)
-		h.fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-		h.fs:SetPoint("LEFT", h.iconButton, "RIGHT", 3, 0)
+		h.fs = h.title:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		h.fs:SetPoint("LEFT", h.title, "LEFT")
 		h.fs:SetJustifyH("LEFT")
 		h.fs:SetWordWrap(false)
 		h.SetText = function(self, t) self.fs:SetText(t) end
 		h.mail = CreateFrame("Button", nil, h)
 		h.mail:SetSize(16, 16)
-		h.mail:SetPoint("LEFT", h.fs, "RIGHT", 6, 0)
+		h.mail:SetPoint("LEFT", h.slots, "RIGHT", 6, 0)
 		h.mail:SetNormalTexture("Interface\\Minimap\\Tracking\\Mailbox")
 		h.mail:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-		h.mail.auto = h.mail:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-		h.mail.auto:SetPoint("BOTTOMRIGHT", 3, -2)
-		h.mail.auto:SetShadowOffset(1, -1)
-		h.mail.auto:SetShadowColor(0, 0, 0, 1)
-		h.mail.auto:SetText("|cffffd100A|r")
+		MarkMode(h.mail)
+		h.bank = CreateFrame("Button", nil, h)
+		h.bank:SetNormalTexture("Interface\\Minimap\\Tracking\\Banker")
+		h.bank:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		MarkMode(h.bank)
+		h.bank:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		h.bank:SetScript("OnClick", function(self) ns.BankMenu(self, h.key) end)
+		h.bank:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			GameTooltip:AddLine(T("Bank transfer") .. " - " .. ns.BankLabel(h.bankMode))
+			GameTooltip:AddLine(T("Click for transfer options."), 1, 1, 1)
+			GameTooltip:Show()
+		end)
+		h.bank:SetScript("OnLeave", function() GameTooltip:Hide() end)
 		h.mail:SetScript("OnClick", function()
 			if not CursorHasItem() then ns.EditGroupMail(h.key) end
 		end)
 		h.mail:SetScript("OnEnter", function(self)
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 			local name = ns.MailRecipient(h.key)
-			GameTooltip:AddLine(name == "" and T("Mail to") or ns.MailModeLabel(h.key) .. " > " .. name)
+			GameTooltip:AddLine(T("Set up automatic mailing"))
+			if name ~= "" then GameTooltip:AddLine(ns.MailModeLabel(h.key) .. " > " .. name) end
+			GameTooltip:AddLine(T("Click to choose a recipient and mailing options."), 1, 1, 1, true)
 			GameTooltip:Show()
 		end)
 		h.mail:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -798,14 +913,25 @@ local function GetHeader()
 		h.sort = CreateFrame("Button", nil, h)
 		h.sort:SetSize(15, 15)
 		h.sort:SetPoint("RIGHT", h, "RIGHT", 0, 0)
-		SetRedKit(h.sort, "128-redbutton-arrowdown", "Interface\\Buttons\\UI-ScrollBar-ScrollDownButton-Up")
+		h.sort:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+		local function stroke(x, y, w, height)
+			local t = h.sort:CreateTexture(nil, "ARTWORK")
+			t:SetColorTexture(1, 0.82, 0, 1)
+			t:SetPoint("TOPLEFT", x, -y)
+			t:SetSize(w, height)
+		end
+		for i=0,2 do stroke(0, 3+i*4, 10-i*3, 2) end
+		stroke(12, 3, 1.5, 9)
+		for i=0,2 do stroke(10+i, 11+i, 6-2*i, 1) end
+		h.up, h.down = Arrow(h, -1), Arrow(h, 1)
+		h.down:SetPoint("RIGHT", h.sort, "LEFT", -3, 0)
+		h.up:SetPoint("RIGHT", h.down, "LEFT", -2, 0)
 		h.sort:SetScript("OnClick", function(self) ns.OpenSortMenu(self, h.sec) end)
 		h.sort:SetScript("OnEnter", function(self)
 			if not h.sec then return end
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			local m = SortMode(h.sec)
-			GameTooltip:AddLine(T("Sort: %s"):format(T(SORT_NAME[m])))
-			GameTooltip:AddLine(T(SORT_TIP[m]), 1, 1, 1, true)
+			GameTooltip:AddLine(T("Sort items"))
+			GameTooltip:AddLine(T("Click for sorting options."), 1, 1, 1)
 			GameTooltip:Show()
 		end)
 		h.sort:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -919,7 +1045,7 @@ local function NewDropArea(h)
 					return
 				end
 				age = age + elapsed
-				if age >= 0.6 then
+				if age >= style.hover / 1000 then
 					StopOpening(target)
 					SetFolded(key, false)
 				end
@@ -1181,7 +1307,7 @@ local function FixedSection(key)
 	elseif key == "keys" then
 		return { key = "keys", title = T("Keys"), plus = false, fixed = true }
 	elseif key == "toBank" then
-		return { key = "toBank", dropName = T("To Bank"), title = T("To Bank") .. (ns.BankAuto() and "" or ("  |cff888888(" .. T("moving is off") .. ")|r")), plus = true, fixed = true,
+		return { key = "toBank", dropName = T("To Bank"), title = T("To Bank") .. (ns.BankMode("toBank") ~= "off" and "" or ("  |cff888888(" .. T("moving is off") .. ")|r")), plus = true, fixed = true,
 			tip = T("Drop an item: it goes here from now on.") }
 	elseif key == "boe" then
 		return { key = "boe", title = "BoE", mailTo = (ns.DB.boeMail ~= "" and ns.DB.boeMail or nil), plus = true, fixed = true,
@@ -1232,10 +1358,11 @@ local function GroupItems(items)
 		local s = bySection[sec]
 		if not s then
 			local c = CatByKey(sec)
-			s = { groups = {}, byKey = {}, mail = c and c.mailTo and c.mailTo ~= "" }
+			s = { occupied = 0, groups = {}, byKey = {}, mail = c and c.mailTo and c.mailTo ~= "" }
 			bySection[sec] = s
 		end
 		-- zelf gesplitst: elke stapel een eigen vakje, zodat je er één kunt handelen, banken of veilen
+		s.occupied = s.occupied + 1
 		local apart = ns.splitKeep[e.itemID]
 		local key = (together and e.maxStack > 1 and not apart) and ("i" .. e.itemID) or ("s" .. e.bag .. ":" .. e.slot)
 		local g = s.byKey[key]
@@ -1372,6 +1499,7 @@ local function BuildSections(bySection)
 				if ns.MatchesBagSearch(cell) then matches[#matches + 1] = cell end
 			end
 		end
+		sec.occupied = s and s.occupied or 0
 		if onBar then byKey[sec.key] = { sec = sec, cells = cells, title = sec.title } end
 		if #matches > 0 and (hidden or onBar or ch.folded[sec.key]) then
 			full[#full + 1] = { sec = sec, cells = hidden and matches or cells, title = sec.title, temporary = true }
@@ -1402,9 +1530,28 @@ local function SetupHeader(h, f)
 		h.folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
 	h.icon:SetTexture(ns.CategoryIcon(h.key))
 	h.mailMode = (h.key == "boe" or CatByKey(h.key)) and ns.MailMode(h.key) or nil
-	h.mail:SetAlpha(h.mailMode == "manual" and 0.5 or 1)
-	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
-	h:SetText(t)
+	h.bankMode = ns.BankMode(h.key)
+	h.hasBank = h.key == "toBank" or h.bankMode ~= "off"
+	h.mail:SetAlpha(1)
+	h.bank:ClearAllPoints()
+	h.bank:SetPoint("LEFT", h.mailMode and h.mail or h.slots, "RIGHT", 6, 0)
+	h.iconButton:SetSize(style.icon, style.icon)
+	h.iconButton:SetPoint("LEFT", h, "LEFT", 15 + style.minusGap, 0)
+	h.title:SetPoint("LEFT", h.iconButton, "RIGHT", style.titleGap, 0)
+	for _, b in ipairs({h.mail,h.bank,h.sort,h.up,h.down}) do b:SetSize(style.action,style.action) end
+	h:SetHeight(math.max(style.title, style.icon, style.action) + 1)
+	local font = ({STANDARD_TEXT_FONT, UNIT_NAME_FONT, DAMAGE_TEXT_FONT})[style.font] or STANDARD_TEXT_FONT
+	if font then
+		h.fs:SetFont(font, style.title, "")
+		h.num:SetFont(font, style.count, "")
+	end
+	local color = ns.palette[f.sec.fixed and style.fixed or style.custom]
+	h.fs:SetTextColor(unpack(color))
+	h.num:SetTextColor(unpack(color))
+	h.num:SetAlpha(style.countAlpha/100)
+	h.num:SetText("(" .. f.sec.occupied .. ")")
+	h.slots:SetSize(h.num:GetStringWidth() or 22, h:GetHeight())
+	h:SetText(f.sec.fixed and style.fixed == 2 and (ns.BLUE .. f.title .. "|r") or f.title)
 	h.sort.mode = SortMode(f.sec)
 end
 
@@ -1456,6 +1603,7 @@ function ns.PlaceCategoryItems(content, f, cols, y, moveOnly)
 		local b = moveOnly and itemPool[f.first + i] or GetItemButton()
 		b:ClearAllPoints()
 		if not moveOnly then
+			b:SetSize(ns.TILE, ns.TILE)
 			SetupItemButton(b, cell, content)
 			b.secKey, lastOrder[f.sec.key][i] = f.sec.key, cell.itemID
 		end
@@ -1505,7 +1653,7 @@ local function SetDropAreas(full, id)
 			local whole = move and key ~= h.key
 			t.section, t.tipTitle = h.key, StripColors(f.sec.title)
 			t:SetFrameLevel(ns.main.content:GetFrameLevel() + 8)
-			t:SetHeight((whole and h.groupHeight or 18) + 6)
+			t:SetHeight((whole and h.groupHeight or h:GetHeight()+3) + 6)
 			t.text:SetAlpha(ns.searchText == "" and 1 or 0.3)
 			t:Show()
 		elseif h.drop then h.drop:Hide() end
@@ -1533,7 +1681,15 @@ local function PlaceSections(full, cols, width, moveOnly, gap)
 		h:ClearAllPoints()
 		h:SetPoint("TOPLEFT", ns.main.content, "TOPLEFT", 0, y)
 		h:SetWidth(width)
-		h.fs:SetWidth(math.min((h.fs.GetUnboundedStringWidth and h.fs:GetUnboundedStringWidth()) or width, width - 54 - (h.mailMode and 25 or 0)))
+		local actions = 3 + (h.mailMode and 1 or 0) + (h.hasBank and 1 or 0)
+		local space = width - 15 - style.minusGap - style.icon - style.titleGap - h.slots:GetWidth() - 6 - actions*(style.action+5)
+		local tw = math.max(12, math.min(h.fs:GetUnboundedStringWidth() or h.fs:GetStringWidth() or 80, space))
+		h.fs:SetWidth(tw)
+		h.title:SetSize(tw, h:GetHeight())
+		h.up:SetEnabled(index > 1)
+		h.up:SetAlpha(index > 1 and 1 or 0.3)
+		h.down:SetEnabled(index < #full)
+		h.down:SetAlpha(index < #full and 1 or 0.3)
 		if ns.main.expanding == h.key then nextOffset = math.max(0, -y - 8) end
 		if ns.main.findMatch then
 			for i, cell in ipairs(f.cells) do
@@ -1544,12 +1700,13 @@ local function PlaceSections(full, cols, width, moveOnly, gap)
 				end
 			end
 		end
-		y = y - 18
+		y = y - h:GetHeight() - 3
 		local col
 		col, y = ns.PlaceCategoryItems(ns.main.content, f, cols, y, moveOnly)
 		if col > 0 then y = y - (ns.TILE + ns.GAP) end
 		h.groupHeight = groupTop - y
 		h.area:SetHeight(h.groupHeight + 6)
+		h.edge:SetHeight(h.groupHeight + 6)
 		if highlighted == h.key then
 			HighlightGroup(h, groupTop - y)
 			highlighted = nil
@@ -1576,7 +1733,7 @@ local function FitScroll(width, contentH, top, maxView)
 	local viewH = math.min(contentH, maxView)
 	ns.main.content:SetSize(width, contentH)
 	ns.main.scroll:ClearAllPoints()
-	ns.main.scroll:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -top)
+	ns.main.scroll:SetPoint("TOPLEFT", ns.main, "TOPLEFT", style.padding, -top)
 	ns.main.scroll:SetSize(width, viewH)
 	ns.main.scrollMax = math.max(0, contentH - viewH)
 	local cur = ns.main.scroll.GetVerticalScroll and ns.main.scroll:GetVerticalScroll() or 0
@@ -1681,12 +1838,19 @@ end
 -- Tijdens slepen alleen bestaande vakjes verplaatsen bij een ander aantal kolommen.
 local layout = {}
 -- Hergebruik de vakjes tijdens het slepen. Reserveer alleen één kopregel.
-function ns.CategoryGap(index)
-	if layout.gap == index then return end
+function ns.CategoryGap(index, force)
+	if not force and layout.gap == index then return end
 	layout.gap = index
 	local m = ns.main
-	PlaceSections(layout.full, layout.cols, m.content:GetWidth(), true, index)
-	local height = layout.contentH + (index and 24 or 0)
+	local visible = {}
+	for _, f in ipairs(layout.full) do
+		local skip = ns.dragKey == f.sec.key
+		f.header:SetShown(not skip)
+		for i = 1, #f.cells do itemPool[f.first+i]:SetShown(not skip) end
+		if not skip then visible[#visible+1] = f end
+	end
+	local height = PlaceSections(visible, layout.cols, m.content:GetWidth(), true, index)
+	if index and index > #visible then height = height + 24 end
 	m.content:SetHeight(height)
 	m.scrollMax = math.max(0, height - m.scroll:GetHeight())
 	ns.SetBagOffset(m, m.scroll:GetVerticalScroll() or 0, true)
@@ -1702,7 +1866,8 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly, cursorOnly)
 	local screenH = (UIParent and UIParent.GetHeight and UIParent:GetHeight()) or 768
 	if screenH <= 0 then screenH = 768 end
 	local fit = math.floor(((UIParent:GetWidth() or 1200) - 80) / (ns.TILE + ns.GAP))
-	local cols = math.max(5, math.min(requestedCols, fit))
+	local minWidth = 15 + style.minusGap + style.icon + style.titleGap + 47 + 5*(style.action+5)
+	local cols = math.max(5, math.ceil((minWidth + ns.GAP)/(ns.TILE+ns.GAP)), math.min(requestedCols, fit))
 	local width = cols * (ns.TILE + ns.GAP) - ns.GAP
 	ns.main.hint:SetShown(showHidden)
 	if showHidden then
@@ -1727,7 +1892,9 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly, cursorOnly)
 	if resize and resize.done and resize.want and resize.want >= contentH - ns.TILE / 2 then ns.DB.maxViewH, requestedH = nil, nil end
 	if requestedH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), requestedH)) end
 	local viewH = FitScroll(width, contentH, top, maxView)
-	local newW, newH = width + 2 * ns.PAD, top + viewH + footer + ns.PAD
+	local extra = ns.main.scrollMax > 0 and math.max(12, ns.main.scrollBar:GetWidth()) + 6 or 0
+	ns.main.scrollExtra = extra
+	local newW, newH = width + 2 * style.padding + extra, top + viewH + footer + ns.PAD
 	if resize or cursorOnly or ns.main.foldChanged then
 		KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight())
 		if not cursorOnly then ns.main.foldChanged = nil end
@@ -1741,6 +1908,11 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly, cursorOnly)
 		ns.main.expanding, ns.main.toQuickBar = nil, nil
 	end
 	ns.main:SetSize(newW, newH)
+	local size = 22 * style.logo / 100
+	ns.main.logo:SetSize(size, size)
+	local shade = style.background == 1 and {0.05,0.05,0.05} or ns.palette[style.background]
+	ns.main.skin.tint:SetColorTexture(shade[1]*0.5, shade[2]*0.5, shade[3]*0.5, 0.95)
+	ns.main.search:SetWidth(math.max(38, math.min(style.search, newW - size - 182)))
 	if not moveOnly then ns.RefreshCategory() end
 end
 
@@ -1752,7 +1924,7 @@ local function ResizeMove()
 	if not r.want and cx == r.x and cy == r.y then return end -- alleen geklikt: niets veranderen
 	local w, h = r.w + (cx - r.x) / scale, r.h + (r.y - cy) / scale
 	local step = ns.TILE + ns.GAP
-	local cols = math.max(5, math.min(30, math.floor((w - 2 * ns.PAD + ns.GAP) / step + 0.5)))
+	local cols = math.max(5, math.min(30, math.floor((w - 2 * style.padding + ns.GAP) / step + 0.5)))
 	local viewH = math.max(2 * step, math.floor(h - (r.h - r.view)))
 	if cols == r.previewCols and viewH == r.want then return end
 	r.previewCols, r.want = cols, viewH
@@ -1762,7 +1934,7 @@ end
 function ns.ResizeStart()
 	if resize or not ns.main:IsShown() then return end
 	local x, y = GetCursorPosition()
-	resize = { x = x, y = y, w = ns.main:GetWidth(), h = ns.main:GetHeight(), view = ns.main.scroll:GetHeight(),
+	resize = { x = x, y = y, w = ns.main:GetWidth() - (ns.main.scrollExtra or 0), h = ns.main:GetHeight(), view = ns.main.scroll:GetHeight(),
 		cols = ns.DB.maxCols, viewH = ns.DB.maxViewH }
 	ns.CloseCategory()
 	ns.main.grip:SetScript("OnUpdate", ResizeMove)
@@ -1797,7 +1969,7 @@ local function Layout()
 	layout.dragging = layout.cursor ~= nil
 	layout.full, layout.collapsed, layout.targets = BuildSections(bySection)
 	UpdateFooter(free, total, hiddenCount)
-	ApplyGeometry(resize and resize.previewCols or ns.DB.maxCols, resize and resize.want or ns.DB.maxViewH, false)
+	ApplyGeometry(resize and resize.previewCols or (style.columns > 0 and style.columns or ns.DB.maxCols), resize and resize.want or ns.DB.maxViewH, false)
 	if resize and resize.done then ResizeEnd() end
 	inLayout = false
 
@@ -1875,9 +2047,35 @@ function ns.EnableBagScroll(scroll, owner)
 	end)
 end
 
+local function FadeBag(m, dt)
+	local dev = ns.devPanel and ns.devPanel:IsShown()
+	local menu = Menu and Menu.GetManager and Menu.GetManager()
+	local active = dev or m:IsMouseOver() or m.search:HasFocus() or ns.searchText ~= "" or
+		GetCursorInfo() or ns.dragKey or resize or ns.CategoryPinned() or
+		(menuCatcher and menuCatcher:IsShown()) or (menu and menu.IsAnyMenuOpen and menu:IsAnyMenuOpen()) or
+		(CarefreeBagCategoryPopup and CarefreeBagCategoryPopup:IsShown()) or
+		(CarefreeBagMaterials and CarefreeBagMaterials:IsShown()) or
+		(CarefreeBagConfig and CarefreeBagConfig:IsShown()) or (IsMouseButtonDown and IsMouseButtonDown("LeftButton"))
+	if dev and ns.previewFade then active = false end
+	m.idle = active and 0 or (m.idle or 0) + dt
+	local dim = style.fade == 1 and not active and m.idle*1000 >= style.delay
+	local d = dt * 1000 / math.max(1, style.duration)
+	local level = math.max(0, math.min(1, (m.dim or 0) + (dim and d or -d)))
+	local a = 1 - level*(1-style.contents/100)
+	local bg = 1 - level*(1-style.backdrop/100)
+	if m.alpha ~= a or m.bgAlpha ~= bg then
+		m:SetAlpha(a)
+		m.skin:SetAlpha(m.skin.SetIgnoreParentAlpha and bg or math.min(1, bg / a))
+		m.alpha, m.bgAlpha = a, bg
+	end
+	m.dim = level
+end
+
 function ns.BuildMain()
+	if ns.devBuild and ns.DB then ns.ApplyDesign(ns.DesignSnapshot(ns.DB.devStyle)) end
 	ns.main = ns.NewWindow("CarefreeBagFrame", nil, 438, 300, 0.95)
 	local logo = CreateFrame("Frame", nil, ns.main)
+	ns.main.logo = logo
 	logo:SetSize(22, 22)
 	logo:SetPoint("TOPLEFT", ns.PAD, -15)
 	local art = logo:CreateTexture(nil, "ARTWORK")
@@ -2017,7 +2215,7 @@ function ns.BuildMain()
 	sb:SetSize(200, 20)
 	sb:SetAutoFocus(false)
 	sb:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, -1)
-	sb:SetPoint("RIGHT", ns.main.miniBtn, "LEFT", -8, 0)
+
 	sb:HookScript("OnTextChanged", function(self)
 		local t = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
 		if #t < 2 then t = "" end -- pas zoeken vanaf 2 tekens
@@ -2042,6 +2240,7 @@ function ns.BuildMain()
 	sb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 	if type(sb.Instructions) == "table" and sb.Instructions.SetText then pcall(sb.Instructions.SetText, sb.Instructions, T("Search...")) end
 	ns.main.search = sb
+	ns.main:HookScript("OnUpdate", FadeBag)
 
 	ns.main.hint = ns.main:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	ns.main.hint:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -42)

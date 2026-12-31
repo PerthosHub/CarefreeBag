@@ -489,20 +489,22 @@ local function EditAddress(cat, role, groupKey)
 	save = row("button", T("Save"), function()
 		if not CanClear() and (to == "" or ns.SameName(to, ns.MyFullName())) then return end
 		if cat and ns.CatByKey(cat.key) ~= cat then return end
-		if groupKey then
-			ns.SetMailRecipient(groupKey, to)
-			if ns.MailMode(groupKey) ~= mode then ns.SetMailMode(groupKey, mode) end
+		local function commit()
+			if groupKey then
+				ns.SetMailRecipient(groupKey, to)
+				if ns.MailMode(groupKey) ~= mode then ns.SetMailMode(groupKey, mode) end
+			else
+				local title = T("Mail to Alt")
+				if role == "greenRole" then title = title .. " (BoE)" end
+				local c = cat or NewGroup(title)
+				if not c then return end
+				c[role] = "bank"
+				ns.SetMailRecipient(c.key, to)
+				ns.SetMailMode(c.key, mode, true)
+			end
 			Done()
-			return
 		end
-		local title = T("Mail to Alt")
-		if role == "greenRole" then title = title .. " (BoE)" end
-		local c = cat or NewGroup(title)
-		if not c then return end
-		c[role] = "bank"
-		ns.SetMailRecipient(c.key, to)
-		ns.SetMailMode(c.key, mode, true)
-		Done()
+		ns.WithMailMode(groupKey or (cat and cat.key), mode, commit)
 	end)
 	dialog.y = actionY
 	local cancel = row("button", T("Cancel"), ns.CloseMaterials)

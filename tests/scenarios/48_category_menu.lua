@@ -25,13 +25,13 @@ local function opt(prefix)
 end
 menu("toBank")
 local bank = opt("Move automatically")
-bank.set()
+opt("Do nothing").set()
 check(not bank.get(), "bank via menu uit")
 bank.set()
 check(bank.get(), "bank weer aan")
 CarefreeBagDB.chars["Thrall Stormrage-"] = { snap = { name = "Thrall Stormrage" } }
 menu("mats")
-check(#MENU == 4 and MENU[2].text == "Hide group" and MENU[3].text == "Move to quick bar", "verbergen en snelbalk apart")
+check(#MENU == 8 and MENU[2].text == "Hide group" and MENU[3].text == "Move to quick bar", "verbergen en snelbalk apart")
 local function header(key)
   for _, h in ipairs(ALLFRAMES) do if h.sort and h.key == key and h:IsShown() then return h end end
 end
@@ -39,7 +39,7 @@ local h = header("mats")
 local alpha
 function h.mail:SetAlpha(a) alpha = a end
 E("BAG_UPDATE_DELAYED")
-check(not h.mail:IsShown() and alpha == 0.5, "uitgeschakelde post alleen bij aanwijzen")
+check(not h.mail:IsShown() and alpha == 1 and h.mail.off:IsShown() == false, "uitgeschakelde post alleen bij aanwijzen")
 h:Fire("OnEnter")
 check(h.mail:IsShown() and not h.mail.auto:IsShown(), "mailbox bij aanwijzen")
 for _, key in ipairs({"other", "grey", "quest", "toBank"}) do
@@ -67,7 +67,7 @@ h.mail:Fire("OnClick")
 enable(f.rows.check5); save()
 check(not h.mail:IsShown() and not h.mail.auto:IsShown(), "automatisch verborgen in rust")
 h:Fire("OnEnter")
-check(ns.MailMode("mats") == "send" and h.mail.auto:IsShown() and alpha == 1, "automatisch verzenden toont A")
+check(ns.MailMode("mats") == "send" and h.mail.auto:IsShown() and alpha == 1, "automatisch verzenden toont pijl")
 h.mail:Fire("OnClick")
 input(" Jaina Frostwolf "); save()
 check(ns.MailRecipient("mats") == "Jaina Frostwolf" and ns.MailMode("mats") == "manual", "adres intypen reset toestemming")

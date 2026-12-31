@@ -512,13 +512,22 @@ function ns.ToBankUpgrade(ch)
 		.. ((c.mailTo or "") ~= "" and ", mail address dropped" or "") .. ")")
 end
 -- Items uit To Bank vanzelf naar de bank? Per karakter, standaard ja (ch.bankAutoOff = true = uit).
+function ns.BankMode(key)
+	if key == "toBank" then
+		local ch = ns.CharEntry()
+		return ch and ch.bankAsk and "ask" or ch and ch.bankAutoOff and "off" or "auto"
+	end
+	local c = ns.CatByKey(key)
+	return c and c.bankMode or "off"
+end
+
 function ns.BankAuto()
-	local ch = ns.CharEntry()
-	return not (ch and ch.bankAutoOff)
+	return ns.BankMode("toBank") == "auto"
 end
 function ns.SetBankAuto(v)
 	local ch = ns.CharEntry()
 	if not ch then return end
+	ch.bankAsk = nil
 	ch.bankAutoOff = (not v) or nil
 	ns.Log("to bank: move automatically " .. (v and "on" or "off"))
 end

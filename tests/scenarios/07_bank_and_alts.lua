@@ -121,7 +121,7 @@ function CarefreeBagFrame:StartMoving() moving = true end
 function CarefreeBagFrame:StopMovingOrSizing() stopped = true end
 header:Fire("OnDragStart")
 header:Fire("OnDragStop")
-check(not moving and not stopped and CarefreeBagFrame.dragGuide and not CarefreeBagFrame.dragGuide:IsShown(), "categorie slepen laat de tas zelf staan")
+check(moving and stopped and not CarefreeBagFrame.dragGuide, "ruimte naast titel sleept de hele tas")
 check(not plus, "geen plus in rust")
 CURSOR = { itemID = 2589 }; E("CURSOR_CHANGED")
 for _, f in ipairs(ALLFRAMES) do

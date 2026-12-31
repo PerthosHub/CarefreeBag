@@ -93,19 +93,19 @@ local function plus(key)
     if f.parent == ns.main.content and f.section == key and f:IsShown() then return f end
   end
 end
-check(not plus("other") and not plus("gear") and h.iconButton.points[1][4] == 18, "geen plus, wel vaste ruimte voor min in rust")
+check(not plus("other") and not plus("gear") and h.iconButton.points[1][4] == 21, "geen plus, wel vaste ruimte voor min in rust")
 local width = h.fs:GetWidth()
 function h:IsMouseOver() return true end
 h:Fire("OnEnter"); h:Fire("OnLeave"); h:Fire("OnUpdate")
-check(h.toggle:IsShown() and h.sort:IsShown() and h.fs:GetWidth() == width and h.toggle.points[1][1] == "LEFT" and h.iconButton.points[1][4] == 18 and h.fs.points[1][2] == h.iconButton, "min links en sorteren rechts zonder verschuiving")
+check(h.toggle:IsShown() and h.sort:IsShown() and h.fs:GetWidth() == width and h.toggle.points[1][1] == "LEFT" and h.iconButton.points[1][4] == 21 and h.title.points[1][2] == h.iconButton, "min links en sorteren rechts zonder verschuiving")
 function h:IsMouseOver() return false end
 ns.main.scroll:Fire("OnUpdate")
-check(not h.toggle:IsShown() and not h.sort:IsShown() and h.iconButton.points[1][4] == 18, "knoppen weg en titel blijft staan")
+check(not h.toggle:IsShown() and not h.sort:IsShown() and h.iconButton.points[1][4] == 21, "knoppen weg en titel blijft staan")
 local before = ns.main:GetHeight()
 pick()
 local empty, filled = plus("gear"), plus("other")
-check(empty.points[1][2] == h and empty.points[2][1] == "TOPRIGHT" and empty:GetHeight() == 24, "lege groep over de hele breedte bereikbaar")
-check(ns.main:GetHeight() == before and filled:GetHeight() == 24, "geen extra rij en de bron houdt zijn itemknoppen")
+check(empty.points[1][2] == h and empty.points[2][1] == "TOPRIGHT" and empty:GetHeight() == 27, "lege groep over de hele breedte bereikbaar")
+check(ns.main:GetHeight() == before and filled:GetHeight() == 27, "geen extra rij en de bron houdt zijn itemknoppen")
 empty:Fire("OnEnter")
 check(empty.edge:IsShown(), "gouden rand bij aanwijzen")
 empty:Fire("OnLeave")

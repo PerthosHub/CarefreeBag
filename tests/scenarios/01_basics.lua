@@ -271,8 +271,8 @@ for i = 1, 16 do ITEMS[20000 + i] = { name = "Ding " .. i, quality = 2, stack = 
 BAGS[3] = { n = 16 }; for i = 1, 16 do ITEMS[21000 + i] = { name = "Spul " .. i, quality = 2, stack = 1, bind = 0, icon = 1 }; BAGS[3][i] = { itemID = 21000 + i, count = 1 } end
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
 local w = CarefreeBagFrame.w
-check(w == CarefreeBagDB.maxCols * 41 - 4 + 32, "venster is precies de ingestelde breedte: " .. w)
-check(w <= 16 * 41 - 4 + 32, "maar niet breder dan max 16 kolommen")
+check(w == CarefreeBagDB.maxCols * 41 - 4 + 32 + CarefreeBagFrame.scrollExtra, "venster is precies de ingestelde breedte: " .. w)
+check(w <= 16 * 41 - 4 + 32 + CarefreeBagFrame.scrollExtra, "maar niet breder dan max 16 kolommen")
 check(CarefreeBagFrame.scrollMax > 0 and CarefreeBagFrame.scrollBar:IsShown(), "daarna scrollen (scrollMax " .. CarefreeBagFrame.scrollMax .. ")")
 -- nieuwe items: WoW's eigen rand (UpdateNewItem), geen eigen gloed meer; markering weg bij sluiten
 REMOVED = 0; C_NewItems = { IsNewItem = function() return true end, RemoveNewItem = function() REMOVED = REMOVED + 1 end }

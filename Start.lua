@@ -181,6 +181,8 @@ SlashCmdList["CAREFREEBAG"] = function(msg)
 			Print(T("Groups of this character reset."))
 			Log("groups reset by /cfb resetgroups")
 		end
+	elseif msg == "dev" and ns.devBuild then
+		ns.OpenDev()
 	elseif msg == "stats" then
 		ns.StatsReport()
 	elseif msg == "fout" or msg == "error" then

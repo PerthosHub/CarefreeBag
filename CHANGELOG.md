@@ -2,6 +2,10 @@
 
 ## 1.30.0
 ### ✨ New
+- **Slot counts.** The number next to a group shows occupied bag slots, even when several stacks share an icon. Click the name to fold or expand the group.
+- **Group controls.** Hover over a group to move it one step, sort items or configure mail. Hold the name briefly to drag it. Drag empty title space to move the bag.
+- **Bank transfers.** Right-click a custom group or To Bank to choose automatic deposits, confirmation or no transfer. Switching between automated mail and deposits asks for confirmation.
+- **Fading.** The bag fades when you move away and brightens when you return.
 - ⚡ **Quick bar.** Click a group icon to keep its items open while you use them. Click again or outside the window to close it. Your existing icons stay in place.
 - 🎒 **Arrange your groups.** Drag a group title to the quick bar, reorder its icons or drag one back to the gold line in your bag. Right-click a title or icon for the same moves.
 - ➖ **Collapse in place.** The minus button keeps the title in your bag. Drop an item there straight away or hold it over the title for 0.6 seconds to open the group.

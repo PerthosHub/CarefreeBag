@@ -119,7 +119,7 @@ local function EnterButton(b)
 		b:SetScript("OnUpdate", function(self, elapsed)
 			age = age + elapsed
 			if not CursorHasItem() or not self.entry or self.entry.sec.key ~= key then LeaveTarget(self)
-			elseif age >= 0.6 then
+			elseif age >= ns.style.hover / 1000 then
 				self:SetScript("OnUpdate", nil)
 				if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
 				ns.ShowCategory(self, true)
@@ -132,7 +132,7 @@ end
 local function BarPosition(x, y)
 	local nearest, distance
 	for _, b in ipairs(buttons) do
-		if b.entry and not b.entry.dropOnly then
+		if b ~= drag.source and b.entry and not b.entry.dropOnly then
 			local _, cy = b:GetCenter()
 			local d = math.abs(y - cy)
 			if not distance or d < distance then nearest, distance = cy, d end
@@ -140,7 +140,7 @@ local function BarPosition(x, y)
 	end
 	local last
 	for i, b in ipairs(buttons) do
-		if b.entry and not b.entry.dropOnly then
+		if b ~= drag.source and b.entry and not b.entry.dropOnly then
 			local cx, cy = b:GetCenter()
 			if cy == nearest then
 				if x < cx then return b.entry.sec.key, b, "LEFT" end
@@ -150,6 +150,7 @@ local function BarPosition(x, y)
 	end
 	if last then
 		local nextButton = buttons[last + 1]
+		if nextButton == drag.source then nextButton = buttons[last + 2] end
 		return nextButton and nextButton.entry and nextButton.entry.sec.key, buttons[last], "RIGHT"
 	end
 end
@@ -171,8 +172,52 @@ local function DragGuide(main)
 	return guide
 end
 
+function ns.StepCategory(key, direction)
+	local sections = ns.DragSections()
+	if not sections then return end
+	for i, f in ipairs(sections) do
+		if f.sec.key == key and sections[i + direction] then
+			local before = sections[direction == 1 and i + 2 or i - 1]
+			ns.MoveCategory(key, false, before and before.sec.key, true)
+			return
+		end
+	end
+end
+
+-- Gebruik een onafhankelijke timer. De muis kan al buiten de titel staan.
+function ns.HoldCategory(button, getSection)
+	local timer = CreateFrame("Frame", nil, ns.main)
+	timer:Hide()
+	button:SetScript("OnMouseDown", function(self, mouse)
+		self.held = nil
+		if mouse ~= "LeftButton" or GetCursorInfo() or not ns.DragSections() then return end
+		timer.sec, timer.age = getSection(), 0
+		timer.x, timer.y = GetCursorPosition()
+		if timer.sec then timer:Show() end
+	end)
+	local function release()
+		timer:Hide()
+		if drag and drag.source == button then
+			local x, y = GetCursorPosition()
+			ns.EndCategoryDrag(math.abs(x-timer.x) + math.abs(y-timer.y) > 3)
+		end
+	end
+	button:SetScript("OnMouseUp", function(_, mouse) if mouse == "LeftButton" then release() end end)
+	timer:SetScript("OnUpdate", function(self, dt)
+		if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then release(); return end
+		if button.held then return end
+		if self.sec ~= getSection() or GetCursorInfo() then self:Hide(); return end
+		self.age = self.age + dt
+		if self.age * 1000 >= ns.style.hold then
+			button.held = true
+			ns.StartCategoryDrag(button, self.sec)
+		end
+	end)
+	button.holdTimer = timer
+end
+
 local function UpdateDrag(guide, elapsed)
-	local m, sections = ns.main, ns.DragSections()
+	local m, sections = ns.main, drag.sections
 	if not sections or GetCursorInfo() then ns.EndCategoryDrag(false); return end
 	local x, y = GetCursorPosition()
 	local scale = m:GetEffectiveScale()
@@ -229,8 +274,13 @@ function ns.StartCategoryDrag(source, sec)
 	ns.CloseCategory()
 	ns.ClearCategoryTargets()
 	m.dragGuide = m.dragGuide or DragGuide(m)
-	drag = { key = sec.key, source = source }
-	source:SetAlpha(0.45)
+	drag = { key = sec.key, source = source, sections = {} }
+	for _, f in ipairs(ns.DragSections()) do
+		if f.sec.key ~= sec.key then table.insert(drag.sections, f) end
+	end
+	ns.dragKey = sec.key
+	ns.CategoryGap(nil, true)
+	source:SetAlpha(0)
 	local guide = m.dragGuide
 	guide.label:SetText(sec.title)
 	guide:SetScript("OnUpdate", UpdateDrag)
@@ -252,11 +302,11 @@ function ns.EndCategoryDrag(commit)
 	local m, d = ns.main, drag
 	if commit then UpdateDrag(m.dragGuide) end
 	if not drag then return end
-	drag = nil
+	drag, ns.dragKey = nil, nil
 	m.dragGuide:SetScript("OnUpdate", nil)
 	m.dragGuide:Hide()
 	d.source:SetAlpha(d.source.normalAlpha or 1)
-	ns.CategoryGap(nil)
+	ns.CategoryGap(nil, true)
 	if m.footer.placeholder and m.footer.placeholder:IsShown() then
 		m.footer.placeholder:Hide()
 		m.freeBar:Show()
@@ -271,11 +321,7 @@ end
 local function NewButton(i)
 	local b = CreateFrame("Button", "CarefreeBagCategory" .. i, ns.main.footer)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	b:RegisterForDrag("LeftButton")
-	b:SetScript("OnDragStart", function(self)
-		if self.entry and not self.entry.dropOnly then ns.StartCategoryDrag(self, self.entry.sec) end
-	end)
-	b:SetScript("OnDragStop", function() ns.EndCategoryDrag(true) end)
+	ns.HoldCategory(b, function() return b.entry and not b.entry.dropOnly and b.entry.sec end)
 	b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	b.icon = b:CreateTexture(nil, "ARTWORK")
 	b.border = b:CreateTexture(nil, "OVERLAY")
@@ -300,6 +346,7 @@ local function NewButton(i)
 	end
 	b:SetScript("OnReceiveDrag", drop)
 	b:SetScript("OnClick", function(self, button)
+		if self.held then return end
 		if CursorHasItem() then drop(self); return end
 		if not self.entry or self.entry.dropOnly then return end
 		local sec = self.entry.sec
@@ -409,7 +456,7 @@ local function PlaceButtons(entries, width, size)
 		b:SetPoint("BOTTOMLEFT", ns.main, "BOTTOMLEFT", ns.PAD + x, ns.PAD + y + (row-h)/2)
 		x = x + w + ns.GAP
 		SetIcon(b, f.sec.key, w, h)
-		b.count:SetText(not f.dropOnly and #f.cells > 0 and #f.cells or "")
+		b.count:SetText(not f.dropOnly and #f.cells > 0 and (f.sec.occupied or #f.cells) or "")
 		local match = false
 		if not f.dropOnly and ns.searchText ~= "" then
 			for _, g in ipairs(f.cells) do

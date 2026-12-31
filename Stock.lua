@@ -290,12 +290,17 @@ end
 -- Hoeveel van elk item wil je in je tassen houden? "Keep N" (ch.stock), plus de vaste groep
 -- To Bank (#32): die items 0, tenzij je er zelf een "Keep N" voor hebt (dan houd je N).
 -- Tweede waarde: welke items uit To Bank komen.
+local approved, asked, pending = {}, {}, false
 local function Wants(items)
 	local w, tb = {}, {}
 	for id, n in pairs(ns.Stock()) do w[id] = n end
-	if ns.On("toBank") and ns.BankAuto() then
-		for _, e in ipairs(items) do
-			if not e.key and w[e.itemID] == nil and ns.SectionOf(e) == "toBank" then w[e.itemID] = 0; tb[e.itemID] = true end
+	for _, e in ipairs(items) do
+		if not e.key and w[e.itemID] == nil then
+			local key = ns.SectionOf(e)
+			local mode = ns.BankMode(key)
+			if mode == "auto" or (mode == "ask" and approved[key] and approved[key][e.itemID]) then
+				w[e.itemID], tb[e.itemID] = 0, true
+			end
 		end
 	end
 	return w, tb
@@ -392,9 +397,43 @@ local function BankStep()
 end
 
 local waits = 0
-local function BankStart()
-	if job or not ns.bankOpen or not ns.DB.enabled then return end
-	local w = Wants(Scan())
+local BankStart
+local function AskTransfer(items)
+	for _, e in ipairs(items) do
+		local key = ns.SectionOf(e)
+		if not e.key and not asked[key] and ns.Stock()[e.itemID] == nil and ns.BankMode(key) == "ask" then
+			local visit, ids = asked, {}
+			for _, item in ipairs(items) do
+				if not item.key and ns.SectionOf(item) == key and ns.Stock()[item.itemID] == nil then ids[item.itemID] = true end
+			end
+			asked[key], pending = true, true
+			local function resume(yes)
+				if visit ~= asked or not ns.bankOpen then return end
+				pending = false
+				if yes then approved[key] = ids end
+				C_Timer.After(0.1, BankStart)
+			end
+			StaticPopupDialogs["CAREFREEBAG_TRANSFER"] = {
+				text = T("Move %s to the bank?"), button1 = YES, button2 = NO,
+				timeout = 0, hideOnEscape = true, whileDead = true,
+				OnAccept = function() resume(true) end, OnCancel = function() resume(false) end,
+			}
+			StaticPopup_Show("CAREFREEBAG_TRANSFER", key == "toBank" and T("To Bank") or ns.CatByKey(key).name)
+			return true
+		end
+	end
+end
+
+ns.OnEvent("BANKFRAME_CLOSED", "transfer", function()
+	approved, asked, pending = {}, {}, false
+	StaticPopup_Hide("CAREFREEBAG_TRANSFER")
+end)
+
+BankStart = function()
+	if job or pending or not ns.bankOpen or not ns.DB.enabled then return end
+	local items = Scan()
+	if AskTransfer(items) then return end
+	local w = Wants(items)
 	if not next(w) then
 		-- To Bank: waarom er niets gebeurt (alleen bij verandering in de log)
 		if not ns.On("toBank") then Why("group is off")

@@ -95,7 +95,7 @@ check(not CarefreeBagSortMenu:IsShown() and not CarefreeBagMenuCatcher:IsShown()
 hdr.toggle:Fire("OnClick"); RunTimers()
 check(CFC().folded.prof and not names():find("Peacebloom"), "Professions ingeklapt: " .. names())
 hdr = nil; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then hdr = f end end
-check(hdr and hdr.toggle:IsShown() and not CFC().collapsed.prof, "ingeklapte kop met plus blijft in de tas")
+check(hdr and not hdr.toggle:IsShown() and not CFC().collapsed.prof, "ingeklapte kop zonder hoverknop blijft in de tas")
 hdr.toggle:Fire("OnClick"); RunTimers()
 check(names():find("Peacebloom"), "weer uitgeklapt")
 -- auto mail in de kop

@@ -218,14 +218,6 @@ local function BuildAdvanced()
 			T("Include item IDs with reminder actions in usage stats. Never sends the Google question."),
 			function() return ns.DB.statsShare and ns.DB.shareQuestIDs end, ns.SetQuestIDs)
 		y = y - ROW_H
-	elseif ns.StatsSupported and ns.StatsSupported() then
-		-- Alleen de maker: dev-venster aan/uit (`/cfb stats` opent het altijd)
-		config.statsDevCb = AddCheck(adv, 4, y, T("Show stats window (dev)"), T("Only for the developer: shows who shares stats and what comes in."),
-			function() return ns.DB.statsDevShow ~= false end, function(v)
-				ns.DB.statsDevShow = v
-				if v then ns.StatsDevShow() elseif ns.statsDev then ns.statsDev:Hide() end
-			end)
-		y = y - ROW_H
 	end
 	-- Tassenbalk van WoW zelf (BlizzBagBar.lua)
 	config.fillCb = AddCheck(adv, 4, y, T("Fill bar on the backpack"),
@@ -283,6 +275,20 @@ local function BuildAdvanced()
 			if ns.ViewRefresh then ns.ViewRefresh() end -- bankpaneel
 		end)
 	y = y - ROW_H
+	if ns.devBuild then
+		Heading(adv, "Developer", y - 4)
+		y = y - ROW_H
+		config.statsDevCb = AddCheck(adv, 4, y, T("Show stats window (dev)"), T("Only for the developer: shows who shares stats and what comes in."),
+			function() return ns.DB.statsDevShow ~= false end, function(v)
+				ns.DB.statsDevShow = v
+				if v then ns.StatsDevShow() elseif ns.statsDev then ns.statsDev:Hide() end
+			end)
+		config.statsDevCb:SetEnabled(ns.StatsIsCollector())
+		config.devButton = MakeButton(adv, "Developer settings", 170)
+		config.devButton:SetPoint("TOPRIGHT", -10, y)
+		config.devButton:SetScript("OnClick", function() ns.OpenDev() end)
+		y = y - ROW_H
+	end
 	config.advH = -y
 	adv:SetSize(CW - 2 * ns.PAD, config.advH)
 end
@@ -929,4 +935,244 @@ function ns.BuildMinimapButton()
 	btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	btn:SetShown(not ns.DB.hideMinimap)
 	PlaceMinimapButton(btn)
+end
+
+-- Alleen lokale -dev builds. Presets en de goedgekeurde momentopname staan los van elkaar.
+if ns.devBuild then
+local colors = {"Goud","IJsblauw","Wit","Groen","Oranje","Lila"}
+local tabs = {
+	{"Algemeen",
+		{"columns","Kolommen",0,30,"0 volgt de tasbreedte uit de normale opties. Minimaal 5 kolommen."},
+		{"search","Zoekbalk (px)",100,420,"Maximale breedte. Op een smalle tas wordt de balk korter."},
+		{"logo","CFB-icoon (%)",80,145,"100 is de oorspronkelijke grootte van 22 pixels."},
+		{"fade","Vervagen",0,1,"Laat de tas vervagen als je muis erbuiten komt.",{[0]="Uit","Aan"}},
+		{"backdrop","Achtergrond (%)",10,100,"Zichtbaarheid van de rand en het venster buiten de tas."},
+		{"contents","Inhoud (%)",10,100,"Zichtbaarheid van items, tekst en knoppen buiten de tas."},
+		{"delay","Wachttijd (ms)",0,1500,"Pauze voordat de tas begint te vervagen."},
+		{"duration","Overgang (ms)",0,1000,"Hoe lang het vervagen duurt. 0 werkt direct."}},
+	{"Categorieën",
+		{"title","Titel (px)",10,20,"Hoogte van de categorienaam."},
+		{"font","Lettertype",1,3,"Gebruikt de lettertypen van je WoW-client.",{"Standaard","Namen","Schade"}},
+		{"icon","Icoon (px)",12,25,"Afmeting van het categorie-icoon naast de naam."},
+		{"action","Acties (px)",16,22,"Ruimte voor post, bank, verplaatsen en sorteren."},
+		{"minusGap","Na plus/min (px)",1,14,"Ruimte tot het icoon. Plus en min blijven 15 pixels."},
+		{"titleGap","Voor titel (px)",1,14,"Ruimte tussen het icoon en de categorienaam."},
+		{"count","Aantal (px)",8,17,"Grootte van het aantal bezette vakjes."},
+		{"countAlpha","Aantal (%)",30,100,"Sterkte van de titelkleur voor het aantal."}},
+	{"Items",
+		{"tile","Item (px)",30,54,"Breedte en hoogte van een itemvakje."},
+		{"gap","Tussenruimte (px)",1,12,"Afstand tussen twee vakjes, horizontaal en verticaal."},
+		{"padding","Zijmarge (px)",13,30,"Ruimte links en rechts van de rij, ook met schuifbalk."}},
+	{"Animatie",
+		{"edgeTime","Gouden rand (ms)",0,800,"Duur van het verschijnen en verdwijnen van de rand."},
+		{"intensity","Sterkte (%)",0,100,"Helderheid van de rand om de aangewezen categorie."}},
+	{"Bediening",
+		{"hold","Oppakken (ms)",50,600,"Houd de naam of het snelbalkicoon zo lang ingedrukt."},
+		{"hover","Uitklappen (ms)",100,1500,"Wachttijd met een item boven een gesloten categorie."}},
+	{"Kleuren",
+		{"custom","Eigen titels",1,6,"Titel en aantal van je eigen categorieën.",colors},
+		{"fixed","Vaste titels",1,6,"Titel en aantal van vaste categorieën.",colors},
+		{"gold","Aanwijsrand",1,6,"Rand rond de volledige categorie bij aanwijzen.",colors},
+		{"background","Achtergrond",1,6,"Donkere tint van het tasvenster.",{"Zwart","Blauw","Grijs","Groen","Bruin","Paars"}}},
+}
+
+local function snapshot(values)
+	local result = {}
+	for _, tab in ipairs(tabs) do
+		for i=2,#tab do
+			local r = tab[i]
+			result[r[1]] = math.min(r[4], math.max(r[3], tonumber(values and values[r[1]]) or ns.designDefaults[r[1]]))
+		end
+	end
+	return result
+end
+local function display(r, value)
+	return r[6] and r[6][value] or tostring(value)
+end
+
+ns.DesignSnapshot = snapshot
+function ns.OpenDev()
+	ns.HideConfig()
+	if not ns.main:IsShown() then ns.ShowMain() end
+	if ns.devPanel then ns.devPanel:Show(); return end
+	local p = NewWindow("CarefreeBagDeveloper", "CarefreeBag  •  Developer", 540, 570, 0.96)
+	ns.devPanel = p
+	p:SetPoint("TOPRIGHT", ns.main, "TOPLEFT", -8, 0)
+	p:SetFrameStrata("DIALOG")
+	local db = ns.DB
+	db.devPresets = db.devPresets or {}
+	db.devStyle = snapshot(db.devStyle)
+	local rows, buttons, current, busy = {}, {}, 1
+	local function label(parent, x, y, font)
+		local t = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
+		t:SetPoint("TOPLEFT", x, y)
+		t:SetJustifyH("LEFT")
+		return t
+	end
+	local function button(parent, text, x, y, w, fn)
+		local b = MakeButton(parent, text, w)
+		b:SetPoint("TOPLEFT", x, y)
+		b:SetScript("OnClick", fn)
+		return b
+	end
+	local status = label(p, 22, -536, "GameFontNormalSmall")
+	local function refresh(message)
+		busy = true
+		for i,b in ipairs(buttons) do b:SetEnabled(i ~= current) end
+		for i,row in ipairs(rows) do
+			local r = tabs[current][i+1]
+			row.spec = r
+			row:SetShown(r ~= nil)
+			if r then
+				local n = db.devStyle[r[1]]
+				row.nameLabel:SetText(r[2])
+				row.help:SetText(r[5])
+				row.slider:SetMinMaxValues(r[3], r[4])
+				row.slider:SetValue(n)
+				row.slider:SetShown(not r[6])
+				row.edit:SetShown(not r[6])
+				row.edit:SetText(tostring(n))
+				row.pick:SetShown(r[6] ~= nil)
+				row.pick:SetText(display(r,n))
+				row.reset:SetEnabled(n ~= ns.designDefaults[r[1]])
+			end
+		end
+		busy = false
+		status:SetText(message or "Wijzigingen zijn live. Alleen een bevestigde selectie gaat mee in de release.")
+		ns.ApplyDesign(db.devStyle)
+		ns.Refresh()
+	end
+	for i,tab in ipairs(tabs) do
+		local index = i
+		buttons[i] = button(p, tab[1], 17+(i-1)*84, -34, 84, function() current=index; refresh() end)
+	end
+	for i=1,8 do
+		local row = CreateFrame("Frame", nil, p)
+		rows[i] = row
+		row:SetSize(500,44)
+		row:SetPoint("TOPLEFT",20,-65-(i-1)*45)
+		row.nameLabel = label(row,2,-4,"GameFontNormal")
+		row.help = label(row,2,-25)
+		local function set(n)
+			if busy or not row.spec then return end
+			local r = row.spec
+			if r[1]=="columns" and n and n<5 then n=n<3 and 0 or 5 end
+			if n then db.devStyle[r[1]] = math.max(r[3], math.min(r[4], math.floor(n+0.5))) end
+			refresh()
+		end
+		row.slider = CreateFrame("Slider", nil, row, "OptionsSliderTemplate")
+		for _,region in ipairs({row.slider:GetRegions()}) do
+			if region:IsObjectType("FontString") then region:Hide() end
+		end
+		row.slider:SetOrientation("HORIZONTAL")
+		row.slider:SetSize(200,16)
+		row.slider:SetPoint("TOPLEFT",152,-3)
+		row.slider:SetValueStep(1)
+		row.slider:SetObeyStepOnDrag(true)
+		row.slider:SetScript("OnValueChanged", function(_,value) set(value) end)
+		local edit = CreateFrame("EditBox", nil, row, "InputBoxTemplate")
+		row.edit = edit
+		edit:SetSize(48,20)
+		edit:SetPoint("TOPLEFT",369,0)
+		edit:SetAutoFocus(false)
+		edit:SetNumeric(true)
+		edit:SetScript("OnEnterPressed", function(self) set(tonumber(self:GetText())); self:ClearFocus() end)
+		edit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); refresh() end)
+		row.pick = button(row,"",152,0,260,function(self)
+			local list, r = {}, row.spec
+			for n=r[3],r[4] do
+				local value=n
+				list[#list+1]={text=display(r,n),fn=function() set(value) end}
+			end
+			ns.ChoiceMenu(self,r[2],list)
+		end)
+		row.reset = button(row,"Herstel",428,0,72,function() set(ns.designDefaults[row.spec[1]]) end)
+	end
+	p.rows = rows
+	button(p,"Herstel tab",20,-429,110,function()
+		for i=2,#tabs[current] do
+			local key=tabs[current][i][1]
+			db.devStyle[key]=ns.designDefaults[key]
+		end
+		refresh()
+	end)
+	local compare = button(p,"Origineel vasthouden",132,-429,174,nil)
+	local function restore()
+		if p.comparing then p.comparing=nil; refresh() end
+	end
+	compare:SetScript("OnMouseDown", function()
+		p.comparing=true
+		ns.ApplyDesign()
+		ns.Refresh()
+	end)
+	compare:SetScript("OnMouseUp",restore)
+	compare:SetScript("OnLeave",restore)
+	local preview = button(p,"Preview transparency",308,-429,212,function(self)
+		ns.previewFade = not ns.previewFade
+		self:SetText(ns.previewFade and "Stop preview" or "Preview transparency")
+	end)
+	p:SetScript("OnHide",function()
+		restore()
+		ns.previewFade=nil
+		preview:SetText("Preview transparency")
+	end)
+	local name = CreateFrame("EditBox",nil,p,"InputBoxTemplate")
+	name:SetSize(174,22)
+	name:SetPoint("TOPLEFT",28,-463)
+	name:SetAutoFocus(false)
+	name:SetMaxLetters(24)
+	name:SetText("Preset 1")
+	name:SetScript("OnEnterPressed",name.ClearFocus)
+	button(p,"Bewaar preset",211,-463,151,function()
+		local key = name:GetText():match("^%s*(.-)%s*$")
+		if key == "" then status:SetText("Geef je preset een naam."); return end
+		db.devPresets[key] = snapshot(db.devStyle)
+		refresh("Opgeslagen als " .. key)
+	end)
+	button(p,"Laad preset",365,-463,155,function(self)
+		local choices = {}
+		for key,values in pairs(db.devPresets) do
+			local k,v = key,values
+			choices[#choices+1] = {text=k,fn=function()
+				db.devStyle=snapshot(v)
+				name:SetText(k)
+				refresh("Geladen: " .. k)
+			end}
+		end
+		if #choices==0 then status:SetText("Bewaar eerst een preset."); return end
+		table.sort(choices,function(a,b) return a.text<b.text end)
+		ns.ChoiceMenu(self,"Presets",choices)
+	end)
+	local review = CreateFrame("Frame", nil, p, "BackdropTemplate")
+	review:SetAllPoints()
+	review:SetFrameLevel(p:GetFrameLevel()+15)
+	review:EnableMouse(true)
+	review:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8"})
+	review:SetBackdropColor(0.05,0.04,0.03,1)
+	local heading = label(review,22,-24,"GameFontNormalLarge")
+	heading:SetText("Wijzigingen voor de volgende release")
+	local changes = label(review,22,-62,"GameFontHighlight")
+	changes:SetWidth(500)
+	button(review,"Terug",20,-510,130,function() review:Hide() end)
+	button(review,"Set as release defaults",250,-510,270,function()
+		db.devRelease = snapshot(db.devStyle)
+		review:Hide()
+		refresh("Selectie bewaard. WoW schrijft deze bij /reload of uitloggen naar schijf.")
+	end)
+	review:Hide()
+	p.reviewButton = button(p,"Bekijk verschillen en kies releasestandaard",20,-499,500,function()
+		local lines={}
+		for _,tab in ipairs(tabs) do
+			for i=2,#tab do
+				local r=tab[i]
+				local v, old = db.devStyle[r[1]],ns.designDefaults[r[1]]
+				if v~=old then lines[#lines+1]=r[2].."    "..display(r,old).. "  naar  "..display(r,v) end
+			end
+		end
+		changes:SetText(#lines==0 and "Geen verschillen met de standaard." or table.concat(lines,"\n"))
+		review:Show()
+	end)
+	p:SetScript("OnShow", function() review:Hide(); refresh() end)
+	p:Show()
+end
 end

@@ -27,10 +27,13 @@ function m.scroll:IsMouseOver() return not inBar end
 function m.scroll:GetTop() return 500 end
 function GetCursorPosition() return x,y end
 local function start(source)
-  source:Fire("OnDragStart")
+  source = source.title or source
+  source:Fire("OnMouseDown","LeftButton")
+  source.holdTimer:Fire("OnUpdate",0.15)
+  x=x+4
   m.dragGuide:Fire("OnUpdate",0.02)
 end
-local function stop(source) source:Fire("OnDragStop"); RunTimers() end
+local function stop(source) (source.title or source):Fire("OnMouseUp","LeftButton"); RunTimers() end
 local prof = header("prof")
 function m:GetPoint() return "CENTER", UIParent, "CENTER", 0, self.centerY or 0 end
 local height = m:GetHeight()

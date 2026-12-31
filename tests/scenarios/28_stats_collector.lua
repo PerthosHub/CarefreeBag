@@ -14,6 +14,7 @@ C_ChatInfo = {
 }
 function JoinTemporaryChannel(n) JOINED = n end
 function GetChannelName(n) if n == JOINED then return 5 end return 0 end
+function C_AddOns.GetAddOnMetadata() return "1.30.0-dev" end
 local NS = LoadAddon({})
 NS.STATS_COLLECTORS[NS.NameHash("Thrall Frostwolf")] = true -- dit karakter is de maker
 local function E(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
