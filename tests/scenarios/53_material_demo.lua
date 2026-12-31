@@ -5,7 +5,7 @@ local job
 function GetProfessions() return job, nil, nil, nil end
 function GetProfessionInfo() return "Blacksmithing", nil, 25, 75, nil, nil, 164 end
 local own = { cats = {{key="craft", name="My group", mailTo="Other Alt", mailMode="send"}},
-  assign = {[2770]="craft"}, materialLater={greenRole=true} }
+  assign = {[2770]="craft"}, materialIntroDone=true, materialLater={greenRole=true} }
 CarefreeBagDB = {lang="en", lastRealm="A", chars={["Thrall Frostwolf-A"]=own, ["Thrall Stormrage-A"]={}}}
 local ns = LoadAddon({})
 local function event(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end

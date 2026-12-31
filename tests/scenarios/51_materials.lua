@@ -13,6 +13,7 @@ end
 local function event(ev, ...) DRIVER:Fire("OnEvent", ev, ...); RunTimers() end
 local ns = LoadAddon({})
 event("ADDON_LOADED", "CarefreeBag"); event("PLAYER_LOGIN")
+NOW = NOW + 7200
 PressKey("B"); RunTimers()
 local ch = ns.CS()
 local function item(i) return ns.Scan()[i] end

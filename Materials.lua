@@ -3,13 +3,52 @@
 local _, ns = ...
 local T = ns.T
 local known, lastStatus, dialog
-local later = {}
-local function Defer()
-	if not dialog.question then return end
-	later[dialog.question] = true
-	dialog.character.materialLater = later
-	ns.Log("decide later: " .. dialog.question)
+-- De eerste twee uur gelden voor de hele installatie, ook zonder statistieken.
+local started
+ns.OnEvent("PLAYER_LOGIN", "material wait", function() started = GetTime() end)
+local function Waiting()
+	if not ns.DB.materialWait then return false end
+	if not started then return true end
+	local now = GetTime()
+	local left = ns.DB.materialWait - (now - started)
+	started = now
+	ns.DB.materialWait = left > 0 and left or nil
+	return left > 0
+end
+ns.OnEvent("PLAYER_LOGOUT", "material wait", Waiting)
+
+local function Clock() return GetServerTime and GetServerTime() or time() end
+-- true betekent definitief gesloten, ook bij oude keuzes zonder tijdstip.
+local function Quiet(ch, key)
+	local value = ch.materialLater and ch.materialLater[key]
+	return value == true or (type(value) == "number" and value > Clock())
+end
+local function Remember(value)
+	local ch, key = dialog.character, dialog.question
+	if not key then return end
+	ch.materialLater = ch.materialLater or {}
+	ch.materialLater[key] = value
 	dialog.question = nil
+end
+
+local function OwnLayout(ch)
+	if next(ns.Assign()) or next(ch.manual) or next(ch.hiddenGroups or {}) then return true end
+	for _, c in ipairs(ch.cats) do
+		if not c.preset or (c.mailTo or "") ~= "" or c.professions then return true end
+	end
+end
+
+-- Leg alleen de bestaande beroepen vast. Een later geleerd beroep blijft welkom.
+local function InitQuestions(ch)
+	if ch.materialIntroDone then return end
+	if OwnLayout(ch) then
+		local saved = ch.materialLater or {}
+		ch.materialLater = saved
+		saved.materialRole = saved.materialRole or true
+		saved.greenRole = saved.greenRole or true
+		for id in pairs(known or {}) do saved[id] = saved[id] or true end
+	end
+	if known then ch.materialIntroDone = true end
 end
 local primary = { [164]=true, [165]=true, [171]=true, [182]=true, [186]=true,
 	[197]=true, [202]=true, [333]=true, [393]=true, [755]=true, [773]=true }
@@ -212,7 +251,7 @@ local function Begin(title, body, question, mail, titleIcon)
 		dialog.measure = dialog:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 		dialog.measure:Hide()
 		dialog:SetScript("OnHide", function(f)
-			Defer()
+			Remember(true)
 			f.temporarySide = nil
 			if f.input then f.input:ClearFocus(); f.suggestions:Hide() end
 			for _, b in ipairs(f.buttons) do HideTip(b) end
@@ -319,7 +358,8 @@ local function Begin(title, body, question, mail, titleIcon)
 end
 
 function ns.CloseMaterials()
-	if dialog then dialog:Hide() end
+	-- De tas sluiten of een ander paneel openen is geen antwoord.
+	if dialog then dialog.question = nil; dialog:Hide() end
 end
 
 -- Eigen karakters eerst, dan WoW-vrienden. Een suggestie is nooit een keuze
@@ -495,8 +535,10 @@ end
 local function Footer(row, other)
 	row("button", T("Leave uncategorized"), other,
 		T("Keep these items in Other until you decide where they belong."), ns.CategoryIcon("other"))
-	row("button", T("Decide later"), ns.CloseMaterials,
-		T("CarefreeBag will ask you again the next time you log in and open your bags."), Icon("INV_Misc_PocketWatch_01"))
+	row("button", T("Decide later"), function()
+		Remember(Clock() + 3 * 86400)
+		dialog:Hide()
+	end, T("CarefreeBag will ask again in three days when you open your bags."), Icon("INV_Misc_PocketWatch_01"))
 	dialog.y = dialog.y + 6
 	row("hint", T("Not sure? Don’t worry. Drag an item where you want it, and I’ll remember."))
 end
@@ -591,16 +633,18 @@ local function Check()
 		(dialog and dialog:IsShown()) or ns.SidePanelOpen(dialog) or ns.mail.busy or (MailFrame and MailFrame:IsShown()) then return end
 	local ch = ns.CharEntry()
 	if not ch or not ns.UniqueCharacter() then return end
+	if Waiting() then return end
+	InitQuestions(ch)
 	for id, job in pairs(known or {}) do
-		local answered = later[id] or (ch.skipProfession and ch.skipProfession[id])
+		local answered = Quiet(ch, id) or (ch.skipProfession and ch.skipProfession[id])
 			or (ch.uncategorized and ch.uncategorized[id])
 		for _, c in ipairs(ch.cats) do
 			if c.professions and c.professions[id] then answered = true end
 		end
 		if not answered then return AskProfession(ch, id, job) end
 	end
-	local mats = known and not later.materialRole and not Destination(ch, "materialRole")
-	local gear = not later.greenRole and not Destination(ch, "greenRole") and ns.On("boe")
+	local mats = known and not Quiet(ch, "materialRole") and not Destination(ch, "materialRole")
+	local gear = not Quiet(ch, "greenRole") and not Destination(ch, "greenRole") and ns.On("boe")
 	if not mats and not gear then return end
 	local count, greens, itemIcon = 0, 0, nil
 	for _, e in ipairs(ns.Scan()) do
@@ -629,7 +673,6 @@ ns.OnEvent("BANKFRAME_OPENED", "materials", function()
 	end
 end)
 
--- Uitstel overleeft een UI-reload en zonewissel, niet een nieuwe login.
 -- Alleen de tas zelf opent een vraag, nooit het inloggen.
 -- Alleen de standaardnaam uit de vorige ontwikkelversie aanpassen.
 local oldAltTitle = { ["Mail to Bank Alt"]=true, ["Naar bankalt sturen"]=true,
@@ -637,25 +680,23 @@ local oldAltTitle = { ["Mail to Bank Alt"]=true, ["Naar bankalt sturen"]=true,
 	["Enviar al personaje banco"]=true, ["Enviar ao personagem de banco"]=true,
 	["Invia al personaggio banca"]=true, ["Отправить банкиру"]=true }
 local entered
-ns.OnEvent("PLAYER_ENTERING_WORLD", "professions", function(_, initial, reload)
+ns.OnEvent("PLAYER_ENTERING_WORLD", "professions", function()
+	Update()
 	if not entered then
 		local ch = ns.CharEntry()
 		if ch and ns.UniqueCharacter() then
 			for _, c in ipairs(ch.cats) do
 				if c.materialRole == "bank" and oldAltTitle[c.name] then c.name = T("Mail to Alt") end
 			end
-			if reload and not initial then later = ch.materialLater or later end
-			ch.materialLater = later
+			if not Waiting() then InitQuestions(ch) end
 		end
 		entered = true
 	end
-	Update()
 end)
 ns.OnEvent("SKILL_LINES_CHANGED", "professions", function()
 	local old = lastStatus
 	Update()
 	if old ~= lastStatus then
-		if dialog then dialog.question = nil end
 		ns.CloseMaterials()
 		ns.Refresh()
 		Check()

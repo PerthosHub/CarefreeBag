@@ -58,7 +58,12 @@ function ns.NewWindow(name, title, w, h, backgroundAlpha)
 		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, title and -4 or -9)
 		close:SetScript("OnClick", function() f.why = "X button"; f:Hide() end)
 	end
-	if UISpecialFrames then tinsert(UISpecialFrames, name) end
+	if UISpecialFrames then
+		-- Escape moet de beroepsvraag bereiken voordat het sluiten van de tas
+		-- de vraag als onderbroken behandelt.
+		if name == "CarefreeBagMaterials" then table.insert(UISpecialFrames, 1, name)
+		else tinsert(UISpecialFrames, name) end
+	end
 	f:Hide()
 	return f
 end

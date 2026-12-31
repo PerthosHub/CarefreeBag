@@ -21,7 +21,7 @@ local function SAVED()
   return {
     lang = "nl", enabled = true, lastVersion = "1.10.1", autoSell = true, autoSellAsked = true,
     mailAlwaysAuto = false, keysOffDone = true, showSort = true, maxCols = 10, maxViewH = 300, vendorItems = { [159] = true }, ahListPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 50, y = -60 }, ahEnoughOpen = true, ahListSize = { w = 320, h = 400 }, autoBags = false,
-    bagFill = true, lootPanel = false, mailSubject = false,
+    bagFill = true, lootPanel = false, mailSubject = false, materialWait = 3540,
     categoryScale = 75, defaultBagBar = "recent", boeMail = "Thrall Stormrage", boeMailMode = "manual",
     miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
     aiLang = "fr", shareQuestIDs = true, statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
@@ -33,7 +33,7 @@ local function SAVED()
         -- eigen groep "To Bank" van vóór de vaste groep (#32): blijft, behalve bij de maker
         cats = { { key = "drinks", name = "Drinks", greenRole = "ah" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage", mailMode = "attach", icon = 98765,
           materialRole = "bank", professions = { [186] = "mail", [393] = true } }, { key = "tobank", name = "To Bank" } },
-        materialLater = { [333] = true }, uncategorized = { [164] = true }, skipProfession = { [197] = true },
+        materialIntroDone = true, materialLater = { [333] = true, [393] = 1900000000 }, uncategorized = { [164] = true }, skipProfession = { [197] = true },
         order = { "drinks", "craft", "tobank", "quest", "other" }, collapsed = { craft = true }, keepGroups = { tobank = true },
         bankAutoOff = true, bagBarMode = "backpack", bagsOnOpen = { backpack = false, recent = true },
         categoryIcons = { grey = 12345 }, keysExpanded = true, hiddenGroups = { drinks = true, tobank = true },
@@ -63,6 +63,7 @@ local function KeptAll(NS, label)
   check(NS.charKey == ME, label .. ": eigen sleutel met realm: " .. tostring(NS.charKey))
   check(not db.chars["Thrall Frostwolf-"], label .. ": geen nieuwe sleutel zonder realm (" .. keys() .. ")")
   local ch = db.chars[ME]
+  check(db.materialWait == 3540 and ch.materialIntroDone and ch.materialLater[393] == 1900000000, label .. ": wachttijd en drie dagen uitstel blijven")
   check(ch.assign[2589] == "drinks" and ch.assign[4599] == "drinks", label .. ": geleerde items blijven in hun groep")
   check(ch.groupHintSeen, label .. ": de uitleg bij het slepen blijft gezien")
   check(ch.cats[1].greenRole == "ah" and ch.cats[2].materialRole == "bank", label .. ": AH en postbestemming blijven")

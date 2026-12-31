@@ -1,6 +1,9 @@
 local function check(ok, msg) assert(ok, "MISLUKT: " .. msg); print("ok  " .. msg) end
 UIParent:SetSize(1280,800)
 local job
+local clock = 1800000000
+function GetServerTime() return clock end
+local days = 3 * 86400
 function GetProfessions() return job, nil, nil, nil end
 function GetProfessionInfo(i) return "Mining",123456,3,300,nil,nil,186 end
 function UnitClass() return "Mage","MAGE" end
@@ -30,6 +33,17 @@ local function item(i) return ns.Scan()[i] end
 local function sec(i) return ns.SectionOf(item(i)) end
 job = 1
 login(false)
+open()
+check(not visible(), "nieuwe installatie begint zonder vragen")
+NOW = NOW + 3600
+event("PLAYER_LOGOUT")
+clock = clock + days
+login(false)
+NOW = NOW + 3599
+open()
+check(not visible() and ns.DB.materialWait == 1, "offline tijd telt niet mee")
+ns.main:Hide()
+NOW = NOW + 1
 ns.ShowMain()
 event("BANKFRAME_OPENED")
 check(not visible(), "automatisch geopende tassen stellen bij de bank geen beroepsvraag")
@@ -48,6 +62,7 @@ click("Decide later")
 check(not ns.CatByKey("mining"), "uitstellen maakt geen beroepsgroep aan")
 job = nil
 for _,action in ipairs({"Decide later","X","Escape"}) do
+  ns.CS().materialLater.materialRole = nil -- onafhankelijke keuze per proef
   login(false); open()
   local f = CarefreeBagMaterials
   check(visible() and f.question == "materialRole", "vraag bij openen voor " .. action)
@@ -56,13 +71,18 @@ for _,action in ipairs({"Decide later","X","Escape"}) do
       if b.parent == f and b.__kind == "Button" and b:GetText() == "" and b:GetScript("OnClick") then b:Fire("OnClick"); break end
     end
   elseif action == "Escape" then
-    for _,name in ipairs(UISpecialFrames) do if name == "CarefreeBagMaterials" then _G[name]:Hide() end end
+    for _,name in ipairs(UISpecialFrames) do if _G[name] then _G[name]:Hide() end end
   else click(action) end
   check(not visible() and sec(1) == "prof", "uitgesteld zonder indeling")
   ns.main:Hide(); open(); event("PLAYER_ENTERING_WORLD",false,false); event("PLAYER_REGEN_ENABLED")
   check(not visible(), "niet bij opnieuw openen of zonewissel")
   login(true); open(); check(not visible(), "uitstel blijft na reload")
+  clock = clock + days - 1
+  login(false); open(); check(not visible(), "stil vóór drie dagen na " .. action)
+  clock = clock + 1
+  login(false); open(); check((not not visible()) == (action == "Decide later"), "na drie dagen: " .. action)
 end
+ns.CS().materialLater.materialRole = nil
 job=1
 login(false); open()
 local f = CarefreeBagMaterials
@@ -84,6 +104,7 @@ ns.main:Hide(); open()
 check(f.question == "materialRole" and f.rows.body2:GetText():find("3 tradeable"), "alleen overige materialen tellen mee")
 click("Leave uncategorized")
 check(sec(2) == "other" and sec(1) == "prof" and not visible(), "uitstel en Other onafhankelijk")
+clock = clock + days
 login(false); open(); click("Create a new group")
 check(sec(2) == "other" and not visible(), "Other blijft na login")
 BAGS[0][3]={itemID=9001,count=1}; BAGS[0][4]={itemID=9002,count=1}
@@ -96,6 +117,7 @@ check(visible() and CarefreeBagMaterials.rows.body2:GetText():find("1 green"), "
 check(CarefreeBagMaterials.titleIcon.file == 98765 and CarefreeBagMaterials.titleBorder:IsShown(), "groene rand om een echt voorgesteld voorwerp")
 click("Decide later")
 ns.main:Hide(); open(); check(not visible(), "BoE ook uitstelbaar")
+clock = clock + days
 login(false); open()
 ns.DB.chars["Thrall Stormrage-"] = { snap = { name="Thrall Stormrage" } }
 click("Mail to Alt"); CarefreeBagMaterials.pick:Fire("OnClick")
@@ -119,3 +141,27 @@ MY_SURNAME="Windrunner"
 login(false); open(); click("Leave uncategorized"); click("Leave uncategorized"); click("Leave uncategorized")
 login(false); open()
 check(not visible() and sec(3) == "other" and sec(4) == "boe", "Other blijft ook voor groene BoE na opnieuw inloggen")
+
+-- Update met eigen indeling en een tweede karakter met dezelfde voornaam.
+MY_SURNAME="Frostwolf"
+local own = {assign={[2770]="prof"}}
+local alt = {materialLater={[186]=true}}
+CarefreeBagDB = {lang="en", chars={["Thrall Frostwolf-"]=own, ["Thrall Stormrage-"]=alt}}
+login(false); open()
+check(ns.CS()==own and not visible() and not alt.materialIntroDone, "eigen indeling blijft stil en alt ongemoeid")
+local skin
+function GetProfessions() return 186, skin end
+function GetProfessionInfo(i) return i==186 and "Mining" or "Skinning",123456,3,300,nil,nil,i end
+skin=393
+event("SKILL_LINES_CHANGED")
+check(visible() and CarefreeBagMaterials.question==393, "nieuw geleerd beroep krijgt wel een voorstel")
+ns.main:Hide(); open()
+check(visible(), "tas sluiten is geen definitieve afwijzing")
+CarefreeBagMaterials:Hide()
+clock = clock + days
+login(false); open()
+check(not visible() and own.assign[2770]=="prof", "afwijzen blijft stil en behoudt indeling")
+MY_SURNAME="Stormrage"
+skin=nil
+login(false); open()
+check(ns.CS()==alt and visible() and CarefreeBagMaterials.question=="materialRole", "oude uitgestelde Mining blijft stil zonder andere vragen op alt te blokkeren")

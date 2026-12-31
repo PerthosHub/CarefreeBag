@@ -192,6 +192,7 @@ function ns.Defaults()
 	local fresh = (CarefreeBagDB == nil) or (next(CarefreeBagDB) == nil)
 	CarefreeBagDB = CarefreeBagDB or {}
 	ns.DB = CarefreeBagDB
+	if fresh then ns.DB.materialWait = 7200 end
 	if ns.DB.defaultBagBar == nil then ns.DB.defaultBagBar = fresh and "recent" or "blizzard" end
 	-- Taal: bestaande installaties (van voor 0.6.0) waren Nederlands.
 	if ns.DB.lang == nil then ns.DB.lang = fresh and ns.ClientLanguage() or "nl" end
