@@ -30,9 +30,10 @@ Open groepen blijven volledig zichtbaar. Tijdens het slepen staat de plus in de 
 - [x] Laat een gouden WoW-rand rond de titel en alle items van de uitgeklapte categorie kort oplichten en vervagen.
 - [x] Dim alleen lege ingeklapte groepen op de onderste balk. Laat ze op hun eigen plek staan. Houd de gekozen in- of uitgeklapte stand vast als het laatste item verdwijnt, bijvoorbeeld bij het wisselen van uitrustingsset.
 - [x] Laat de speler een categorie expliciet verbergen. Toon die alleen tijdens het slepen als bestemming. Verberg haar weer na neerzetten of annuleren.
-- [x] Zet het categorie-icoon vóór de titel. Toon het minnetje en het sorteericoon alleen zolang de muis boven de categorieregel staat. Reserveer links ruimte voor het minnetje zodat icoon en titel op hun plek blijven.
+- [x] Zet het categorie-icoon vóór de titel. Toon het minnetje, sorteren en post alleen bij een lege cursor boven de hele zichtbare categorie, inclusief items en tussenruimte. Reserveer links ruimte voor het minnetje zodat icoon en titel op hun plek blijven.
 - [x] Klik op het icoon van een open groep om het te wijzigen. Bij aanwijzen verschijnt een veer. De groepsnaam heeft geen tooltip.
-- [x] Stel de ontvanger en verzendwijze in via de mailbox op de groepsregel. Handmatig toont bij aanwijzen een halfdoorzichtige mailbox. Klaarzetten toont een volle mailbox en automatisch verzenden voegt een gouden A toe.
+- [x] Stel de ontvanger en verzendwijze in via de mailbox op de groepsregel. Bij aanwijzen toont handmatig een halfdoorzichtige mailbox, klaarzetten een volle mailbox en automatisch verzenden ook een gouden A. In rust zijn alle drie verborgen.
+- [ ] Vergelijk in Forever de gouden A met een taalneutrale markering. Controleer de schaduw boven de voetregel met en zonder scrollen en de leesbaarheid van bedragen op 85,5% van de oorspronkelijke grootte.
 - [x] Gebruik linksboven het CFB-logo met de gouden C op de buidel.
 - [ ] Controleer in Forever het logo, de veer en de drie mailboxstanden. Controleer ook met een uitrustingswissel, een volle tas en een smal venster. Test ook slepen naar een verborgen groep en annuleren.
 
@@ -153,6 +154,8 @@ Scenario’s 51–53 controleren de vier vragen met nagebootste gegevens. De sel
 ## 5 · Feedback en inzicht
 
 **Huidige situatie** · Lokaal bewaart CarefreeBag 300 logregels, 200 belangrijke gebeurtenissen en de laatste fout. Daar kunnen karakternamen en itemgegevens in staan. Bij toestemming voor statistieken deelt de addon onder andere versie, taal, gebruikstellers, instellingen en maximaal vijf veelvoorkomende foutteksten per pakket via een gedeeld kanaal. Questitem-ID’s hebben een eigen vinkje. Controleer eerst of foutteksten verder gefilterd moeten worden. Voorstel voor een eerste proef is een kopieerbaar bericht met een apart, vooraf zichtbaar technisch overzicht.
+
+**Eerste ontwerp ter bespreking** · Eén knop Feedback in de opties en een snelkoppeling via `/cfb feedback`. Bij Idee alleen de vraag wat de speler graag zou kunnen doen. Bij Probleem vragen wat de speler deed en wat er misging. Laat de speler zelf kiezen of versie, client, taal en de laatste foutcode mee mogen. Bouw het overzicht uit die velden op zonder vrije fouttekst, namen, postadressen of inventaris. Toon het volledige bericht vóór kopiëren of verzenden. Onderzoek privébezorging afzonderlijk. Houd kopiëren beschikbaar als de maker offline is.
 
 - [ ] Bied in opties en Discover een kort Engelstalig formulier met vertalingen voor probleem, idee of ervaring. Daarnaast kopieerbare links naar CurseForge en GitHub. Houd een goed lokaal log via `/cfb log`.
 - [ ] Eén duidelijke verzendknop voor bericht met diagnostisch rapport. Toon vooraf wat meegaat, wie het ontvangt en een bekijkbaar voorbeeld. Beperk het rapport tot relevante logregels, versie, client, instellingen en fouten. Filter persoonsgegevens, ontvangers en vrije tekst uit technische logs. Geen ongemerkte bijlage met het hele log.

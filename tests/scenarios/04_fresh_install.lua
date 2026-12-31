@@ -101,6 +101,8 @@ check(names():find("Peacebloom"), "weer uitgeklapt")
 -- auto mail in de kop
 CFC().cats[3].mailTo = "Bankie Alt"; CFC().cats[3].mailMode = "send"; E("BAG_UPDATE_DELAYED")
 local gh2; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "gear" and f.shown then gh2 = f end end
+check(not gh2.mail:IsShown() and not gh2.mail.auto:IsShown(), "automatische post ook verborgen in rust")
+gh2:Fire("OnEnter")
 check(gh2.mail:IsShown() and gh2.mail.auto:IsShown() and not gh2.fs.text:find("Bankie"), "kop: aparte Auto-knop met envelop, naam alleen in tooltip")
 local nb; for _, f in ipairs(ALLFRAMES) do if f.sort and f.key == "prof" and f.shown then nb = f end end
 check(not nb.mail:IsShown(), "geen Auto bij groep zonder post")

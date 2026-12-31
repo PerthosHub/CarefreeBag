@@ -99,7 +99,7 @@ function h:IsMouseOver() return true end
 h:Fire("OnEnter"); h:Fire("OnLeave"); h:Fire("OnUpdate")
 check(h.toggle:IsShown() and h.sort:IsShown() and h.fs:GetWidth() == width and h.toggle.points[1][1] == "LEFT" and h.iconButton.points[1][4] == 18 and h.fs.points[1][2] == h.iconButton, "min links en sorteren rechts zonder verschuiving")
 function h:IsMouseOver() return false end
-h:Fire("OnUpdate")
+ns.main.scroll:Fire("OnUpdate")
 check(not h.toggle:IsShown() and not h.sort:IsShown() and h.iconButton.points[1][4] == 18, "knoppen weg en titel blijft staan")
 local before = ns.main:GetHeight()
 pick()

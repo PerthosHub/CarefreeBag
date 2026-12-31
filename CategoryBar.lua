@@ -18,18 +18,14 @@ function ns.BuildCategoryFooter(main)
 	edge:SetPoint("TOPLEFT", footer, "TOPLEFT", 4, 0)
 	edge:SetPoint("TOPRIGHT", footer, "TOPRIGHT", -4, 0)
 	edge:SetHeight(1)
-	local line = edge:CreateTexture(nil, "BACKGROUND")
-	line:SetAllPoints()
-	line:SetColorTexture(0.86, 0.69, 0.43, 0.26)
-	local fade = edge:CreateTexture(nil, "BACKGROUND")
-	fade:SetPoint("BOTTOMLEFT", edge, "TOPLEFT")
-	fade:SetPoint("BOTTOMRIGHT", edge, "TOPRIGHT")
-	fade:SetHeight(7)
-	fade:SetColorTexture(1, 1, 1, 1)
-	local ok = CreateColor and fade.SetGradient and pcall(fade.SetGradient, fade, "VERTICAL",
-		CreateColor(0.073, 0.065, 0.058, 0.78), CreateColor(0.073, 0.065, 0.058, 0))
-	if not ok then fade:Hide() end
-	edge:Hide()
+	-- Zachte schaduw boven de voetregel, ook op clients zonder SetGradient.
+	for i, alpha in ipairs({0.52, 0.37, 0.24, 0.14, 0.07, 0.03}) do
+		local shade = edge:CreateTexture(nil, "BACKGROUND")
+		shade:SetPoint("BOTTOMLEFT", edge, "TOPLEFT", 0, i - 1)
+		shade:SetPoint("BOTTOMRIGHT", edge, "TOPRIGHT", 0, i - 1)
+		shade:SetHeight(1)
+		shade:SetColorTexture(0, 0, 0, alpha)
+	end
 	footer.edge = edge
 	main.footer = footer
 end

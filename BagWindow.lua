@@ -676,18 +676,34 @@ local function DragBags(frame)
 	frame:SetScript("OnDragStop", function() ns.main:StopMovingOrSizing(); ns.SavePos() end)
 end
 
+local hoveredHeader
 local function HeaderButtons(h, hover)
-	hover = hover and not h.dragging
 	h.toggle:SetShown(hover and not showHidden)
-	h.mail:SetShown(h.mailMode and (hover or h.mailMode ~= "manual") or false)
+	h.mail:SetShown(hover and h.mailMode ~= nil)
+	h.mail.auto:SetShown(hover and h.mailMode == "send")
 	h.sort:SetShown(hover and h.key ~= "hidden" and h.key ~= "keys" or false)
+	if not hover then h.edit:Hide()
+	elseif h.iconButton:IsMouseOver() then h.edit:Show() end
 end
 
-local function CheckHeader(h)
-	if not h:IsMouseOver() then
-		HeaderButtons(h, false)
-		h:SetScript("OnUpdate", nil)
+local function HoverHeader(h)
+	if h and (h.dragging or GetCursorInfo()) then h = nil end
+	if h == hoveredHeader then return end
+	if hoveredHeader then HeaderButtons(hoveredHeader, false) end
+	hoveredHeader = h
+	if h then HeaderButtons(h, true) end
+end
+
+-- Eén controle voor de zichtbare tas. Het gebied vangt zelf geen klikken af.
+local function CheckHeader(scroll)
+	if scroll:IsMouseOver() and not GetCursorInfo() then
+		if hoveredHeader and hoveredHeader.area:IsMouseOver() then return end
+		for i = 1, usedHeaders do
+			local h = headerPool[i]
+			if h.area:IsMouseOver() then HoverHeader(h); return end
+		end
 	end
+	HoverHeader(nil)
 end
 
 local function GetHeader()
@@ -696,6 +712,10 @@ local function GetHeader()
 	if not h then
 		h = CreateFrame("Frame", nil, ns.main.content)
 		h:SetSize(200, 16)
+		h.area = CreateFrame("Frame", nil, h)
+		h.area:EnableMouse(false)
+		h.area:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 3)
+		h.area:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 3)
 		DragBags(h)
 		h.iconButton = CreateFrame("Button", nil, h)
 		h.iconButton:SetSize(15, 15)
@@ -707,7 +727,7 @@ local function GetHeader()
 		h.edit:SetTexture("Interface\\Icons\\INV_Feather_02")
 		h.edit:Hide()
 		h.iconButton:SetScript("OnEnter", function()
-			if not h.dragging then h.edit:Show() end
+			if not h.dragging and not GetCursorInfo() then h.edit:Show() end
 		end)
 		h.iconButton:SetScript("OnLeave", function() h.edit:Hide() end)
 		h.iconButton:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -775,10 +795,7 @@ local function GetHeader()
 			GameTooltip:Show()
 		end)
 		h.sort:SetScript("OnLeave", function() GameTooltip:Hide() end)
-		local function Hover()
-			HeaderButtons(h, true)
-			h:SetScript("OnUpdate", CheckHeader)
-		end
+		local function Hover() HoverHeader(h) end
 		h:SetScript("OnEnter", Hover)
 		h.iconButton:HookScript("OnEnter", Hover)
 		h.mail:HookScript("OnEnter", Hover)
@@ -1323,8 +1340,6 @@ local function SetupHeader(h, f)
 	h.icon:SetTexture(ns.CategoryIcon(h.key))
 	h.mailMode = (h.key == "boe" or CatByKey(h.key)) and ns.MailMode(h.key) or nil
 	h.mail:SetAlpha(h.mailMode == "manual" and 0.5 or 1)
-	h.mail.auto:SetShown(h.mailMode == "send")
-	if h:IsMouseOver() then h:SetScript("OnUpdate", CheckHeader) end
 	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
 	h:SetText(t)
 	h.sort.mode = SortMode(f.sec)
@@ -1402,14 +1417,14 @@ end
 -- De bron houdt zijn eigen itemknoppen voor handmatig sorteren. Bij een
 -- gesplitste stapel of extern item blijven samenvoegen en terugleggen werken.
 local function SetDropAreas(full, id)
+	if id or GetCursorInfo() then HoverHeader(nil) end
 	local source = id and FromBags(id)
 	local key = source and SectionOf(source)
 	local move = source and not source.key and not SplitOnCursor()
 	for _, f in ipairs(full) do
 		local h = f.header
 		h.dragging = id ~= nil
-		h.edit:SetShown(not id and h.iconButton:IsMouseOver() or false)
-		HeaderButtons(h, h:IsMouseOver())
+		HeaderButtons(h, h == hoveredHeader)
 		if id and f.sec.plus then
 			h.drop = h.drop or NewDropArea(h)
 			local t = h.drop
@@ -1421,6 +1436,7 @@ local function SetDropAreas(full, id)
 			t:Show()
 		elseif h.drop then h.drop:Hide() end
 	end
+	if not id then CheckHeader(ns.main.scroll) end
 end
 
 -- Stap 4: koppen en vakjes neerzetten. Geeft de hoogte van de inhoud terug.
@@ -1449,6 +1465,7 @@ local function PlaceSections(full, cols, width, moveOnly)
 		col, y = ns.PlaceCategoryItems(ns.main.content, f, cols, y, moveOnly)
 		if col > 0 then y = y - (ns.TILE + ns.GAP) end
 		h.groupHeight = groupTop - y
+		h.area:SetHeight(h.groupHeight + 6)
 		if highlighted == h.key then
 			HighlightGroup(h, groupTop - y)
 			highlighted = nil
@@ -1456,15 +1473,16 @@ local function PlaceSections(full, cols, width, moveOnly)
 		y = y - 6
 	end
 	if highlighted and edge then edge:Hide() end
-	SetDropAreas(full, CursorItemID())
-	if moveOnly then return -y end
+	if moveOnly then SetDropAreas(full, CursorItemID()); return -y end
 	mainItems = usedItems
 	for i = usedItems + 1, #itemPool do itemPool[i]:Hide(); itemPool[i].group = nil end
 	for i = usedHeaders + 1, #headerPool do
 		local h = headerPool[i]
+		if h == hoveredHeader then HoverHeader(nil) end
 		if h.drop then h.drop:Hide() end
 		h:Hide()
 	end
+	SetDropAreas(full, CursorItemID())
 	return -y
 end
 
@@ -1476,7 +1494,6 @@ local function FitScroll(width, contentH, top, maxView)
 	ns.main.scroll:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -top)
 	ns.main.scroll:SetSize(width, viewH)
 	ns.main.scrollMax = math.max(0, contentH - viewH)
-	ns.main.footer.edge:SetShown(ns.main.scrollMax > 0)
 	local cur = ns.main.scroll.GetVerticalScroll and ns.main.scroll:GetVerticalScroll() or 0
 	ns.SetBagOffset(ns.main, nextOffset or cur, true)
 	nextOffset = nil
@@ -1923,6 +1940,8 @@ function ns.BuildMain()
 
 	-- Scrollgebied: alleen nodig als het venster op zijn breedst nog te hoog is.
 	ns.main.scroll = CreateFrame("ScrollFrame", nil, ns.main)
+	ns.main.scroll:SetScript("OnUpdate", CheckHeader)
+	ns.main.scroll:SetScript("OnHide", function() HoverHeader(nil) end)
 	ns.main.scroll:SetPoint("TOPLEFT", ns.main, "TOPLEFT", ns.PAD, -62)
 	ns.main.scroll:SetSize(100, 100)
 	ns.main.content = CreateFrame("Frame", nil, ns.main.scroll)
@@ -1965,7 +1984,7 @@ function ns.BuildMain()
 		fr:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then DropAnywhere() end end)
 	end
 	local amount = CreateFrame("Frame", nil, ns.main.footer)
-	amount:SetScale(0.95)
+	amount:SetScale(0.95 * 0.90)
 	amount:SetSize(1, 1)
 	ns.main.moneyAnchor = amount
 	ns.main.money = amount:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
