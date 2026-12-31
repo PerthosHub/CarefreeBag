@@ -53,6 +53,8 @@ function Methods:GetBagID() if self.bagID then return self.bagID end return self
 function Methods:RegisterEvent(e) self.events = self.events or {}; self.events[e] = true; if e == "ADDON_LOADED" then DRIVER = self end end
 function Methods:GetCenter() return 0, 0 end
 function Methods:GetEffectiveScale() return 1 end
+function Methods:SetScale(value) self.scaleValue = value end
+function Methods:GetScale() return self.scaleValue or 1 end
 function Methods:SetEnabled(v) self.enabled = v end
 function Methods:SetParent(p) self.parent = p end
 function Methods:SetMatchesSearch(v) self.matchesSearch = v end

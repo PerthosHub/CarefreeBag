@@ -42,6 +42,10 @@ local function LeaveTarget(b)
 	b:SetAlpha(b.normalAlpha)
 end
 
+function ns.ClearCategoryTargets()
+	for _, b in ipairs(buttons) do LeaveTarget(b) end
+end
+
 local function EnterButton(b)
 	if not b.entry then return end
 	if not CursorHasItem() then
@@ -234,7 +238,8 @@ function ns.LayoutCategoryBar(entries, width)
 	local bar, rb, money = main.freeBar, main.reagentBar, main.money
 	local size = #entries > 0 and BackpackSize() or ns.TILE
 	local x, y, height = PlaceButtons(entries, width - 8, size)
-	local moneyW = (money:GetStringWidth() or 90) + 10
+	local scale = main.moneyAnchor:GetScale() or 1
+	local moneyW = (money:GetStringWidth() or 90) * scale + 10
 	local labels = (bar.text:GetStringWidth() or 40) + 6
 	if rb:IsShown() then
 		rb:SetWidth(math.max(18, math.min(32, rb:GetWidth())))
@@ -263,8 +268,8 @@ function ns.LayoutCategoryBar(entries, width)
 	bar:SetWidth(barW)
 	bar:ClearAllPoints()
 	bar:SetPoint("LEFT", main, "BOTTOMLEFT", ns.PAD + x + 2, ns.PAD + barY)
-	money:ClearAllPoints()
-	money:SetPoint("RIGHT", main, "BOTTOMRIGHT", -ns.PAD - 10, ns.PAD + moneyY)
+	main.moneyAnchor:ClearAllPoints()
+	main.moneyAnchor:SetPoint("RIGHT", main, "BOTTOMRIGHT", (-ns.PAD - 10) / scale, (ns.PAD + moneyY) / scale)
 	return height + 2
 end
 

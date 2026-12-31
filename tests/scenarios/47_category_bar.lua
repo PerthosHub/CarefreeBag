@@ -45,10 +45,11 @@ function backpack:GetEffectiveScale() return 0.8 end
 event("UI_SCALE_CHANGED")
 check(b:GetWidth() == 25.6, "terug op 80%")
 check(ns.CategoryIcon("toBank"):find("Banker"), "zelfde bankicoon als boven in de tas")
-check(m.money.points[1][5] == m.freeBar.points[1][5], "breed venster houdt alles in dezelfde rij")
+local function moneyY() return m.moneyAnchor.points[1][5] * (m.moneyAnchor:GetScale() or 1) end
+check(math.abs(moneyY() - m.freeBar.points[1][5]) < 0.01, "breed venster houdt alles in dezelfde rij")
 ns.DB.maxCols = 5
 refresh()
-check(m.money.points[1][5] > m.freeBar.points[1][5], "eerst alleen geld naar boven")
+check(moneyY() > m.freeBar.points[1][5], "eerst alleen geld naar boven")
 function m.money:GetStringWidth() return 44 end
 function m.freeBar.text:GetStringWidth() return 70 end
 ITEMS[101] = { name = "Broken Fang", quality = 0, stack = 10, icon = 1 }
@@ -57,7 +58,7 @@ BAGS[0][3], BAGS[0][4] = { itemID = 101, count = 1 }, { itemID = 102, count = 1 
 ch.collapsed.grey = true
 ch.collapsed.quest = true
 refresh()
-check(m.money.points[1][5] < m.freeBar.points[1][5], "alleen geld past naast iconen")
+check(moneyY() < m.freeBar.points[1][5], "alleen geld past naast iconen")
 BAGS[0][3], BAGS[0][4] = nil, nil
 ch.collapsed.grey, ch.collapsed.quest = nil, nil
 m.money.GetStringWidth, m.freeBar.text.GetStringWidth = nil, nil
@@ -218,7 +219,7 @@ for i, sec in ipairs(ns.SectionList()) do
 end
 refresh()
 check(m.scroll:GetHeight() == 1 and m.scrollMax == 0, "alles ingeklapt zonder lege inhoud")
-check(m.freeBar:GetWidth() <= 76 and m.freeBar.points[1][5] > 48 and m.money.points[1][5] > 48, "smal venster zet balk en geld boven iconen")
+check(m.freeBar:GetWidth() <= 76 and m.freeBar.points[1][5] > 48 and moneyY() > 48, "smal venster zet balk en geld boven iconen")
 local index = 0
 for _, sec in ipairs(ns.SectionList()) do
   if sec.key ~= "keys" then

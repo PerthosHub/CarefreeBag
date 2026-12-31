@@ -128,18 +128,18 @@ for _, f in ipairs(ALLFRAMES) do
   if f.shown and f.parent == CarefreeBagFrame.content and f.section then plus = f; break end
 end
 check(plus, "plus tijdens slepen")
-function plus:SetAlpha(value) self.alpha = value end
+function plus.text:SetAlpha(value) self.alpha = value end
 search("l")
 check(not CarefreeBagViewer:IsShown() and (CarefreeBagBankButton.hits == nil or CarefreeBagBankButton.hits.text == ""), "1 teken: nog niet zoeken")
 search("linen")
-check(plus.alpha == 0.3, "plus gedimd tijdens zoeken")
+check(plus.text.alpha == 0.3, "plus gedimd tijdens zoeken")
 check(CarefreeBagViewer:IsShown() and CarefreeBagViewer.key == "Thrall Frostwolf-" and CarefreeBagViewer.part == "bags", "hits: paneel opent bij de alt, eerst tassen")
 check(CarefreeBagBankButton.hits.text == 2 and CarefreeBagBankButton.glow.shown, "getal en gloed op Bank & alts: " .. tostring(CarefreeBagBankButton.hits.text))
 viewer.character:Fire("OnClick")
 check(MENU[2].text:find("2|r"), "Frostwolf toont 2 hits")
 check(CarefreeBagViewer.tabs.bank.text:find("1"), "knop Bank toont ook een hit: " .. CarefreeBagViewer.tabs.bank.text)
 search("")
-check(plus.alpha == 1, "plus hersteld na zoeken")
+check(plus.text.alpha == 1, "plus hersteld na zoeken")
 ClearCursor(); E("CURSOR_CHANGED")
 check(not plus:IsShown(), "plus weg na annuleren")
 check(not CarefreeBagViewer:IsShown() and not CarefreeBagBankButton.glow.shown, "zoekbalk leeg: paneel (zelf geopend door zoeken) weer dicht")

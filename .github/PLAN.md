@@ -24,7 +24,7 @@ Een vakje betekent dat het werk inclusief controle klaar is. Bestaand gedrag is 
 
 ### 1a · Vervolg na 1.27.0 · Categorieën zichtbaar en herkenbaar houden
 
-Deze versie vervangt het automatisch verbergen uit de oorspronkelijke stap 1a. Open groepen blijven volledig zichtbaar. De plus verschijnt alleen tijdens het slepen van een item. Bij een lege groep of volle rij krijgt het plusvak een eigen rij. Verbergen gaat via rechtsklik op de titel of het icoon, terughalen via rechtsklik op het oog. Sorteren gaat via de knop rechts op de groepsregel, buiten het rechtsklikmenu.
+Open groepen blijven volledig zichtbaar. Tijdens het slepen staat de plus in de kopregel. Bij een item uit je tas licht de hele andere groep goud op en kun je het overal binnen de rand neerzetten. De bron behoudt de eigen itemknoppen voor handmatig sorteren. Lege groepen en volle rijen krijgen geen extra rij. Verbergen gaat via rechtsklik op de titel of het icoon, terughalen via rechtsklik op het oog. Sorteren gaat via de knop rechts op de groepsregel, buiten het rechtsklikmenu.
 
 - [x] Klik op een ingeklapt categorie-icoon om de groep uit te klappen. Houd de onderrand van het tasvenster op zijn plek en laat het venster naar boven groeien.
 - [x] Laat een gouden WoW-rand rond de titel en alle items van de uitgeklapte categorie kort oplichten en vervagen.
@@ -55,7 +55,7 @@ Deze versie vervangt het automatisch verbergen uit de oorspronkelijke stap 1a. O
 - [x] Controleer automatisch dat B direct de tas opent en na uitschakelen weer de Blizzard-tassen opent. Geen verplichte rondleiding, configuratie of extra omschakelmodus. De bestaande WoW-itemknoppen blijven in gebruik.
 - [x] Controleer de bestaande indeling in `Core.lua` en `Data.lua`. Quest, Auto Sell voor grijze items, Consumables, Gear, algemene Professions en Other werken al. BoE, Keys en de hulp bij oude questitems blijven behouden. De uitleg bij Auto Sell maakt duidelijk dat verkopen een keuze is.
 - [ ] Controleer Professions en Sell on AH in Forever volgens de voorrangsregels van 1c. Laat bij twijfel de algemene indeling staan.
-- [x] Controleer wat al kan vanuit de tas. Slepen naar een plusvak of ingeklapt icoon vult de groep. Rechtsklik geeft groepsgebonden acties. Icoon, sortering en post hebben eigen knoppen. Aanmaken en eigen groepen hernoemen kan via Opties → Groepen.
+- [x] Controleer wat al kan vanuit de tas. Slepen naar een open groep of ingeklapt icoon vult de groep. Rechtsklik geeft groepsgebonden acties. Icoon, sortering en post hebben eigen knoppen. Aanmaken en eigen groepen hernoemen kan via Opties → Groepen.
 - [ ] **Geparkeerd** · Plusknop voor een eigen groep vanuit de tas. Aanmaken blijft mogelijk via Opties → Groepen.
 - [x] Houd de rechtskliktip onder de inhoud van het ingeklapte icoon. De titel heeft geen tooltip meer. Test dat beide hetzelfde menu openen. Geen extra tip op het minnetje of wijziging aan itemklikken.
 - [x] Bevestig de eerste handmatige groepskeuze met één chatregel per karakter. Sla de uitleg over bij bestaande toewijzingen. Test opnieuw looten, opnieuw inloggen en de keuze wijzigen. De eigen keuze wint van de automatische indeling.
@@ -152,6 +152,8 @@ Scenario’s 51–53 controleren de vier vragen met nagebootste gegevens. De sel
 
 ## 5 · Feedback en inzicht
 
+**Huidige situatie** · Lokaal bewaart CarefreeBag 300 logregels, 200 belangrijke gebeurtenissen en de laatste fout. Daar kunnen karakternamen en itemgegevens in staan. Bij toestemming voor statistieken deelt de addon onder andere versie, taal, gebruikstellers, instellingen en maximaal vijf veelvoorkomende foutteksten per pakket via een gedeeld kanaal. Questitem-ID’s hebben een eigen vinkje. Controleer eerst of foutteksten verder gefilterd moeten worden. Voorstel voor een eerste proef is een kopieerbaar bericht met een apart, vooraf zichtbaar technisch overzicht.
+
 - [ ] Bied in opties en Discover een kort Engelstalig formulier met vertalingen voor probleem, idee of ervaring. Daarnaast kopieerbare links naar CurseForge en GitHub. Houd een goed lokaal log via `/cfb log`.
 - [ ] Eén duidelijke verzendknop voor bericht met diagnostisch rapport. Toon vooraf wat meegaat, wie het ontvangt en een bekijkbaar voorbeeld. Beperk het rapport tot relevante logregels, versie, client, instellingen en fouten. Filter persoonsgegevens, ontvangers en vrije tekst uit technische logs. Geen ongemerkte bijlage met het hele log.
 - [ ] **Eerst onderzoeken** · `Stats.lua` heeft al toestemming, lokale opslag, onlineherkenning en ontvangstbevestiging. Het verborgen kanaal is gedeeld. Verstuur daar geen leesbare feedback of ruwe logs. Toets privéaflevering op Forever, ook tussen facties en regelsets. Als dat niet betrouwbaar kan, bied een kopieerbaar rapport voor een door de speler gekozen kanaal.
@@ -195,7 +197,7 @@ De [CurseForge-pagina](https://www.curseforge.com/wow/addons/carefreebag) en [Wa
 
 ### P2 · Eén keer slepen
 
-**Opnamevoorstel** · Begin met Linen Cloth in Professions en een eigen groep Bandages met één verband. Sleep het linnen naar het plusvak van Bandages. Laat alle linnen opgaan aan verbanden en loot daarna nieuw linnen. Toon dat het vanzelf bij Bandages verschijnt. Laat de cursor bij de tweede loot stil. Bijschrift *Drag it once. Next time, it goes straight to Bandages.* Opname en publicatie staan nog open.
+**Opnamevoorstel** · Begin met Linen Cloth in Professions en een eigen groep Bandages met één verband. Sleep het linnen naar Bandages en laat los binnen de gouden rand. Laat alle linnen opgaan aan verbanden en loot daarna nieuw linnen. Toon dat het vanzelf bij Bandages verschijnt. Laat de cursor bij de tweede loot stil. Bijschrift *Drag it once. Next time, it goes straight to Bandages.* Opname en publicatie staan nog open.
 
 ### Opnamevolgorde voor P5
 

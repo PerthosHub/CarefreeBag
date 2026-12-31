@@ -55,7 +55,7 @@ function ns.NewWindow(name, title, w, h, backgroundAlpha)
 	end
 	local okC, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
 	if okC then
-		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, title and -4 or -9)
+		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, (title or name == "CarefreeBagFrame") and -4 or -9)
 		close:SetScript("OnClick", function() f.why = "X button"; f:Hide() end)
 	end
 	if UISpecialFrames then
@@ -180,8 +180,8 @@ end
 -- Hoofdvenster
 ---------------------------------------------------------------------------
 
-local itemPool, headerPool, plusPool = {}, {}, {}
-local usedItems, usedHeaders, usedPlus = 0, 0, 0
+local itemPool, headerPool = {}, {}
+local usedItems, usedHeaders = 0, 0
 local savedOffset, nextOffset
 local showHidden = false -- true = verbergmodus: verborgen groep zichtbaar, klik = verbergen/terughalen
 local inLayout;  ns.layoutPending, inLayout = false, false
@@ -839,46 +839,47 @@ function ns.DropOn(sectionKey)
 	ns.Refresh()
 end
 
-local function NewSlotTile(parent)
-	local t = CreateFrame("Button", nil, parent)
-	t:SetSize(ns.TILE, ns.TILE)
-	t:RegisterForClicks("LeftButtonUp")
-	t.bg = t:CreateTexture(nil, "BACKGROUND")
-	t.bg:SetTexture(ns.SLOT_TEX)
-	t.bg:SetPoint("TOPLEFT", -1, 1)
-	t.bg:SetPoint("BOTTOMRIGHT", 1, -1)
-	t.bg:SetVertexColor(0.8, 0.8, 0.8, 0.7)
-	t:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-	t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-	t.text:SetPoint("CENTER")
-	return t
+-- Dezelfde gouden rand bij uitklappen en bij een geldig sleepdoel.
+local function GroupBorder(parent)
+	local edge = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+	edge:EnableMouse(false)
+	edge:SetFrameLevel(parent:GetFrameLevel() + 6)
+	edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 })
+	edge:SetBackdropBorderColor(1, 0.77, 0.24, 1)
+	edge:Hide()
+	return edge
 end
 
-local function NewCategoryPlus(parent)
-	local t = NewSlotTile(parent)
+local function NewDropArea(h)
+	local t = CreateFrame("Button", nil, ns.main.content)
+	t:RegisterForClicks("LeftButtonUp")
+	t:SetPoint("TOPLEFT", h, "TOPLEFT", 0, 3)
+	t:SetPoint("TOPRIGHT", h, "TOPRIGHT", 0, 3)
+	t.text = t:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	t.text:SetPoint("LEFT", h, "LEFT", 2, 0)
 	t.text:SetText("+")
-	t.text:SetTextColor(0.6, 0.6, 0.6)
+	t.text:SetTextColor(0.8, 0.72, 0.48)
+	t.edge = GroupBorder(t)
+	t.edge:SetPoint("TOPLEFT", -1, 3)
+	t.edge:SetPoint("BOTTOMRIGHT", 1, 1)
 	local function drop(self) ns.DropOn(self.section) end
 	t:SetScript("OnReceiveDrag", drop)
 	t:SetScript("OnClick", drop)
 	t:SetScript("OnEnter", function(self)
+		if not CursorHasItem() then return end
+		self.edge:Show()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(self.tipTitle)
-		GameTooltip:AddLine(self.tipText, 1, 1, 1, true)
+		GameTooltip:AddLine(h.sec.tip, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
-	t:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	return t
-end
-
-local function GetPlus()
-	usedPlus = usedPlus + 1
-	local t = plusPool[usedPlus]
-	if not t then
-		t = NewCategoryPlus(ns.main.content)
-		plusPool[usedPlus] = t
+	local function leave(self)
+		self.edge:Hide()
+		if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
 	end
-	t:Show()
+	t:SetScript("OnLeave", leave)
+	t:SetScript("OnHide", leave)
+	t:Hide()
 	return t
 end
 
@@ -1170,7 +1171,11 @@ local function GroupItems(items)
 		local sec = SectionOf(e)
 		if sec == "hidden" then hiddenCount = hiddenCount + 1 end
 		local s = bySection[sec]
-		if not s then s = { groups = {}, byKey = {} }; bySection[sec] = s end
+		if not s then
+			local c = CatByKey(sec)
+			s = { groups = {}, byKey = {}, mail = c and c.mailTo and c.mailTo ~= "" }
+			bySection[sec] = s
+		end
 		-- zelf gesplitst: elke stapel een eigen vakje, zodat je er één kunt handelen, banken of veilen
 		local apart = ns.splitKeep[e.itemID]
 		local key = (together and e.maxStack > 1 and not apart) and ("i" .. e.itemID) or ("s" .. e.bag .. ":" .. e.slot)
@@ -1183,8 +1188,7 @@ local function GroupItems(items)
 		g.slots[#g.slots + 1] = e
 		g.count = g.count + e.count
 		g.value = g.value + (e.price or 0) * e.count
-		local c = CatByKey(sec)
-		if c and c.mailTo and c.mailTo ~= "" then
+		if s.mail then
 			-- AH-waarde van de hele stapel; niet te veilen of geen AH-prijs bekend = vendorprijs.
 			g.ahValue = g.ahValue + ((not ns.NoAH(e) and AHPrice(e.link)) or e.price or 0) * e.count
 		end
@@ -1210,6 +1214,7 @@ end
 
 -- Stap 3a: de groepen van één sectie sorteren zoals gekozen (waarde, nieuwste, handmatig).
 local function SortGroups(sec, groups)
+	if #groups < 2 then return end
 	local field = (sec.byValue == "ah") and "ahValue" or "value"
 	local mode = SortMode(sec)
 	local ch = CharData()
@@ -1285,7 +1290,7 @@ end
 
 -- Stap 3: alleen echte vakjes tellen. Zoeken dimt items, maar verandert de indeling niet.
 -- SectionList blijft volledig voor de opties en voor het slepen.
-local function BuildSections(bySection, dragging)
+local function BuildSections(bySection)
 	local full, collapsed, targets = {}, {}, {}
 	local ch = CS()
 	ch.collapsed = ch.collapsed or {}
@@ -1296,7 +1301,7 @@ local function BuildSections(bySection, dragging)
 		local cells = FrozenCells(sec, s, groups)
 		if ch.hiddenGroups and ch.hiddenGroups[sec.key] then
 			-- Ook een gevulde verborgen groep is uitsluitend een sleepdoel.
-			if dragging and sec.plus then
+			if sec.plus then
 				targets[#targets + 1] = { sec = sec, cells = cells, title = sec.title, dropOnly = true }
 			end
 		elseif showHidden and #cells == 0 then
@@ -1309,20 +1314,16 @@ local function BuildSections(bySection, dragging)
 		end
 	end
 	-- Alleen de weergave verandert. Na neerzetten gelden weer de eigen plek en stand.
-	for _, target in ipairs(targets) do collapsed[#collapsed + 1] = target end
-	return full, collapsed
+	return full, collapsed, targets
 end
 
 -- Kop van een sectie: naam, in-/uitklappen, sorteerknop, post en (Quest) de restjes.
-local function SetupHeader(h, f, dragging)
+local function SetupHeader(h, f)
 	h.key, h.sec = f.sec.key, f.sec
 	h.icon:SetTexture(ns.CategoryIcon(h.key))
-	h.dragging = dragging
-	h.edit:SetShown(not dragging and h.iconButton:IsMouseOver() or false)
 	h.mailMode = (h.key == "boe" or CatByKey(h.key)) and ns.MailMode(h.key) or nil
 	h.mail:SetAlpha(h.mailMode == "manual" and 0.5 or 1)
 	h.mail.auto:SetShown(h.mailMode == "send")
-	HeaderButtons(h, h:IsMouseOver())
 	if h:IsMouseOver() then h:SetScript("OnUpdate", CheckHeader) end
 	local t = f.sec.fixed and (ns.BLUE .. f.title .. "|r") or f.title
 	h:SetText(t)
@@ -1379,12 +1380,8 @@ local function HighlightGroup(h, height)
 	local content = ns.main.content
 	local edge = content.groupHighlight
 	if not edge then
-		edge = CreateFrame("Frame", nil, content, "BackdropTemplate")
+		edge = GroupBorder(content)
 		content.groupHighlight = edge
-		edge:EnableMouse(false)
-		edge:SetFrameLevel(content:GetFrameLevel() + 6)
-		edge:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 })
-		edge:SetBackdropBorderColor(1, 0.77, 0.24, 1)
 		edge:SetScript("OnUpdate", function(self, elapsed)
 			self.age = self.age + elapsed
 			if self.age >= 1.15 then self:Hide(); return end
@@ -1402,24 +1399,44 @@ local function HighlightGroup(h, height)
 	end
 end
 
--- Stap 4: koppen, vakjes en +vakjes neerzetten. Geeft de hoogte van de inhoud terug.
-local function PlaceSections(full, cols, width, moveOnly, dragging)
+-- De bron houdt zijn eigen itemknoppen voor handmatig sorteren. Bij een
+-- gesplitste stapel of extern item blijven samenvoegen en terugleggen werken.
+local function SetDropAreas(full, id)
+	local source = id and FromBags(id)
+	local key = source and SectionOf(source)
+	local move = source and not source.key and not SplitOnCursor()
+	for _, f in ipairs(full) do
+		local h = f.header
+		h.dragging = id ~= nil
+		h.edit:SetShown(not id and h.iconButton:IsMouseOver() or false)
+		HeaderButtons(h, h:IsMouseOver())
+		if id and f.sec.plus then
+			h.drop = h.drop or NewDropArea(h)
+			local t = h.drop
+			local whole = move and key ~= h.key
+			t.section, t.tipTitle = h.key, StripColors(f.sec.title)
+			t:SetFrameLevel(ns.main.content:GetFrameLevel() + 8)
+			t:SetHeight((whole and h.groupHeight or 18) + 6)
+			t.text:SetAlpha(ns.searchText == "" and 1 or 0.3)
+			t:Show()
+		elseif h.drop then h.drop:Hide() end
+	end
+end
+
+-- Stap 4: koppen en vakjes neerzetten. Geeft de hoogte van de inhoud terug.
+local function PlaceSections(full, cols, width, moveOnly)
 	if not moveOnly then
 		lastPopup = nil
-		usedItems, usedHeaders, usedPlus = 0, 0, 0
+		usedItems, usedHeaders = 0, 0
 		wipe(lastOrder)
 	end
 	local edge = ns.main.content.groupHighlight
 	local highlighted = ns.main.expanding or (edge and edge:IsShown() and edge.key)
 	local y = #full == 0 and -1 or -8
-	local function place(frame, col)
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", ns.main.content, "TOPLEFT", col * (ns.TILE + ns.GAP), y)
-	end
 	for _, f in ipairs(full) do
 		if not moveOnly then
 			f.header = GetHeader()
-			SetupHeader(f.header, f, dragging)
+			SetupHeader(f.header, f)
 		end
 		local h, groupTop = f.header, y
 		h:ClearAllPoints()
@@ -1430,19 +1447,8 @@ local function PlaceSections(full, cols, width, moveOnly, dragging)
 		y = y - 18
 		local col
 		col, y = ns.PlaceCategoryItems(ns.main.content, f, cols, y, moveOnly)
-		if f.sec.plus and dragging then
-			if not moveOnly then
-				f.plus = GetPlus()
-				f.plus.section = f.sec.key
-				f.plus.tipTitle = StripColors(f.sec.title)
-				f.plus.tipText = f.sec.tip
-			end
-			f.plus:SetAlpha(ns.searchText == "" and 1 or 0.3)
-			-- Ook lege groepen en volle rijen krijgen een volledig sleepvak.
-			place(f.plus, col)
-			col = col + 1
-		end
 		if col > 0 then y = y - (ns.TILE + ns.GAP) end
+		h.groupHeight = groupTop - y
 		if highlighted == h.key then
 			HighlightGroup(h, groupTop - y)
 			highlighted = nil
@@ -1450,11 +1456,15 @@ local function PlaceSections(full, cols, width, moveOnly, dragging)
 		y = y - 6
 	end
 	if highlighted and edge then edge:Hide() end
+	SetDropAreas(full, CursorItemID())
 	if moveOnly then return -y end
 	mainItems = usedItems
 	for i = usedItems + 1, #itemPool do itemPool[i]:Hide(); itemPool[i].group = nil end
-	for i = usedHeaders + 1, #headerPool do headerPool[i]:Hide() end
-	for i = usedPlus + 1, #plusPool do plusPool[i]:Hide() end
+	for i = usedHeaders + 1, #headerPool do
+		local h = headerPool[i]
+		if h.drop then h.drop:Hide() end
+		h:Hide()
+	end
 	return -y
 end
 
@@ -1568,7 +1578,7 @@ end
 
 -- Tijdens slepen alleen bestaande vakjes verplaatsen bij een ander aantal kolommen.
 local layout = {}
-local function ApplyGeometry(requestedCols, requestedH, moveOnly)
+local function ApplyGeometry(requestedCols, requestedH, moveOnly, cursorOnly)
 	-- Breedte = het aantal kolommen uit de opties, maar nooit breder dan je scherm.
 	-- Hoogte: tot 80% van je scherm (of wat je zelf gesleept hebt), daarna scrollen.
 	local top = 42
@@ -1586,8 +1596,13 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly)
 	local reflow = not moveOnly or layout.cols ~= cols
 	if reflow then
 		layout.cols = cols
-		layout.footer = ns.LayoutCategoryBar(layout.collapsed, width)
-		layout.contentH = PlaceSections(layout.full, cols, width, moveOnly, layout.dragging)
+		local entries = layout.collapsed
+		if layout.dragging and #layout.targets > 0 then
+			entries = { unpack(entries) }
+			for _, target in ipairs(layout.targets) do entries[#entries + 1] = target end
+		end
+		layout.footer = ns.LayoutCategoryBar(entries, width)
+		layout.contentH = PlaceSections(layout.full, cols, width, moveOnly)
 	end
 	local footer, contentH = layout.footer, layout.contentH
 	local maxView = math.max(ns.TILE, math.floor(screenH * 0.8) - top - footer - ns.PAD)
@@ -1596,7 +1611,7 @@ local function ApplyGeometry(requestedCols, requestedH, moveOnly)
 	if requestedH then maxView = math.min(maxView, math.max(2 * (ns.TILE + ns.GAP), requestedH)) end
 	local viewH = FitScroll(width, contentH, top, maxView)
 	local newW, newH = width + 2 * ns.PAD, top + viewH + footer + ns.PAD
-	if resize then
+	if resize or cursorOnly then
 		KeepTopLeft(newW - ns.main:GetWidth(), newH - ns.main:GetHeight())
 	elseif ns.main.expanding or ns.main.collapsing then
 		local p, rel, rp, x, y = ns.main:GetPoint(1)
@@ -1654,13 +1669,14 @@ local function Layout()
 	inLayout = true
 
 	local items, free, total = Scan()
+	layout.itemIDs = {}
+	for _, e in ipairs(items) do layout.itemIDs[e.itemID] = true end
 	lastFree, lastItems = free, items
 	local bySection, hiddenCount = GroupItems(items)
 	TrackNew(items)
-	layout.dragging = CursorItemID() ~= nil
-	local full, collapsed = BuildSections(bySection, layout.dragging)
-
-	layout.full, layout.collapsed = full, collapsed
+	layout.cursor = CursorItemID()
+	layout.dragging = layout.cursor ~= nil
+	layout.full, layout.collapsed, layout.targets = BuildSections(bySection)
 	UpdateFooter(free, total, hiddenCount)
 	ApplyGeometry(resize and resize.previewCols or ns.DB.maxCols, resize and resize.want or ns.DB.maxViewH, false)
 	if resize and resize.done then ResizeEnd() end
@@ -1948,9 +1964,13 @@ function ns.BuildMain()
 		fr:SetScript("OnReceiveDrag", DropAnywhere)
 		fr:HookScript("OnMouseUp", function(_, btn) if btn == "LeftButton" then DropAnywhere() end end)
 	end
-	ns.main.money = ns.main.footer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	local amount = CreateFrame("Frame", nil, ns.main.footer)
+	amount:SetScale(0.95)
+	amount:SetSize(1, 1)
+	ns.main.moneyAnchor = amount
+	ns.main.money = amount:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	ns.main.money:SetJustifyH("RIGHT")
-	ns.main.money:SetPoint("RIGHT", ns.main, "BOTTOMRIGHT", -ns.PAD - 4, ns.PAD - 2 + ns.TILE / 2)
+	ns.main.money:SetPoint("RIGHT", amount, "RIGHT")
 	-- Hoekje rechtsonder: tas breder/smaller en hoger/lager slepen (#33).
 	local grip = CreateFrame("Button", "CarefreeBagResizeGrip", ns.main)
 	grip:SetFrameLevel(ns.main.footer:GetFrameLevel() + 3)
@@ -1973,10 +1993,49 @@ end
 -- Ook bij annuleren buiten de tas, zonder wijziging van de inventaris.
 ns.OnEvent("CURSOR_CHANGED", "category targets", function()
 	if CursorHasItem() then ns.CloseCategory() end
-	if ns.main and ns.main:IsShown() and layout.dragging ~= (CursorItemID() ~= nil) then ns.Refresh() end
+	if not ns.main or not ns.main:IsShown() or not layout.full or inLayout then return end
+	local id = CursorItemID()
+	if layout.cursor == id then return end
+	layout.cursor, layout.dragging = id, id ~= nil
+	if not id then ns.ClearCategoryTargets() end
+	if #layout.targets > 0 then
+		layout.cols = nil
+		ApplyGeometry(ns.DB.maxCols, ns.DB.maxViewH, true, true)
+	else
+		SetDropAreas(layout.full, id)
+	end
 end)
 
-for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "PLAYER_MONEY", "GET_ITEM_INFO_RECEIVED",
+-- Een slot of cooldown verandert geen groepsindeling. Werk de zichtbare
+-- knoppen bij zonder alle items, questdetails en prijzen opnieuw op te vragen.
+ns.OnEvent("ITEM_LOCK_CHANGED", "item lock", function(_, bag, slot)
+	if not ns.main or not ns.main:IsShown() then return end
+	if bag == nil or slot == nil then ns.Refresh(); return end
+	for i = 1, usedItems do
+		local b = itemPool[i]
+		local e = b.group and b.group.rep
+		if e and e.bag == bag and e.slot == slot then
+			local info = C_Container.GetContainerItemInfo(bag, slot)
+			if info and info.itemID == e.itemID then SetItemButtonDesaturated(b, info.isLocked) end
+			break
+		end
+	end
+	if layout.cursor and layout.cursor == CursorItemID() then SetDropAreas(layout.full, layout.cursor) end
+end)
+
+ns.OnEvent("BAG_UPDATE_COOLDOWN", "item cooldown", function()
+	if not ns.main or not ns.main:IsShown() or refreshQueued then return end
+	for i = 1, usedItems do
+		local b = itemPool[i]
+		if b.group then pcall(b.UpdateCooldown, b, b.group.rep.info.iconFileID) end
+	end
+end)
+
+ns.OnEvent("GET_ITEM_INFO_RECEIVED", "bag info", function(_, id)
+	if not id or not layout.itemIDs or layout.itemIDs[id] then ns.Refresh() end
+end)
+
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY",
 	"MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "MAIL_SEND_SUCCESS" }) do
 	ns.OnEvent(ev, "window", function() ns.Refresh() end)
 end

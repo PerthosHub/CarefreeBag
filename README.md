@@ -7,7 +7,7 @@
 CarefreeBag is a simple bag addon for WoW Forever, made with retail and Classic in mind too. It does the boring bag chores for you, so you can keep playing.
 
 ## Why CarefreeBag?
-- **No rules to set up.** Drag an item onto a group's plus slot. CarefreeBag remembers where it belongs.
+- **No rules to set up.** Drag an item over another group and drop it anywhere inside the gold border. CarefreeBag remembers where it belongs.
 - **It does your chores.** Grey items are sold at a vendor, half stacks are combined, and your AH items and BoEs are mailed to your alts with one click.
 - **Calm and simple.** One window, the classic Blizzard look, and only a few options.
 
