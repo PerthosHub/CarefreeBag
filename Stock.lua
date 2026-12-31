@@ -289,17 +289,18 @@ end
 
 -- Hoeveel van elk item wil je in je tassen houden? "Keep N" (ch.stock), plus de vaste groep
 -- To Bank (#32): die items 0, tenzij je er zelf een "Keep N" voor hebt (dan houd je N).
--- Tweede waarde: welke items uit To Bank komen.
+-- Per ID de kleinste toegestane stapel uit deze scan. Een ander exemplaar kan bij BoE horen.
 local approved, asked, pending = {}, {}, false
 local function Wants(items)
 	local w, tb = {}, {}
 	for id, n in pairs(ns.Stock()) do w[id] = n end
 	for _, e in ipairs(items) do
-		if not e.key and w[e.itemID] == nil then
+		if not e.key and (w[e.itemID] == nil or tb[e.itemID]) then
 			local key = ns.SectionOf(e)
 			local mode = ns.BankMode(key)
 			if mode == "auto" or (mode == "ask" and approved[key] and approved[key][e.itemID]) then
-				w[e.itemID], tb[e.itemID] = 0, true
+				local src = tb[e.itemID]
+				if not src or e.count < src.count then w[e.itemID], tb[e.itemID] = 0, e end
 			end
 		end
 	end
@@ -353,9 +354,11 @@ local function BankStep()
 		local n = have[id] or 0
 		if n > want and not job.full[id] then
 			-- te veel: de kleinste stapel eerst naar de bank (past hij niet helemaal, dan splitsen)
-			local surplus, src = n - want, nil
-			for _, e in ipairs(items) do
-				if e.itemID == id and not e.key and (not src or e.count < src.count) then src = e end
+			local surplus, src = n - want, tb[id]
+			if not src then -- Keep N geldt voor het hele item-ID.
+				for _, e in ipairs(items) do
+					if e.itemID == id and not e.key and (not src or e.count < src.count) then src = e end
+				end
 			end
 			local spot = src and ns.BankSpot(id)
 			if not spot and src then

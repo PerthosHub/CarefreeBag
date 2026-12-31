@@ -46,6 +46,17 @@ StaticPopupDialogs.CAREFREEBAG_TRANSFER.OnAccept()
 for i=1,10 do RunTimers() end
 check(BAGS[-1][1] and BAGS[-1][2] and not BAGS[0][1],"beide stacks na toestemming")
 event("BANKFRAME_CLOSED")
+-- Twee exemplaren met hetzelfde ID, alleen de gebonden helm hoort bij Gear.
+ITEMS[9001]={name="Helmet",quality=2,stack=1,bind=2,equip="INVTYPE_HEAD",class=4,icon=2}
+ns.DB.fixedOn.boe=true
+BAGS[0][1]={itemID=9001,count=1}
+BAGS[0][2]={itemID=9001,count=1,bound=true}
+ns.SetBankMode("gear","ask")
+event("BANKFRAME_OPENED")
+StaticPopupDialogs.CAREFREEBAG_TRANSFER.OnAccept()
+for i=1,10 do RunTimers() end
+check(BAGS[0][1] and not BAGS[0][2] and BAGS[-1][3] and BAGS[-1][3].bound,"toestemming voor Gear laat hetzelfde BoE-item in de tas")
+event("BANKFRAME_CLOSED")
 ns.OpenDev(); RunTimers()
 local p=ns.devPanel
 check(p and p:IsShown() and CarefreeBagConfig.devButton,"los ontwikkelpaneel")
