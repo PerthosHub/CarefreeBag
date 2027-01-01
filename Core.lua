@@ -524,12 +524,12 @@ end
 function ns.BankAuto()
 	return ns.BankMode("toBank") == "auto"
 end
-function ns.SetBankAuto(v)
+function ns.SetBankAuto(v, ask)
 	local ch = ns.CharEntry()
 	if not ch then return end
-	ch.bankAsk = nil
+	ch.bankAsk = ask or nil
 	ch.bankAutoOff = (not v) or nil
-	ns.Log("to bank: move automatically " .. (v and "on" or "off"))
+	ns.Log(ask and "to bank: ask before transferring" or ("to bank: move automatically " .. (v and "on" or "off")))
 end
 -- De instellingen van dit karakter (groepen, volgorde, sortering, ingeklapt).
 function ns.CS() return ns.CharEntry() or ns.DB end

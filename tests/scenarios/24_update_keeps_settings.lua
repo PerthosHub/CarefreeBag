@@ -25,6 +25,7 @@ local function SAVED()
     bagFill = true, lootPanel = false, mailSubject = false, materialWait = 3540,
     categoryScale = 75, defaultBagBar = "recent", boeMail = "Thrall Stormrage", boeMailMode = "manual",
     miniSlots = 7, miniPos = { point = "TOPLEFT", rel = "TOPLEFT", x = 100, y = -200 },
+    setWarnings = false, gearNotice = true,
     aiLang = "fr", shareQuestIDs = true, statsShare = true, statsID = "abc123", statsDevShow = false, collected = { x1 = { opens = 7 } }, statsReceived = { packets = 3 },
     fixedOn = { boe = false, quest = true, keys = true, grey = true },
     cats = { { key = "consum", preset = "consum" }, { key = "prof", preset = "prof" }, { key = "gear", preset = "gear" } },
@@ -105,6 +106,7 @@ local function KeptAll(NS, label)
   check(ch.miniOpen == true and ch.miniRecent and ch.miniRecent[1] == 2589 and ch.miniRecent[2] == 4599, label .. ": Recent loot: open en lijst blijven")
   check(ch.miniRecent[3] == 7777 and ch.miniGone and ch.miniGone[7777] and ch.miniGone[7777].k == "sold", label .. ": Recent loot: verkocht item (grijs) blijft")
   check(db.statsShare == true and db.statsID == "abc123" and db.statsDevShow == false, label .. ": stats-keuze blijft (geen nieuwe vraag)")
+  check(db.setWarnings == false and db.gearNotice == true, label .. ": setwaarschuwingen en statistiekmelding blijven bewaard")
   check(db.collected.x1.opens == 7 and db.statsReceived.packets == 3, label .. ": ontvangen stats blijven")
   check(not asked("CAREFREEBAG_STATS"), label .. ": stats-vraag niet opnieuw")
   check(db.chars[ALT] and db.chars[ALT].snap.name == "Thrall Stormrage", label .. ": ander karakter blijft")

@@ -1,5 +1,5 @@
 -- flavors: classic retail forever
-ITEMS[4000] = {name="Moon Ring", quality=0, stack=1, icon=1, price=10}
+ITEMS[4000] = {name="Moon Ring", quality=0, stack=1, icon=1, price=10, class=4}
 BAGS[0] = {n=5, {itemID=4000,count=1}, {itemID=4000,count=1}}
 local loc = 101
 C_EquipmentSet = {
@@ -132,4 +132,11 @@ assert(warnings()==2 and not CarefreeBagDB.stats)
 ns.SetBadge(b,{rep=items[2]})
 assert(not b.setShield and not b.setGuard:IsShown())
 assert(not CarefreeBagDB.lastError,tostring(CarefreeBagDB.lastError))
+loc=101
+EquipmentManager_GetLocationData=nil
+event("BAG_UPDATE_DELAYED")
+assert(ns.SetProtected(items[1]),"geen helper, geen automatische verkoop van uitrusting")
+function EquipmentManager_UnpackLocation() return false,false,true,false,1,0 end
+event("BAG_UPDATE_DELAYED")
+assert(ns.SetProtected(items[1]) and not ns.SetProtected(items[2]),"oude locatiegegevens")
 print("ok  equipment sets")

@@ -2,19 +2,23 @@
 
 ## 1.30.0
 ### ✨ New
-- **Slot counts.** The number next to a group shows occupied bag slots, even when several stacks share an icon. Click the name to fold or expand the group.
-- **Group controls.** Hover over a group to move it one step, sort items or configure mail. Hold the name briefly to drag it. Drag empty title space to move the bag.
-- **Bank transfers.** Right-click a custom group or To Bank to choose automatic deposits, confirmation or no transfer. Switching between automated mail and deposits asks for confirmation.
-- **Fading.** The bag fades when you move away and brightens when you return.
+- 🛡️ **Equipment sets.** A shield, set icons and gold names mark saved gear in the tooltip. Auto Sell skips it, and CarefreeBag asks before you move it from your bag at a vendor, bank or mailbox.
+- 🔔 **Missing gear.** Get a warning when a set item leaves your bags and equipped gear. You can turn warnings off in Advanced settings.
+- 🔢 **Slot counts.** The number next to a group shows occupied bag slots, even when several stacks share an icon. Click the name to fold or expand the group.
+- 🎛️ **Group controls.** Hover over a group to move it one step, sort items or configure mail. Hold the name briefly to drag it. Drag empty title space to move the bag.
+- 🏦 **Bank transfers.** Right-click a custom group or To Bank to choose automatic deposits, confirmation or no transfer. Switching between automated mail and deposits asks for confirmation.
+- 🌗 **Fading.** The bag fades when you move away and brightens when you return.
 - ⚡ **Quick bar.** Click a group icon to keep its items open while you use them. Click again or outside the window to close it. Your existing icons stay in place.
 - 🎒 **Arrange your groups.** Drag a group title to the quick bar, reorder its icons or drag one back to the gold line in your bag. Right-click a title or icon for the same moves.
 - ➖ **Collapse in place.** The minus button keeps the title in your bag. Drop an item there straight away or hold it over the title for 0.6 seconds to open the group.
 - 🔎 **Find hidden items.** Search temporarily opens matching groups, including hidden ones. Clear the search to restore your layout.
 - 👁️ **Bring a group back.** After hiding a group, a message reminds you to right-click the eye at the top of your bag.
+- 📊 **Usage reports.** Reports include item and set names that other players in the stats channel can read. Turn off Help improve CarefreeBag in Advanced settings to stop sharing.
 
 ### 🔧 Fixes
 - 🎒 **Separate copies.** Drag one piece of gear to another group and its twin stays put. Stacks still share a group.
 - 🏦 **Bank deposits.** Only copies in the group you approved go to the bank.
+- 🔍 **Last check.** CarefreeBag checks the item again before selling, mailing or destroying it in case you moved another copy into its slot.
 
 ## 1.29.0
 ### ✨ New

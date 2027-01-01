@@ -110,11 +110,11 @@ local function SellNext()
 	if not (MerchantFrame and MerchantFrame:IsShown()) then ns.SellStop("vendor closed"); return end
 	local it = table.remove(sell.queue, 1)
 	if not it then ns.SellStop(); return end
-	local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-	if info and info.itemID == it.itemID and not info.isLocked and not ns.SetProtected(it, "AutoSell") then
+	local now = ns.CurrentEntry(it)
+	if now and SectionOf(now) == "grey" and not now.info.hasNoValue and not ns.SetProtected(now, "AutoSell") then
 		C_Container.UseContainerItem(it.bag, it.slot)
 		sell.n = sell.n + 1
-		sell.value = sell.value + it.value
+		sell.value = sell.value + now.price * now.count
 	end
 	C_Timer.After(0.15, SellNext)
 end
@@ -157,7 +157,7 @@ ns.SellStart = function(confirmed)
 	for _, e in ipairs(items) do
 		-- Met "Keep N" (Stock.lua) wil je het juist houden: niet verkopen (anders verkopen en meteen terugkopen).
 		if SectionOf(e) == "grey" and not e.info.hasNoValue and (e.price or 0) > 0 and stock[e.itemID] == nil and not ns.SetProtected(e, "AutoSell") then
-			q[#q + 1] = { bag = e.bag, slot = e.slot, itemID = e.itemID, value = e.price * e.count }
+			q[#q + 1] = e
 		end
 	end
 	if #q == 0 then return end

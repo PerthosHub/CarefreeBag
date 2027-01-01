@@ -148,10 +148,10 @@ local function PackNext()
 	ns.mail.busy = true
 	while p.pos <= #p.items and #c.items < (ATTACHMENTS_MAX_SEND or 12) do
 		local it = p.items[p.pos]
-		local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-		local to, key = MailTarget(it)
-		if not info or info.itemID ~= it.itemID or info.stackCount ~= it.count or info.isLocked or info.isBound
-			or ns.SetProtected(it, "AutoMail") or to ~= p.to or key ~= p.key or (it.link and it.link ~= info.hyperlink) then
+		local now = ns.CurrentEntry(it)
+		if not now then ns.MailStop(T("stopped.")); return end
+		local to, key = MailTarget(now)
+		if ns.SetProtected(now, "AutoMail") or to ~= p.to or key ~= p.key then
 			ns.MailStop(T("stopped.")); return
 		end
 		C_Container.PickupContainerItem(it.bag, it.slot)

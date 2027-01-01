@@ -201,6 +201,10 @@ local function BagGUID(bag, slot)
 	return C_Item.GetItemGUID(ItemLocation:CreateFromBagAndSlot(bag, slot))
 end
 
+local function LinkKey(link)
+	if not (issecretvalue and issecretvalue(link)) and link then return link:match("|H(item:[^|]+)") end
+end
+
 local function CopyKey(bag, slot, link, id)
 	if ItemLocation and C_Item and C_Item.GetItemGUID then
 		local ok, guid = pcall(BagGUID, bag, slot)
@@ -209,13 +213,16 @@ local function CopyKey(bag, slot, link, id)
 		end
 	end
 	-- Oudere clients kunnen nog wel verschillende betoveringen onderscheiden.
-	if link and not (issecretvalue and issecretvalue(link)) then return link:match("|H(item:[^|]+)") end
+	return LinkKey(link)
 end
 
 ns.EquipmentCopyKey = CopyKey
 
 function ns.AssignedGroup(e)
 	local rules = Assign()
+	if rules[e.copyKey] then return rules[e.copyKey] end
+	-- Een regel op de itemlink blijft gelden als WoW de GUID weer doorgeeft.
+	if e.copyKey and rules[LinkKey(e.link)] then return rules[LinkKey(e.link)] end
 	-- Als WoW tijdelijk geen GUID geeft, mag een oude verkoopregel niet invallen.
 	if e.bag and (not e.stackKnown or e.maxStack == 1) and rules[e.itemID] and
 		(not e.copyKey or (e.copyKey:sub(1,5) == "item:" and not rules[e.copyKey])) then
@@ -224,13 +231,14 @@ function ns.AssignedGroup(e)
 			if type(key) == "string" and key:sub(1,#prefix) == prefix then return "other" end
 		end
 	end
-	return rules[e.copyKey] or rules[e.itemID]
+	return rules[e.itemID]
 end
 
 -- Eén item uit een tasvak, met alles wat de indeling nodig heeft.
 local function MakeEntry(bag, slot, info, isKey)
 	local stack, bind, price, classID, equipLoc, subclassID = ItemExtra(info.itemID)
 	local link = info.hyperlink
+	if issecretvalue and issecretvalue(link) then link = nil end
 	return {
 		bag = bag, slot = slot, info = info, itemID = info.itemID,
 		count = info.stackCount or 1, quality = info.quality or 1,
@@ -246,6 +254,14 @@ local function MakeEntry(bag, slot, info, isKey)
 		classID = classID, subclassID = subclassID, equipLoc = equipLoc,
 		key = isKey,
 	}
+end
+
+-- Controle vlak voor een uitgestelde actie. Hetzelfde nummer is bij uitrusting niet genoeg.
+function ns.CurrentEntry(e)
+	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
+	if not info or info.isLocked or info.itemID ~= e.itemID or (issecretvalue and issecretvalue(info.hyperlink)) then return end
+	local now = MakeEntry(e.bag, e.slot, info, e.key)
+	if now.copyKey == e.copyKey and now.link == e.link and now.count == e.count then return now end
 end
 
 function ns.Scan()

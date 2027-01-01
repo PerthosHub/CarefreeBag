@@ -57,6 +57,18 @@ assert(not ns.AssignedGroup(ns.Scan()[1]))
 MY_SURNAME = nil; ns.charKey = nil
 groups("toBank","grey")
 print("ok  identical gear keeps separate groups across bag slots and characters")
+ITEMS[id].price=100
+MerchantFrame:Show()
+ns.SellStart(true)
+assert(ns.SellBusy())
+local queued=ns.Scan()[2]
+BAGS[0][1],BAGS[0][2]=BAGS[0][2],BAGS[0][1]
+assert(not ns.CurrentEntry(queued))
+RunTimers()
+assert(#SOLD==0 and BAGS[0][2].guid=="B")
+BAGS[0][1],BAGS[0][2]=BAGS[0][2],BAGS[0][1]
+MerchantFrame:Hide()
+print("ok  queued sale skips an identical replacement")
 
 -- De twee polsbanden uit de log, op een client zonder GUID.
 ns.Assign()[id] = "grey"
@@ -78,3 +90,7 @@ event("BAG_UPDATE_DELAYED")
 drop(2,"toBank")
 groups("other","toBank")
 print("ok  different enchants without GUID")
+ns.Assign()[id]="grey"
+function C_Item.GetItemGUID(location) return "restored-"..location.guid end
+groups("grey","toBank")
+print("ok  link rule survives restored GUID")

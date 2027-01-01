@@ -21,11 +21,14 @@ end
 local function Read()
 	local bags, current = {}, {}
 	for _, id in ipairs(api.GetEquipmentSetIDs()) do
+		if not (EquipmentManager_GetLocationData or EquipmentManager_UnpackLocation) then return end
 		local name, icon = api.GetEquipmentSetInfo(id)
+		if issecretvalue and (issecretvalue(name) or issecretvalue(icon)) then return end
 		local locations = api.GetItemLocations(id)
 		if not name or not locations then return end
 		if not counted and ns.DB.statsShare then ns.StatsCount("gearActive"); counted = true end
 		for slot, loc in pairs(locations) do
+			if issecretvalue and issecretvalue(loc) then return end
 			local key = id .. "/" .. slot
 			if loc == -1 then
 				current[key] = false
@@ -36,7 +39,7 @@ local function Read()
 					current[key] = false
 				elseif d.isBags then
 					local info = C_Container.GetContainerItemInfo(d.bag, d.slot)
-					if not info then return end
+					if not info or (issecretvalue and issecretvalue(info.hyperlink)) then return end
 					local index = d.bag .. "/" .. d.slot
 					local item = bags[index] or { id = info.itemID, name = (info.hyperlink or ""):match("%[(.-)%]") or tostring(info.itemID) }
 					item.sets = item.sets and (item.sets .. ", " .. name) or name
@@ -47,6 +50,7 @@ local function Read()
 					bags[index], current[key] = item, item
 				elseif d.isPlayer then
 					local link = GetInventoryItemLink("player", d.slot)
+					if issecretvalue and issecretvalue(link) then return end
 					if link then current[key] = { name = link:match("%[(.-)%]") or link, sets = name } end
 				end
 			end
@@ -56,7 +60,7 @@ local function Read()
 end
 
 local function Scan()
-	if not api or not api.GetEquipmentSetIDs or not (EquipmentManager_GetLocationData or EquipmentManager_UnpackLocation) then
+	if not api or not api.GetEquipmentSetIDs then
 		ns.Note("equipment", "equipment manager unavailable")
 		dirty = false
 		return
@@ -243,7 +247,8 @@ local function Ask(b, button)
 		local current = Scan() and Find(item.bag, item.slot, item.id)
 		if not current or current.sets ~= item.sets or current.copy ~= item.copy
 			or Context() ~= action or CursorHasItem() or not info or info.isLocked or info.itemID ~= item.id
-			or info.hyperlink ~= item.link or not b.setItem or b.setItem.bag ~= item.bag or b.setItem.slot ~= item.slot then
+			or (issecretvalue and issecretvalue(info.hyperlink)) or info.hyperlink ~= item.link
+			or not b.setItem or b.setItem.bag ~= item.bag or b.setItem.slot ~= item.slot then
 			Record(action .. "Changed", item)
 			return
 		end
@@ -298,7 +303,7 @@ function ns.SetTooltip(tt, owner)
 	for i = 2, tt:NumLines() do
 		local line = _G[tt:GetName() .. "TextLeft" .. i]
 		local s = line and line:GetText()
-		if s and not (issecretvalue and issecretvalue(s)) then
+		if not (issecretvalue and issecretvalue(s)) and s then
 			local plain = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 			if s:find(shield, 1, true) == 1 or plain:find("Equipment Sets:", 1, true) == 1
 				or (prefix and plain:find(prefix, 1, true) == 1) then

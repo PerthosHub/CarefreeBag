@@ -278,8 +278,8 @@ local function Swap(row)
 	local o = row and row.offer
 	if not o or panel.busy then return end
 	local e = o.junk.e
-	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
-	if not info or info.itemID ~= e.itemID or info.isLocked or ns.SetProtected(e, "Destroy") then Evaluate(); return end
+	local now = ns.CurrentEntry(e)
+	if not now or SectionOf(now) ~= o.junk.sec or ns.SetProtected(now, "Destroy") then Evaluate(); return end
 	if CursorHasItem() then ClearCursor() end
 	C_Container.PickupContainerItem(e.bag, e.slot)
 	-- (weggooien kan alleen tijdens een echte klik, daarom gebeurt het hier en niet later)

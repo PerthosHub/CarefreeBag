@@ -24,6 +24,7 @@ function ns.WithMailMode(key, mode, apply)
 	if c and mode ~= "manual" and ns.BankMode(key) ~= "off" then
 		ConfirmSwitch(key, T("Disable bank transfers for %s and enable mailing?"), function()
 			c.bankMode = nil
+			ns.Log("bank transfer: " .. key .. " off (mail)")
 			apply()
 		end)
 	else apply() end
@@ -31,8 +32,7 @@ end
 
 function ns.SetBankMode(key, mode)
 	if key == "toBank" then
-		ns.SetBankAuto(mode == "auto")
-		ns.CS().bankAsk = mode == "ask" or nil
+		ns.SetBankAuto(mode == "auto", mode == "ask")
 	else
 		local c = ns.CatByKey(key)
 		if not c then return end
@@ -40,10 +40,12 @@ function ns.SetBankMode(key, mode)
 			ConfirmSwitch(key, T("Disable automatic mailing for %s and enable bank transfers?"), function()
 				ns.SetMailMode(key, "manual")
 				c.bankMode = mode
+				ns.Log("bank transfer: " .. key .. " " .. mode)
 			end)
 			return
 		end
 		c.bankMode = mode ~= "off" and mode or nil
+		ns.Log("bank transfer: " .. key .. " " .. mode)
 	end
 	Refresh()
 end
