@@ -38,7 +38,7 @@ Zie de gedeelde basis. Waarden die later veranderen hier: `ns.DB`, `ns.main`, `n
 
 ## Opgeslagen gegevens (`CarefreeBagDB`, account-breed)
 - `chars[sleutel]`: **per karakter**. Sleutel = volledige naam + "-" + realm (Forever: "Thrall Frostwolf-Realm"; nooit alleen de voornaam, twee karakters kunnen dezelfde voornaam hebben).
-  - `assign[itemID] = groepsleutel` (geleerd door slepen), `hidden[itemID]`, `seen`, `manual`
+  - `assign[itemID] = groepsleutel` (geleerd door slepen), voor losse dubbele exemplaren eerst `assign["guid:" .. itemID .. ":" .. guid]` of bij ontbrekende GUID de itemstring. `hidden[itemID]`, `seen`, `manual`
   - `cats` (eigen groepen: `key, name, preset?, mailTo?, mailMode?`), `order`, `sort`, `collapsed`, `hiddenGroups`
   - `snap = { name, class, bags = {...}, bank = {...}, bagsTime, bankTime }` voor het bankpaneel/tooltip
   - `legacy = true`: oude voornaam-sleutel van vóór 1.5.0, niet tonen
@@ -77,12 +77,13 @@ Bij CarefreeBag omvat ‘rond af’ ook publiceren op CurseForge en Wago volgens
 
 ## Stand van zaken (bijwerken na elke sessie, kort houden)
 Oudere versies en naslag (promotie, projectpagina's, rewards): `GESCHIEDENIS.md`.
+- **1.30.0 · dubbele uitrusting** · Review verwerkt. Scenario 57 test slepen, sorteren, terug uit de bank, vakwissels, twee karakters en ontbrekende GUID. Controleer in Forever met twee Bracers of Valor of alleen de gesleepte naar AH gaat en de andere na heropenen in Tankgear blijft. Bij identieke links zonder GUID slaat de addon de verplaatsing over. Stapels en verbergen blijven per itemnummer.
 - **Volgende chat · punt 45** · Lees stap 5 in `.github/PLAN.md`. Eerst foutregistratie bij blokkades, trage tas en ontbrekende oranje questrand bespreken, daarna feedback vanuit het spel. De reden per questitem ontbreekt in het opgeslagen log.
 - **1.30.0-dev** · De min klapt de groep ter plekke in (`folded`). Bestaande iconen blijven op de snelbalk (`collapsed`, eigen `quickOrder`). Klik zet één venster vast. Sleep categorieën in beide richtingen. Zoeken opent treffers tijdelijk. Rechtsklik op het oog om verborgen groepen te herstellen. Rechtsklik op een eigen groep of To Bank voor bankoverdracht. Groepstitel telt echte tasvakjes en is na 150 ms ingedrukt houden te slepen.
 - **Ontwerppaneel** · Alleen in -dev, onder Advanced settings > Developer. Na een bewuste keuze via Set as release defaults schrijft WoW de selectie in devRelease bij /reload of uitloggen. Controleer vóór de tests voor een push of release met `node tools/design-defaults.js "<pad naar WTF/Account/.../SavedVariables/CarefreeBag.lua>"`. Neem de bevestigde waarden over met `--apply`. Neem nooit losse experimenten uit devStyle of devPresets over.
 - **Volgende stap** · Johan kan via het ontwerppaneel de startwaarden finetunen. Bij bankoverdracht wordt per exemplaar de categorie gecontroleerd. De regressietest met een gebonden helm en een BoE-helm met hetzelfde ID gebruikt een nagebootste bank.
 - **Later** · Het CFB-icoon uit het spel ook buiten WoW gebruiken. De goudtooltip uitbreiden met informatie en waarde.
-- **Tests** · 70 lokale testruns met 2.389 controles geslaagd. Versie 1.30.0-dev selectief op de laptop geïnstalleerd, hashes ok. De onderkant van de tas blijft bij heen en terug slepen op dezelfde hoogte.
+- **Tests** · 73 lokale testruns geslaagd. 1.30.0-dev op de laptop geïnstalleerd, hashes ok. De onderkant van de tas blijft bij heen en terug slepen op dezelfde hoogte.
 - **Controle** · Onafhankelijke review verwerkt. In Forever Camp + pot via het oog hersteld, naar de snelbalk en terug gesleept, gezocht op potion en gewist. Sleutelring vastgezet en buiten het venster gesloten. DPS Gear opende met een drankje aan de muis en kreeg een gouden rand. Nog visueel controleren tijdens slepen of de invoeglijn en de tussenruimte duidelijk genoeg zijn. Ontwerppaneel via de instellingen geopend, transparantie bekeken, Camp + pot met 50 ms gesleept, via pijl teruggezet, 150 ms hersteld. Alleen naar main, geen release gevraagd.
 - **Post** · Controleer de envelop met verbodsteken, vraagteken en groene pijl. Een andere ontvanger moet handmatig beginnen. Controleer bij Shift + rechtsklik op twee verschillende questitems of de gekozen questdetails verschijnen.
 - **Beroepen** · Nieuwe installaties wachten twee uur speeltijd. Bestaande eigen indelingen en oude uitgestelde vragen blijven stil. Nieuwe beroepen kunnen een voorstel krijgen. Later beslissen geldt 72 uur, kruisje en Escape stoppen die vraag per karakter. Controleer in Forever de volgende login met Mining en Skinning, Escape, bankbezoek, vriendensuggesties en de indeling van materialen en groene BoE’s.

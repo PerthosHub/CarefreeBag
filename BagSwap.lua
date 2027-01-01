@@ -257,7 +257,7 @@ local function Finish(ok, msg, skip)
 		if not ok and UIErrorsFrame then pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, msg, 1, 0.1, 0.1) end
 	end
 	Log("bag swap " .. (ok and "done" or "stopped") .. ": " .. tostring(j and j.itemID))
-	if ok and j and j.onStored and j.put then j.onStored() end
+	if ok and j and j.onStored and j.put then j.onStored(j.destBag, j.destSlot) end
 	if ns.Refresh then ns.Refresh() end
 	if ns.ScheduleRestack then ns.ScheduleRestack() end
 	-- Het tas-event van deze wissel viel tijdens het wisselen: nog een keer kijken (2e tas tegelijk gekregen).
@@ -303,7 +303,7 @@ local function StepOff(j, s)
 	if PickupBagFromSlot then pcall(PickupBagFromSlot, inv) elseif PickupInventoryItem then pcall(PickupInventoryItem, inv) end
 	if CursorHasItem() then C_Container.PickupContainerItem(fb, fs) end
 	if CursorHasItem() then ClearCursor() end -- niet gelukt: terug in zijn vak
-	j.put = true
+	j.put, j.destBag, j.destSlot = true, fb, fs
 	Again(0.4)
 end
 

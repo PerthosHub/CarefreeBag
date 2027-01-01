@@ -27,6 +27,26 @@ local function groups(a,b)
 end
 drop(2,"toBank")
 groups("other","toBank")
+ITEMS[99] = {name="Test",quality=1,stack=1,icon=2}
+BAGS[0][3] = {itemID=99,count=1,guid="C"}
+ns.Assign()[99] = "toBank"
+event("BAG_UPDATE_DELAYED")
+for _,f in ipairs(ALLFRAMES) do
+  if f.isCarefreeItem and f.shown and f.group and f.group.itemID == 99 then
+    CURSOR = BAGS[0][2]
+    f:Fire("OnReceiveDrag"); RunTimers()
+    break
+  end
+end
+assert(ns.CS().sort.toBank == "manual" and not CURSOR)
+print("ok  reorder uses the dragged copy")
+CURSOR,BAGS[0][2] = BAGS[0][2],nil
+event("BAG_UPDATE_DELAYED")
+ns.DropOn("grey"); RunTimers()
+groups("other","grey")
+assert(ns.Assign()[id] == "other")
+print("ok  return from bank updates only the stored copy")
+drop(2,"toBank")
 drop(1,"grey")
 groups("grey","toBank")
 BAGS[0][1],BAGS[0][2] = BAGS[0][2],BAGS[0][1]
@@ -39,6 +59,14 @@ groups("toBank","grey")
 print("ok  identical gear keeps separate groups across bag slots and characters")
 
 -- De twee polsbanden uit de log, op een client zonder GUID.
+ns.Assign()[id] = "grey"
+C_Item.GetItemGUID = function() error("unavailable") end
+event("BAG_UPDATE_DELAYED")
+groups("other","other")
+drop(2,"toBank")
+assert(ns.Assign()[id] == "grey")
+print("ok  missing GUID does not activate old sell rule or move both copies")
+ns.Assign()[id] = "other"
 C_Item.GetItemGUID = nil
 local original = C_Container.GetContainerItemInfo
 function C_Container.GetContainerItemInfo(bag,slot)

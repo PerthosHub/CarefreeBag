@@ -200,17 +200,27 @@ local function BagGUID(bag, slot)
 	return C_Item.GetItemGUID(ItemLocation:CreateFromBagAndSlot(bag, slot))
 end
 
-local function CopyKey(bag, slot, link)
+local function CopyKey(bag, slot, link, id)
 	if ItemLocation and C_Item and C_Item.GetItemGUID then
 		local ok, guid = pcall(BagGUID, bag, slot)
-		if ok and guid and guid ~= "" then return "guid:" .. guid end
+		if ok and not (issecretvalue and issecretvalue(guid)) and type(guid) == "string" and guid ~= "" then
+			return "guid:" .. id .. ":" .. guid
+		end
 	end
 	-- Oudere clients kunnen nog wel verschillende betoveringen onderscheiden.
-	return link and link:match("|H(item:[^|]+)")
+	if link and not (issecretvalue and issecretvalue(link)) then return link:match("|H(item:[^|]+)") end
 end
 
 function ns.AssignedGroup(e)
 	local rules = Assign()
+	-- Als WoW tijdelijk geen GUID geeft, mag een oude verkoopregel niet invallen.
+	if e.bag and (not e.stackKnown or e.maxStack == 1) and rules[e.itemID] and
+		(not e.copyKey or (e.copyKey:sub(1,5) == "item:" and not rules[e.copyKey])) then
+		local prefix = "guid:" .. e.itemID .. ":"
+		for key in pairs(rules) do
+			if type(key) == "string" and key:sub(1,#prefix) == prefix then return "other" end
+		end
+	end
 	return rules[e.copyKey] or rules[e.itemID]
 end
 
@@ -222,7 +232,7 @@ local function MakeEntry(bag, slot, info, isKey)
 		bag = bag, slot = slot, info = info, itemID = info.itemID,
 		count = info.stackCount or 1, quality = info.quality or 1,
 		bound = info.isBound, link = link,
-		copyKey = not isKey and stack == 1 and CopyKey(bag, slot, link) or nil,
+		copyKey = not isKey and stack == 1 and CopyKey(bag, slot, link, info.itemID) or nil,
 		name = link and link:match("%[(.-)%]") or tostring(info.itemID),
 		maxStack = stack or ((info.stackCount or 1) > 1 and 20 or 1),
 		stackKnown = stack ~= nil,

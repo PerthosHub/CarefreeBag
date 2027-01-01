@@ -322,11 +322,8 @@ local function ReorderTarget(b)
 	local g = b.group
 	if not id or not g or id == g.itemID or not b.secKey then return false end
 	-- Van buiten je tassen (bank, wat je aan hebt): geen volgorde, maar in je tassen leggen.
-	if not FromBags(id) then return false end
-	for _, e in ipairs(lastItems or {}) do
-		if e.itemID == id then return SectionOf(e) == b.secKey end
-	end
-	return false
+	local source = FromBags(id)
+	return source and SectionOf(source) == b.secKey
 end
 
 local function Reorder(b)
@@ -963,7 +960,21 @@ local function RememberGroup(id, sectionKey, rule)
 	end
 end
 
-local function FinishDrop(id, sectionKey, rule)
+local function FinishDrop(id, sectionKey, source, items)
+	local rule
+	if source and source.maxStack == 1 and sectionKey ~= "hidden" then
+		local key = source.copyKey
+		if Assign()[key] then rule = key end
+		for _, e in ipairs(items) do
+			if e ~= source and e.itemID == id then
+				if not key or key == e.copyKey then
+					Log("drop skipped: indistinguishable copies of " .. id)
+					return
+				end
+				rule = key
+			end
+		end
+	end
 	RememberGroup(id, sectionKey, rule)
 	Log("dropped " .. id .. " -> " .. sectionKey .. (rule and " (one copy)" or ""))
 	if ns.StatsCount then ns.StatsCount("dr") end -- gebruiksstatistieken (Stats.lua)
@@ -987,21 +998,18 @@ function ns.DropOn(sectionKey)
 		ClearCursor() -- de sleutelring blijft leidend
 	elseif SplitOnCursor() or not source then
 		-- Een uitgeruste tas wordt in stappen leeggemaakt. Pas bij succes indelen.
-		if not StoreCursorItem(false, function() FinishDrop(id, sectionKey) end) then ClearCursor() end
-	else
-		local rule
-		if source.copyKey and sectionKey ~= "hidden" then
-			-- Een bestaande uitzondering blijft gelden als het andere exemplaar is opgeborgen.
-			if Assign()[source.copyKey] then rule = source.copyKey end
-			for _, e in ipairs(lastItems) do
-				if e ~= source and e.itemID == id and e.copyKey ~= source.copyKey then
-					rule = source.copyKey
-					break
+		if not StoreCursorItem(false, function(bag, slot)
+			local items = Scan()
+			for _, e in ipairs(items) do
+				if e.bag == bag and e.slot == slot and e.itemID == id then
+					return FinishDrop(id, sectionKey, e, items)
 				end
 			end
-		end
+			Log("drop skipped: stored item not found " .. id)
+		end) then ClearCursor() end
+	else
 		ClearCursor()
-		FinishDrop(id, sectionKey, rule)
+		FinishDrop(id, sectionKey, source, lastItems)
 	end
 	CheckSplit()
 	ns.Refresh()
@@ -1126,7 +1134,7 @@ StoreCursorItem = function(quiet, onStored)
 		return not onStored
 	end
 	Log("stored cursor item " .. tostring(id) .. " in " .. f.bag .. ":" .. f.slot)
-	if onStored then onStored() end
+	if onStored then onStored(f.bag, f.slot) end
 	return true
 end
 

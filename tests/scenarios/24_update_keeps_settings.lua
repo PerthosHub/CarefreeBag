@@ -30,7 +30,7 @@ local function SAVED()
     cats = { { key = "consum", preset = "consum" }, { key = "prof", preset = "prof" }, { key = "gear", preset = "gear" } },
     chars = {
       [ME] = {
-        assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank" }, groupHintSeen = true, hidden = { [1234] = true }, seen = {}, manual = {},
+        assign = { [2589] = "drinks", [4599] = "drinks", [118] = "tobank", ["guid:16735:A"] = "other" }, groupHintSeen = true, hidden = { [1234] = true }, seen = {}, manual = {},
         -- eigen groep "To Bank" van vóór de vaste groep (#32): blijft, behalve bij de maker
         cats = { { key = "drinks", name = "Drinks", bankMode = "ask", greenRole = "ah" }, { key = "craft", name = "Craft", mailTo = "Thrall Stormrage", mailMode = "attach", icon = 98765,
           materialRole = "bank", professions = { [186] = "mail", [393] = true } }, { key = "tobank", name = "To Bank" } },
@@ -67,6 +67,7 @@ local function KeptAll(NS, label)
   local ch = db.chars[ME]
   check(db.materialWait == 3540 and ch.materialIntroDone and ch.materialLater[393] == 1900000000, label .. ": wachttijd en drie dagen uitstel blijven")
   check(ch.assign[2589] == "drinks" and ch.assign[4599] == "drinks", label .. ": geleerde items blijven in hun groep")
+  check(ch.assign["guid:16735:A"] == "other", label .. ": apart ingedeeld exemplaar blijft bewaard")
   check(ch.groupHintSeen, label .. ": de uitleg bij het slepen blijft gezien")
   check(ch.cats[1].greenRole == "ah" and ch.cats[2].materialRole == "bank", label .. ": AH en postbestemming blijven")
   check(ch.cats[2].professions[186] == "mail" and ch.cats[2].professions[393] == true, label .. ": beroepsgroepen en posttoestemming blijven apart")

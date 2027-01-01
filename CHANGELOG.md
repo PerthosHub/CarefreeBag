@@ -12,6 +12,10 @@
 - 🔎 **Find hidden items.** Search temporarily opens matching groups, including hidden ones. Clear the search to restore your layout.
 - 👁️ **Bring a group back.** After hiding a group, a message reminds you to right-click the eye at the top of your bag.
 
+### 🔧 Fixes
+- 🎒 **Separate copies.** Drag one piece of gear to another group and its twin stays put. Stacks still share a group.
+- 🏦 **Bank deposits.** Only copies in the group you approved go to the bank.
+
 ## 1.29.0
 ### ✨ New
 - 🎯 **Drop anywhere in a group.** Drag an item from your bags over another group. A gold outline shows where you can drop it. Empty groups and full rows no longer push your items around.
