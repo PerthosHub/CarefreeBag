@@ -209,6 +209,14 @@ local function BuildAdvanced()
 			if v and ns.MailSubjectUpdate then ns.MailSubjectUpdate() end
 		end)
 	y = y - ROW_H
+	config.setWarnings = AddCheck(adv, 4, y, T("Warn about equipment set items"),
+		T("Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."),
+		function() return ns.DB.setWarnings ~= false end, function(v)
+			ns.DB.setWarnings = v
+			ns.UpdateSetGuards()
+			Log("equipment warnings: " .. tostring(v))
+		end)
+	y = y - ROW_H
 	-- Gebruiksstatistieken (Stats.lua); alleen waar het versturen werkt, niet voor de maker zelf
 	if ns.StatsSupported and ns.StatsSupported() and not ns.StatsIsCollector() then
 		config.statsCb = AddCheck(adv, 4, y, T("Help improve CarefreeBag"), ns.StatsDetails(),

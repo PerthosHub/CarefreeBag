@@ -31,7 +31,7 @@ for _, p in ipairs(POPUPS) do if p.which == "CAREFREEBAG_STATS" then asked = tru
 check(asked, "bij de start een melding (Johans keuze 2026-11-27: geen ja/nee-vraag meer)")
 local dlg = StaticPopupDialogs.CAREFREEBAG_STATS
 check(dlg.text:find("so bugs get fixed faster") and dlg.text:find("Turn it off in the options"), "melding: wat, waarom, en waar je het uitzet")
-check(not dlg.text:find("name") and NS.StatsDetails():find("character name is sent along"), "naam niet in de melding, wel in de uitleg bij het vinkje")
+check(dlg.text:find("item and set names") and NS.StatsDetails():find("character name is sent along"), "item en set in de melding, karakter in de uitleg")
 check(dlg.button1 == "OK" and dlg.button2 == nil and not dlg.OnAccept, "één knop OK, geen keuze in de melding")
 RunTimers()
 check(CarefreeBagDB.statsShare == true, "delen staat aan zodra de melding er is")
@@ -50,6 +50,7 @@ NS.StatsCount("dr"); NS.StatsCount("dr"); NS.StatsCount("sg", 150)
 check(CarefreeBagDB.stats.f.dr == 2 and CarefreeBagDB.stats.f.sg == 150, "tellers per functie")
 CarefreeBagDB.autoSell = true
 
+NS.StatsGear("BankAsk", "Moon Ring", "Tank|PvP")
 NS.StatsQuest(4)
 NS.StatsQuest("wow", 5001)
 check(CarefreeBagDB.stats.f.qfour == 1 and CarefreeBagDB.stats.f.qwow == 1 and not CarefreeBagDB.stats.f.qwow5001, "standaard geen item-ID")
@@ -70,6 +71,7 @@ check(#S == 1 and #Er == 1 and #X == 1, "pakketje in het kanaal: S, E, X")
 check(S[1]:find("|o=2|") and S[1]:find("|id=%x+|") and S[1]:find("|c=16001|") and S[1]:find("|li=1|"), "S-regel met tellers: " .. tostring(S[1]))
 check(Er[1]:find("^E|%d+|2|Loot.lua:10: boom$"), "E-regel: " .. tostring(Er[1]))
 local Q = Chan("^Q|")
+check(table.concat(Q):find("gearBankAsk=1") and table.concat(Q):find("gearSample=BankAsk / Moon Ring / Tank PvP"), "setnamen veilig in pakket")
 check(#Q > 1 and table.concat(Q):find("qai7001=1") and not table.concat(Q):find("5001"), "aparte regels met gekozen items")
 for _, line in ipairs(Q) do check(#line <= 245, "questregel past") end
 NS.SetQuestIDs(false)
@@ -111,5 +113,6 @@ check(CarefreeBagDB.statsShare == false and CarefreeBagDB.stats == nil and JOINE
 CarefreeBagFrame:Hide(); SlashCmdList.CAREFREEBAG("show"); RunTimers()
 NS.StatsCount("dr")
 NS.StatsQuest("ai", 5002)
+NS.StatsGear("TradeAsk", "Moon Ring", "Tank")
 check(CarefreeBagDB.stats == nil and CarefreeBagDB.statsID == nil, "uit: niets geteld, ook geen nummer meer")
 check(CarefreeBagDB.lastError == "Interface/AddOns/CarefreeBag/Loot.lua:10: boom", "alleen de eigen testfout: " .. tostring(CarefreeBagDB.lastError))

@@ -298,7 +298,7 @@ local function Wants(items)
 		if not e.key and (w[e.itemID] == nil or tb[e.itemID]) then
 			local key = ns.SectionOf(e)
 			local mode = ns.BankMode(key)
-			if mode == "auto" or (mode == "ask" and approved[key] and approved[key][e.itemID]) then
+			if (mode == "auto" or (mode == "ask" and approved[key] and approved[key][e.itemID])) and not ns.SetProtected(e, "AutoBank") then
 				local src = tb[e.itemID]
 				if not src or e.count < src.count then w[e.itemID], tb[e.itemID] = 0, e end
 			end
@@ -357,7 +357,7 @@ local function BankStep()
 			local surplus, src = n - want, tb[id]
 			if not src then -- Keep N geldt voor het hele item-ID.
 				for _, e in ipairs(items) do
-					if e.itemID == id and not e.key and (not src or e.count < src.count) then src = e end
+					if e.itemID == id and not e.key and not ns.SetProtected(e, "AutoBank") and (not src or e.count < src.count) then src = e end
 				end
 			end
 			local spot = src and ns.BankSpot(id)
@@ -404,7 +404,7 @@ local BankStart
 local function AskTransfer(items)
 	for _, e in ipairs(items) do
 		local key = ns.SectionOf(e)
-		if not e.key and not asked[key] and ns.Stock()[e.itemID] == nil and ns.BankMode(key) == "ask" then
+		if not e.key and not asked[key] and ns.Stock()[e.itemID] == nil and ns.BankMode(key) == "ask" and not ns.SetProtected(e) then
 			local visit, ids = asked, {}
 			for _, item in ipairs(items) do
 				if not item.key and ns.SectionOf(item) == key and ns.Stock()[item.itemID] == nil then ids[item.itemID] = true end

@@ -1245,6 +1245,7 @@ local function SetupItemButton(b, g, content)
 	SetItemButtonTexture(b, info.iconFileID)
 	pcall(SetItemButtonQuality, b, info.quality, info.hyperlink, false, info.isBound)
 	SetItemButtonCount(b, g.count)
+	ns.SetBadge(b, g)
 	-- Het getal op het vakje is alles bij elkaar (bijv. 60), maar splitsen kan alleen binnen
 	-- één stapel: WoW's splitsvenster leest b.count, dus dat is het echte aantal van de stapel.
 	-- Hier zetten (bij het bijwerken), niet meer tijdens de klik (PreClick): minder kans op taint.

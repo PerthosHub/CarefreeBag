@@ -20,6 +20,7 @@
 Locales.lua
 Core.lua
 Data.lua
+EquipmentSets.lua
 BagWindow.lua
 BagScroll.lua
 CategoryIconRules.lua

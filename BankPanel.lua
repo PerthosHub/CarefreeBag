@@ -682,7 +682,7 @@ local function MoveRestToBank(g, rest)
 			return
 		end
 		local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-		if info and info.itemID == it.itemID then
+		if info and info.itemID == it.itemID and not ns.SetProtected(it, "AutoBank") then
 			if info.isLocked then
 				table.insert(rest, 1, it) -- WoW is nog bezig: straks opnieuw
 			else

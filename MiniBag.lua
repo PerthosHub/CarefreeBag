@@ -482,6 +482,7 @@ local function Setup(view, b, g)
 	SetItemButtonTexture(b, info.iconFileID)
 	pcall(SetItemButtonQuality, b, info.quality, info.hyperlink, false, info.isBound)
 	SetItemButtonCount(b, g.count)
+	ns.SetBadge(b, g)
 	b.count = e.count -- splitsen gaat per stapel (zie BagWindow.lua)
 	SetItemButtonDesaturated(b, info.isLocked)
 	if ns.StockBadge then pcall(ns.StockBadge, b, g) end

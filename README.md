@@ -14,7 +14,8 @@ CarefreeBag is a simple bag addon for WoW Forever, made with retail and Classic 
 ## Features
 - **Works out of the box**: ready-made categories (Consumables, Professions, Gear, and more in the options) fill themselves. Drag an item onto any group and it stays there. Groups, learned items and settings are kept per character.
 - Fixed groups: **Quest**, **BoE**, **Auto Sell**, **Other** and **Keys** (off by default). Each can be turned off.
-- **Auto Sell**: grey items, plus anything you drop in, are sold when you open a vendor.
+- **Auto Sell** sells grey items and items you drop into the group when you open a vendor. It skips items recognized by WoW's Equipment Manager as part of a saved set.
+- **Equipment sets** get a blue shield and set names in the tooltip. At a vendor, bank, mailbox, auction house or trade window, confirm the prompt and click or drag the item again within eight seconds. CarefreeBag also warns when a set item leaves your bags and equipped gear. Advanced settings lets you silence both warnings. Actions outside CarefreeBag may bypass the prompt.
 - **Stacks**: the same item shows as one tile; half stacks are combined in your bags (never during combat).
 - **Mail to alts.** Hover over a group and click the mailbox to choose a recipient. You can have items attached at the mailbox or turn on automatic sending.
 - **Customize groups.** Click the icon beside a title to change it. Hover over the title to sort or collapse the group. Right-click to hide it and right-click the eye to restore it.
@@ -34,6 +35,9 @@ CarefreeBag is a simple bag addon for WoW Forever, made with retail and Classic 
 - **Retail (Midnight)**, **MoP Classic**, **TBC Classic Anniversary** and **Classic Era** (incl. Hardcore and SoD): new and less tested. Found a problem? Please open an issue on GitHub, `/cfb log` helps a lot.
 - Optional: **Auctionator** (for AH prices).
 - If another bag addon (Baganator, Bagnon, AdiBags, ...) is installed, CarefreeBag asks which one you want to use.
+
+## Usage reports
+Usage sharing is on by default after the in-game notice. Equipment reports include action counts and up to five recent examples with item and set names per report. Other players in the in-game statistics channel can read these messages and see your character name. Turn off **Help improve CarefreeBag** in Advanced settings to stop sharing and clear unsent reports.
 
 ## Development
 - Run the tests: `lua5.1 tests/run.lua`, `python3 tests/check_locales.py` and `python3 tests/check_globals.py` (GitHub runs them on every push).

@@ -75,7 +75,7 @@ local function Cheapest(items, lootItem, lootIDs, used)
 	local keep, keepGroups = Kept(), KeptGroups()
 	for _, e in ipairs(items) do
 		local sec = SectionOf(e)
-		if not e.key and not e.info.isLocked and not e.info.hasNoValue and not NEVER[sec]
+		if not e.key and not e.info.isLocked and not e.info.hasNoValue and not NEVER[sec] and not ns.SetProtected(e)
 			and not used[e.bag .. ":" .. e.slot]
 			and CanHold(e.bag, lootItem.id, lootItem.reagent)
 			and not keep[e.itemID] and not (keepGroups[sec] and sec ~= "grey" and sec ~= "other")
@@ -279,7 +279,7 @@ local function Swap(row)
 	if not o or panel.busy then return end
 	local e = o.junk.e
 	local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
-	if not info or info.itemID ~= e.itemID or info.isLocked then Evaluate(); return end
+	if not info or info.itemID ~= e.itemID or info.isLocked or ns.SetProtected(e, "Destroy") then Evaluate(); return end
 	if CursorHasItem() then ClearCursor() end
 	C_Container.PickupContainerItem(e.bag, e.slot)
 	-- (weggooien kan alleen tijdens een echte klik, daarom gebeurt het hier en niet later)

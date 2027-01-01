@@ -72,7 +72,7 @@ local function BuildMailPlan()
 	for _, e in ipairs(Scan()) do
 		local to, key = MailTarget(e)
 		local mode = to and ns.MailMode(key)
-		if mode == "send" or mode == "attach" then
+		if (mode == "send" or mode == "attach") and not ns.SetProtected(e, "AutoMail") then
 			local p = groups[key] or { key = key, to = to, mode = mode, items = {}, pos = 1 }
 			groups[key] = p
 			p.items[#p.items + 1] = e
@@ -151,7 +151,7 @@ local function PackNext()
 		local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
 		local to, key = MailTarget(it)
 		if not info or info.itemID ~= it.itemID or info.stackCount ~= it.count or info.isLocked or info.isBound
-			or to ~= p.to or key ~= p.key or (it.link and it.link ~= info.hyperlink) then
+			or ns.SetProtected(it, "AutoMail") or to ~= p.to or key ~= p.key or (it.link and it.link ~= info.hyperlink) then
 			ns.MailStop(T("stopped.")); return
 		end
 		C_Container.PickupContainerItem(it.bag, it.slot)
@@ -346,7 +346,7 @@ function ns.MailAttachRest(g, bag, slot)
 		for _, it in ipairs(rest) do
 			if FreeAttachments() <= 0 then break end
 			local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-			if info and info.itemID == it.itemID and not info.isLocked then
+			if info and info.itemID == it.itemID and not info.isLocked and not ns.SetProtected(it, "AutoMail") then
 				C_Container.PickupContainerItem(it.bag, it.slot)
 				ClickSendMailItemButton()
 				if CursorHasItem() then ClearCursor() end
@@ -405,7 +405,7 @@ function ns.TradeAddRest(g, bag, slot)
 		if not InTrade(id) then table.remove(free, 1) end
 		for _, it in ipairs(rest) do
 			local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-			if info and info.itemID == it.itemID and not info.isLocked then
+			if info and info.itemID == it.itemID and not info.isLocked and not ns.SetProtected(it, "AutoTrade") then
 				if n >= #free then
 					left = left + 1
 				else

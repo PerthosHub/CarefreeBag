@@ -141,11 +141,24 @@ function ns.SetQuestIDs(v)
 end
 
 -- Extra regels houden het bestaande F-bericht klein, ook met veel verschillende items.
+function ns.StatsGear(action, item, sets)
+	if not Sharing() then return end
+	ns.StatsCount("gear" .. action)
+	if not ns.DB.gearNotice then return end
+	local s = Stats()
+	s.gear = s.gear or {}
+	local sample = (action .. " / " .. item .. " / " .. sets):gsub("[|%c]", " ")
+	if #sample <= 210 and sample ~= s.gear[1] then
+		table.insert(s.gear, 1, sample)
+		s.gear[6] = nil
+	end
+end
+
 local function QuestLines(lines, seq, counts)
 	local prefix = "Q|" .. seq
 	local line, n = prefix, 0
 	for k, v in pairs(counts or {}) do
-		if k:match("^q%a+%d*$") then
+		if k:match("^q%a+%d*$") or k:match("^gear%a+$") then
 			local part = "|" .. k .. "=" .. v
 			if #line + #part > 245 then
 				lines[#lines + 1], n = line, n + 1
@@ -705,6 +718,11 @@ local function MakeOutbox()
 		nE = nE + 1
 	end
 	local nQ = QuestLines(lines, seq, s.f)
+	for _, sample in ipairs(s.gear or {}) do
+		lines[#lines + 1] = "Q|" .. seq .. "|gearSample=" .. sample
+		nQ = nQ + 1
+	end
+	s.gear = nil
 	lines[#lines + 1] = "X|" .. seq .. "|" .. nE .. (nQ > 0 and ("|" .. nQ) or "")
 	ns.DB.statsOutbox = { seq = seq, lines = lines }
 	s.logins, s.opens, s.minutes, s.mails, s.days, s.errors, s.f = 0, 0, 0, 0, 0, {}, {}
@@ -794,6 +812,7 @@ local function Store(sender, box)
 		r.errors[e.msg] = (r.errors[e.msg] or 0) + e.n
 	end
 	if box.opts then r.opts = box.opts end -- laatste stand telt
+	if box.gear then r.gear = box.gear end
 	if box.feat then
 		r.f = r.f or {}
 		for k, v in pairs(box.feat) do r.f[k] = (r.f[k] or 0) + (tonumber(v) or 0) end
@@ -853,7 +872,11 @@ local function OnCollector(msg, sender)
 		box.feat = box.feat or {}
 		for key, value in pairs(Fields(parts)) do
 			local action, id = key:match("^q(%a+)(%d*)$")
-			if questActions[action] and #id <= 9 and value:match("^%d+$") and #value <= 9 then
+			if key == "gearSample" and #value <= 210 and not value:find("%c") then
+				box.gear = box.gear or {}
+				if #box.gear < 5 then table.insert(box.gear, value) end
+			elseif ((questActions[action] and #id <= 9) or (key:match("^gear%a+$") and #key <= 32))
+				and value:match("^%d+$") and #value <= 9 then
 				box.feat[key] = tonumber(value)
 			end
 		end
@@ -910,14 +933,18 @@ end)
 -- Wie eerder "nee" zei, houdt "nee" (DB.statsShare = false); wie "ja" zei, krijgt niets te zien.
 ---------------------------------------------------------------------------
 
+local function GearNotice()
+	return T("Equipment protection reports include item and set names. Other players in the stats channel can read them.")
+end
+
 function ns.StatsInvite()
 	return "|cffffd100" .. T("CarefreeBag shares errors and usage stats with the developer, so bugs get fixed faster.") .. "|r"
-		.. "\n\n|cffaaaaaa" .. T("Don't want this? Turn it off in the options (Advanced settings).") .. "|r"
+		.. "\n" .. GearNotice() .. "\n\n|cffaaaaaa" .. T("Don't want this? Turn it off in the options (Advanced settings).") .. "|r"
 end
 
 -- Volledige uitleg (hover bij het vinkje in de opties): wat er gaat, hoe, en dat de naam meegaat.
 function ns.StatsDetails()
-	return T("Sends errors, which options you use and how you use CarefreeBag (logins, bags opened, play time, mails, features) to the developer through a hidden in-game channel. Your character name is sent along, like with any in-game message. Turn it off and everything saved is deleted.")
+	return T("Sends errors, which options you use and how you use CarefreeBag (logins, bags opened, play time, mails, features) to the developer through a hidden in-game channel. Your character name is sent along, like with any in-game message. Turn it off and everything saved is deleted.") .. "\n" .. GearNotice()
 end
 
 function ns.SetStatsShare(v)
@@ -959,6 +986,7 @@ local function Ask()
 	ns.SetStatsShare(true)
 	ns.Note("stats", "notice shown, sharing on")
 	StaticPopup_Show("CAREFREEBAG_STATS")
+	ns.DB.gearNotice = true
 end
 
 ---------------------------------------------------------------------------
@@ -991,6 +1019,19 @@ function ns.StatsReport()
 	table.sort(list, function(a, b) return a.n > b.n end)
 	for _, line in ipairs(Overview() or {}) do print("  " .. line) end
 	QuestReport(all)
+	local gear, examples, users = {}, {}, 0
+	for _, r in pairs(all) do
+		if r.f and r.f.gearActive then users = users + 1 end
+		for k, n in pairs(r.f or {}) do
+			if k:match("^gear%a+$") then gear[k] = (gear[k] or 0) + n end
+		end
+		for _, sample in ipairs(r.gear or {}) do
+			if #examples < 5 then examples[#examples + 1] = sample end
+		end
+	end
+	if next(gear) then print("  Equipment sets (" .. users .. ")") end
+	for k, n in pairs(gear) do print("  " .. k:sub(5) .. " " .. n) end
+	for _, sample in ipairs(examples) do print("  " .. sample) end
 	if #list > 0 then print("  " .. T("Most seen errors:")) end
 	for i = 1, math.min(5, #list) do print("    " .. list[i].n .. "x " .. list[i].msg) end
 end
@@ -1016,6 +1057,10 @@ ns.OnEvent("PLAYER_LOGIN", "stats", function()
 	C_Timer.After(1, function()
 		if ns.main and ns.main.HookScript then ns.main:HookScript("OnShow", function() Count("opens") end) end
 	end)
+	if Sharing() and not ns.DB.gearNotice then
+		ns.Print(ns.StatsInvite())
+		ns.DB.gearNotice = true
+	end
 	C_Timer.After(10, Join)
 	C_Timer.After(12, Ask)
 end)

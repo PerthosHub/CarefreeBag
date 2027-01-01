@@ -250,7 +250,7 @@ local function DestroyNow(_, item)
 	if not item or not StillListed(item.itemID) then return end
 	local n = 0
 	for _, e in ipairs(ns.Scan()) do
-		if e.itemID == item.itemID and not e.key and not e.info.isLocked then
+		if e.itemID == item.itemID and not e.key and not e.info.isLocked and not ns.SetProtected(e, "Destroy") then
 			if CursorHasItem() then ClearCursor() end
 			C_Container.PickupContainerItem(e.bag, e.slot)
 			local kind, id = GetCursorInfo()

@@ -4,6 +4,13 @@ local _, ns = ...
 ns.L = ns.L or {}
 
 ns.L.nl = {
+	["Warn about equipment set items"] = "Waarschuwen bij items uit uitrustingssets",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Vraag vóór het verplaatsen en waarschuw als een setitem verdwijnt. Automatisch verkopen slaat setitems altijd over.",
+	["No longer equipped or in your bags: %s (%s)"] = "Niet meer gedragen of in je tassen: %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s hoort bij %s. De volgende klik op dit item toestaan?",
+	["Continue"] = "Doorgaan",
+	["Equipment set: %s"] = "Uitrustingsset: %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "Bij bescherming van uitrusting delen we item- en setnamen. Andere spelers in het statistiekkanaal kunnen die lezen.",
 	["Move up"] = "Omhoog",
 	["Move down"] = "Omlaag",
 	["Bag slots used: %d"] = "Bezette tasvakjes: %d",
@@ -525,6 +532,13 @@ ns.L.nl = {
 }
 
 ns.L.de = {
+	["Warn about equipment set items"] = "Bei Gegenständen aus Ausrüstungssets warnen",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Vor dem Verschieben fragen und beim Verlust warnen. Der automatische Verkauf überspringt Setgegenstände immer.",
+	["No longer equipped or in your bags: %s (%s)"] = "Nicht mehr angelegt oder in den Taschen: %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s gehört zu %s. Den nächsten Klick auf diesen Gegenstand zulassen?",
+	["Continue"] = "Weiter",
+	["Equipment set: %s"] = "Ausrüstungsset: %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "Schutzberichte enthalten Gegenstands- und Setnamen. Andere Spieler im Statistikkanal können sie lesen.",
 	["Move up"] = "Nach oben",
 	["Move down"] = "Nach unten",
 	["Bag slots used: %d"] = "Belegte Taschenplätze: %d",
@@ -1047,6 +1061,13 @@ ns.L.de = {
 }
 
 ns.L.fr = {
+	["Warn about equipment set items"] = "Avertir pour les objets des ensembles",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Demander avant de déplacer un objet et avertir s’il disparaît. La vente automatique ignore toujours ces objets.",
+	["No longer equipped or in your bags: %s (%s)"] = "Ni équipé ni dans vos sacs : %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s fait partie de %s. Autoriser le prochain clic sur cet objet ?",
+	["Continue"] = "Continuer",
+	["Equipment set: %s"] = "Ensemble d’équipement : %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "Les rapports de protection incluent les noms des objets et ensembles. Les autres joueurs du canal de statistiques peuvent les lire.",
 	["Move up"] = "Monter",
 	["Move down"] = "Descendre",
 	["Bag slots used: %d"] = "Emplacements utilisés : %d",
@@ -1569,6 +1590,13 @@ ns.L.fr = {
 }
 
 ns.L.es = {
+	["Warn about equipment set items"] = "Avisar sobre objetos de conjuntos de equipo",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Preguntar antes de mover objetos y avisar si desaparecen. La venta automática siempre los omite.",
+	["No longer equipped or in your bags: %s (%s)"] = "Ya no está equipado ni en tus bolsas: %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s pertenece a %s. ¿Permitir el siguiente clic en este objeto?",
+	["Continue"] = "Continuar",
+	["Equipment set: %s"] = "Conjunto de equipo: %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "Los informes de protección incluyen nombres de objetos y conjuntos. Otros jugadores del canal de estadísticas pueden leerlos.",
 	["Move up"] = "Subir",
 	["Move down"] = "Bajar",
 	["Bag slots used: %d"] = "Casillas ocupadas: %d",
@@ -2091,6 +2119,13 @@ ns.L.es = {
 }
 
 ns.L.pt = {
+	["Warn about equipment set items"] = "Avisar sobre itens de conjuntos de equipamento",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Perguntar antes de mover itens e avisar se desaparecerem. A venda automática sempre os ignora.",
+	["No longer equipped or in your bags: %s (%s)"] = "Não está mais equipado nem nas bolsas: %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s faz parte de %s. Permitir o próximo clique neste item?",
+	["Continue"] = "Continuar",
+	["Equipment set: %s"] = "Conjunto de equipamento: %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "Os relatórios de proteção incluem nomes de itens e conjuntos. Outros jogadores no canal de estatísticas podem lê-los.",
 	["Move up"] = "Subir",
 	["Move down"] = "Descer",
 	["Bag slots used: %d"] = "Espaços ocupados: %d",
@@ -2613,6 +2648,13 @@ ns.L.pt = {
 }
 
 ns.L.it = {
+	["Warn about equipment set items"] = "Avvisa per gli oggetti dei completi",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Chiedi prima di spostare gli oggetti e avvisa se spariscono. La vendita automatica li ignora sempre.",
+	["No longer equipped or in your bags: %s (%s)"] = "Non è più equipaggiato né nelle borse: %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s fa parte di %s. Consentire il prossimo clic su questo oggetto?",
+	["Continue"] = "Continua",
+	["Equipment set: %s"] = "Completo: %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "I rapporti di protezione includono i nomi di oggetti e completi. Gli altri giocatori nel canale delle statistiche possono leggerli.",
 	["Move up"] = "Sposta su",
 	["Move down"] = "Sposta giù",
 	["Bag slots used: %d"] = "Spazi occupati: %d",
@@ -3135,6 +3177,13 @@ ns.L.it = {
 }
 
 ns.L.ru = {
+	["Warn about equipment set items"] = "Предупреждать о предметах из комплектов",
+	["Ask before moving set items and warn when they leave your bags. Auto Sell always skips them."] = "Запрашивать подтверждение при перемещении и предупреждать о пропаже. Автопродажа всегда пропускает такие предметы.",
+	["No longer equipped or in your bags: %s (%s)"] = "Больше не надето и не в сумках: %s (%s)",
+	["%s belongs to %s. Allow the next click on this item?"] = "%s входит в комплект %s. Разрешить следующий щелчок по предмету?",
+	["Continue"] = "Продолжить",
+	["Equipment set: %s"] = "Комплект экипировки: %s",
+	["Equipment protection reports include item and set names. Other players in the stats channel can read them."] = "Отчёты о защите включают названия предметов и комплектов. Их могут прочесть другие игроки в канале статистики.",
 	["Move up"] = "Вверх",
 	["Move down"] = "Вниз",
 	["Bag slots used: %d"] = "Занято ячеек: %d",
