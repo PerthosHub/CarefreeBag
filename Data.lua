@@ -164,10 +164,10 @@ function ns.HookAHTooltip()
 	local function post(tt)
 		if tt ~= GameTooltip or not tt.GetOwner then return end
 		local owner = tt:GetOwner()
+		if owner and owner.setItem then pcall(ns.SetTooltip, tt, owner) end
 		if owner and owner.isCarefreeItem and owner.group then AddAHLines(tt, owner.group) end
 		if owner and owner.isCarefreeItem and owner.group and ns.KeptLine then pcall(ns.KeptLine, tt, owner.group.itemID) end
 		if owner and owner.isCarefreeItem and owner.group and ns.StockLine then pcall(ns.StockLine, tt, owner.group) end -- "Keep N" (Stock.lua)
-		if owner and owner.isCarefreeItem then ns.SetTooltip(tt, owner) end
 		if owner and ns.QuestTooltip then pcall(ns.QuestTooltip, tt, owner) end -- bij welke quest hoort het (QuestItems.lua)
 		if AddOwnerLines then pcall(AddOwnerLines, tt) end
 	end
@@ -211,6 +211,8 @@ local function CopyKey(bag, slot, link, id)
 	-- Oudere clients kunnen nog wel verschillende betoveringen onderscheiden.
 	if link and not (issecretvalue and issecretvalue(link)) then return link:match("|H(item:[^|]+)") end
 end
+
+ns.EquipmentCopyKey = CopyKey
 
 function ns.AssignedGroup(e)
 	local rules = Assign()
