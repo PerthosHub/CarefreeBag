@@ -60,11 +60,11 @@ local function Refill() ns.QuestReminderFill() end
 function ns.QuestLeftovers(all)
 	local list, rest, at = {}, {}, {}
 	if not (ns.Scan and ns.QuestState) then return list, 0 end
-	local assign = ns.Assign()
 	local muted = Muted()
 	local selling, banking = Ready(false), Ready(true)
 	for _, e in ipairs(ns.Scan()) do
-		if (assign[e.itemID] == "grey" and selling) or (assign[e.itemID] == "toBank" and banking) then
+		local group = ns.AssignedGroup(e)
+		if (group == "grey" and selling) or (group == "toBank" and banking) then
 			-- Al ingedeeld voor de eerstvolgende vendor of bank.
 		elseif not e.key and at[e.itemID] then
 			at[e.itemID].count = at[e.itemID].count + (e.count or 1) -- meer stapels van hetzelfde item

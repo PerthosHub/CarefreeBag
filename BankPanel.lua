@@ -254,7 +254,7 @@ end
 -- Alleen de bank gebruikt deze indeling. Post- en verkoopregels blijven in de tassen.
 local function BankSection(e, titles)
 	if ns.Hidden()[e.itemID] then return "hidden" end
-	local key = ns.Assign()[e.itemID]
+	local key = ns.AssignedGroup(e)
 	if key and titles[key] then return key end
 	if e.quest and ns.DB.questAuto and titles.quest then return "quest" end
 	local best
@@ -374,7 +374,7 @@ function ViewLayout()
 			end
 			for _, r in ipairs(rows) do
 				local e = { itemID = r.id, quality = r.q or 1, bound = r.b, quest = r.qu, bindType = r.bt or 0,
-					classID = r.c, subclassID = r.s, equipLoc = r.e, key = r.k }
+					classID = r.c, subclassID = r.s, equipLoc = r.e, key = r.k, copyKey = r.copy }
 				local sec = bank and BankSection(e, titles) or SectionOf(e)
 				if sec ~= "hidden" and not titles[sec] then sec = "other" end
 				if sec ~= "hidden" then

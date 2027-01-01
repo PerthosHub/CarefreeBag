@@ -195,6 +195,25 @@ function ns.KeyringBag()
 	return id
 end
 
+-- Een GUID volgt het exemplaar ook na ompakken of opnieuw betoveren.
+local function BagGUID(bag, slot)
+	return C_Item.GetItemGUID(ItemLocation:CreateFromBagAndSlot(bag, slot))
+end
+
+local function CopyKey(bag, slot, link)
+	if ItemLocation and C_Item and C_Item.GetItemGUID then
+		local ok, guid = pcall(BagGUID, bag, slot)
+		if ok and guid and guid ~= "" then return "guid:" .. guid end
+	end
+	-- Oudere clients kunnen nog wel verschillende betoveringen onderscheiden.
+	return link and link:match("|H(item:[^|]+)")
+end
+
+function ns.AssignedGroup(e)
+	local rules = Assign()
+	return rules[e.copyKey] or rules[e.itemID]
+end
+
 -- Eén item uit een tasvak, met alles wat de indeling nodig heeft.
 local function MakeEntry(bag, slot, info, isKey)
 	local stack, bind, price, classID, equipLoc, subclassID = ItemExtra(info.itemID)
@@ -203,6 +222,7 @@ local function MakeEntry(bag, slot, info, isKey)
 		bag = bag, slot = slot, info = info, itemID = info.itemID,
 		count = info.stackCount or 1, quality = info.quality or 1,
 		bound = info.isBound, link = link,
+		copyKey = not isKey and stack == 1 and CopyKey(bag, slot, link) or nil,
 		name = link and link:match("%[(.-)%]") or tostring(info.itemID),
 		maxStack = stack or ((info.stackCount or 1) > 1 and 20 or 1),
 		stackKnown = stack ~= nil,
@@ -250,8 +270,10 @@ local ownerIndex -- [itemID] = { { key, bags, bank }, ... }; nil = opnieuw opbou
 -- Compacte kopie van een lijst items (zelfde item + gebonden = één regel).
 local function Snapshot(items)
 	local list, at = {}, {}
+	local rules = Assign()
 	for _, e in ipairs(items) do
-		local id = (e.link or e.itemID) .. (e.bound and "b" or "")
+		local copy = rules[e.copyKey] and e.copyKey
+		local id = copy or (e.link or e.itemID) .. (e.bound and "b" or "")
 		local r = at[id]
 		if r then
 			-- losse stapels onthouden voor "Show stacks together" uit (bankpaneel, #34)
@@ -261,7 +283,7 @@ local function Snapshot(items)
 		else
 			r = { id = e.itemID, n = e.count, l = e.link, q = e.quality, i = e.info and e.info.iconFileID,
 				b = e.bound or nil, qu = e.quest or nil, bt = e.bindType, c = e.classID, s = e.subclassID,
-				e = e.equipLoc, p = e.price, k = e.key or nil }
+				e = e.equipLoc, p = e.price, k = e.key or nil, copy = copy }
 			at[id] = r
 			list[#list + 1] = r
 		end
@@ -534,7 +556,7 @@ function ns.OriginalSection(e)
 	if Hidden()[e.itemID] then return "hidden" end
 	-- Sleutels uit de keyring: groep Keys uit = niet in het venster (ze blijven gewoon in de keyring).
 	if e.key then return "keys" end
-	local key = Assign()[e.itemID]
+	local key = ns.AssignedGroup(e)
 	if key == "grey" and ns.On("grey") then return "grey" end    -- zelf naar Auto Sell gesleept
 	if key == "other" then return "other" end                 -- zelf naar Overig gesleept: nooit automatisch
 	if key == "quest" and ns.On("quest") then return "quest" end -- zelf naar Quest gesleept

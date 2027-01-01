@@ -106,7 +106,7 @@ Materials({10940,10938,10939,10978,11083,11082,11084,11137,11134,11135,11138,111
 local function Eligible(e, original)
 	if ns.viewKey or not known or not uses[e.itemID] or e.quality ~= 1 or e.classID ~= 7 or e.bound or
 		e.bindType ~= 0 or not e.bindKnown or e.quest or e.key or (e.equipLoc or "") ~= "" or
-		not e.info or e.info.quality ~= 1 or ns.Assign()[e.itemID] or original == "hidden" or
+		not e.info or e.info.quality ~= 1 or ns.AssignedGroup(e) or original == "hidden" or
 		ns.QuestMaterial(e) then return false end
 	local cat = ns.CatByKey(original)
 	return original == "other" or (cat and cat.preset == "prof" and (cat.mailTo or "") == "")
@@ -129,7 +129,7 @@ local wandExcluded = { WARRIOR=true, PALADIN=true, ROGUE=true, HUNTER=true, SHAM
 local function Green(e, original)
 	if original ~= "boe" or e.quality ~= 2 or e.bindType ~= 2 or not e.bindKnown
 		or not e.info or e.info.quality ~= 2 or not e.subclassID
-		or e.quest or e.bound or ns.Assign()[e.itemID] or (ns.DB.boeMail or "") ~= ""
+		or e.quest or e.bound or ns.AssignedGroup(e) or (ns.DB.boeMail or "") ~= ""
 		or not UnitClass or ns.QuestMaterial(e) then return false end
 	local _, class = UnitClass("player")
 	if e.classID == 2 and e.subclassID == 19 then return wandExcluded[class] end

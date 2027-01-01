@@ -946,7 +946,7 @@ local function GetHeader()
 end
 
 -- Ook na het verwijderen van de eerste eigen groep de uitleg niet herhalen.
-local function RememberGroup(id, sectionKey)
+local function RememberGroup(id, sectionKey, rule)
 	if sectionKey == "hidden" then
 		Hidden()[id] = true
 		return
@@ -955,7 +955,7 @@ local function RememberGroup(id, sectionKey)
 	local assign = Assign()
 	local first = ch and not ch.groupHintSeen and not next(assign)
 	Hidden()[id] = nil
-	assign[id] = sectionKey
+	assign[rule or id] = sectionKey
 	if ch then ch.groupHintSeen = true end
 	if first then
 		Print(T("Got it! I'll remember where you want this item."))
@@ -963,9 +963,9 @@ local function RememberGroup(id, sectionKey)
 	end
 end
 
-local function FinishDrop(id, sectionKey)
-	RememberGroup(id, sectionKey)
-	Log("dropped " .. id .. " -> " .. sectionKey)
+local function FinishDrop(id, sectionKey, rule)
+	RememberGroup(id, sectionKey, rule)
+	Log("dropped " .. id .. " -> " .. sectionKey .. (rule and " (one copy)" or ""))
 	if ns.StatsCount then ns.StatsCount("dr") end -- gebruiksstatistieken (Stats.lua)
 	-- Bij open bank naar To Bank gesleept: meteen wegzetten (#32)
 	if sectionKey == "toBank" and ns.bankOpen and ns.BankMoveSoon then ns.BankMoveSoon("dropped") end
@@ -989,8 +989,19 @@ function ns.DropOn(sectionKey)
 		-- Een uitgeruste tas wordt in stappen leeggemaakt. Pas bij succes indelen.
 		if not StoreCursorItem(false, function() FinishDrop(id, sectionKey) end) then ClearCursor() end
 	else
+		local rule
+		if source.copyKey and sectionKey ~= "hidden" then
+			-- Een bestaande uitzondering blijft gelden als het andere exemplaar is opgeborgen.
+			if Assign()[source.copyKey] then rule = source.copyKey end
+			for _, e in ipairs(lastItems) do
+				if e ~= source and e.itemID == id and e.copyKey ~= source.copyKey then
+					rule = source.copyKey
+					break
+				end
+			end
+		end
 		ClearCursor()
-		FinishDrop(id, sectionKey)
+		FinishDrop(id, sectionKey, rule)
 	end
 	CheckSplit()
 	ns.Refresh()
